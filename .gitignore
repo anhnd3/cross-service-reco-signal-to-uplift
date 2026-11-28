@@ -1,0 +1,13 @@
+/data/
+/artifacts/
+/.last_verified_backup
+.venv/
+.venv-*/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.env
+mlruns/
