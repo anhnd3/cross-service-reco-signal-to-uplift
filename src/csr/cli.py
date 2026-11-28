@@ -60,5 +60,36 @@ def smoke(n_users: int = 1500, n_boot: int = 200) -> None:
     typer.echo(f"run: {rundir}")
 
 
+TECD_ROOT = ROOT / "data" / "raw" / "tecd" / "dataset" / "small"
+
+
+@adoption.command()
+def days() -> None:
+    """List the days and sizes of T-ECD Small on the Hub (no download)."""
+    from csr.modules.adoption.profile import format_days, list_days
+
+    typer.echo(format_days(list_days()))
+
+
+@adoption.command()
+def profile(out: Path = Path("docs/dataset_cards/tecd_profile.md")) -> None:
+    """P1-P2 profile of the locally downloaded T-ECD files -> markdown dataset card."""
+    from csr.modules.adoption.profile import profile as run_profile
+
+    run_profile(TECD_ROOT, ROOT / out)
+    typer.echo(f"wrote {ROOT / out}")
+
+
+@adoption.command()
+def manifest(
+    out: Path = Path("configs/datasets/manifests/tecd_small_probe.json"),
+) -> None:
+    """sha256 of every downloaded parquet plus the dataset commit sha."""
+    from csr.modules.adoption.profile import list_days, probe_manifest
+
+    m = probe_manifest(TECD_ROOT, list_days()["sha"], ROOT / out)
+    typer.echo(f"{len(m['files'])} files, dataset sha {m['dataset_sha']} -> {ROOT / out}")
+
+
 if __name__ == "__main__":
     app()

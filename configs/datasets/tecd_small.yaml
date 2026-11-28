@@ -3,7 +3,7 @@ hf_repo: t-tech/T-ECD
 dataset_path: dataset/small
 local_dir: data/raw/tecd
 domains: [retail, marketplace, offers, reviews]   # Small has no payments; reviews only probed (A1 features do not use it)
-day_begin: null   # TODO(M0 probe)
-day_end: null
+day_begin: 1082   # first Small day (Q2: 227 contiguous days, 1082..1308, identical in all domains)
+day_end: 1308
 max_workers: 4
 manifest: configs/datasets/manifests/tecd_small.json   # commit sha + sha256 per file

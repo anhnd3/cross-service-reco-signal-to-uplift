@@ -1,0 +1,251 @@
+{
+ "repo": "t-tech/T-ECD",
+ "dataset_sha": "79bcf78cd4699267f561ad3fd51fe7b52af53083",
+ "path": "dataset/small",
+ "files": {
+  "brands.pq": {
+   "bytes": 7876454,
+   "sha256": "66d11f863142c371f3895e1df23fcafb8d1ca2317abe6adf9e1124fb340fc260"
+  },
+  "marketplace/events/01082.pq": {
+   "bytes": 4139399,
+   "sha256": "49e60899eabb2aa1806f121a130261980156f309d1b6e7e25f36746ae0733a16"
+  },
+  "marketplace/events/01083.pq": {
+   "bytes": 4233584,
+   "sha256": "b17b70b7ea8a437cf1eb436ebd4550ad31e46ec105e4539ab815d9afbc7ce1d1"
+  },
+  "marketplace/events/01084.pq": {
+   "bytes": 4481114,
+   "sha256": "e9555f853d6c8f6a427187fb411b6ffab3671e106893433c97f7fa6a0a67c207"
+  },
+  "marketplace/events/01085.pq": {
+   "bytes": 4143200,
+   "sha256": "e66bafbebfb9c0c20190ecfefb564cc13a4ee5fbbfbd9ac46aa92abedc962293"
+  },
+  "marketplace/events/01086.pq": {
+   "bytes": 4360839,
+   "sha256": "87395ddb8925c4b5ba27f4583896225080821b673a163f5c1dfe5cd046d75b45"
+  },
+  "marketplace/events/01087.pq": {
+   "bytes": 4160265,
+   "sha256": "b2087807f15dff4513176082d2f58d59437e0910f64bbacccdc93b76e89908ea"
+  },
+  "marketplace/events/01088.pq": {
+   "bytes": 3858650,
+   "sha256": "ac4eae070e596e7d220c490856999a7a2a4095ea44a73cfe9e8cfa693dc00bef"
+  },
+  "marketplace/events/01089.pq": {
+   "bytes": 4341531,
+   "sha256": "fc9ee3efca11a41dcda05172c98e49077838983dcad81416c59a95353a5a638f"
+  },
+  "marketplace/events/01090.pq": {
+   "bytes": 4368746,
+   "sha256": "231150e9043cfc767827b64fd30baa7d8f7f2c7096bd8f110605caa1f3613d0f"
+  },
+  "marketplace/events/01091.pq": {
+   "bytes": 4434448,
+   "sha256": "c8364d4dfda99519fb1913b183ac411ebb3dc2cf1c32f391784773ba8e6f5e37"
+  },
+  "marketplace/events/01092.pq": {
+   "bytes": 4236662,
+   "sha256": "43453c3af18c643f0297576829005fee4d39192ee1a3c77ff71f0bf78f4aaf07"
+  },
+  "marketplace/events/01093.pq": {
+   "bytes": 4114099,
+   "sha256": "b91d4a3ecfdd3a8a09ce1a9a1ce9955e1af9a8a562fed0700a345cc0158a19eb"
+  },
+  "marketplace/events/01094.pq": {
+   "bytes": 3975869,
+   "sha256": "258264e7a4d1dc74bb05bb09b420757ffa92961a9883b3a583d5bd3ffe4354a2"
+  },
+  "marketplace/events/01095.pq": {
+   "bytes": 2659501,
+   "sha256": "7a80b6d519733daf2a2a4622398bd8023c07ff71d9e4224899d1677419ba030e"
+  },
+  "marketplace/items.pq": {
+   "bytes": 2600979242,
+   "sha256": "93a9537f6d40f77e2428114b5bd05f04675a8b20260b9e209d47045a34a4c139"
+  },
+  "offers/events/01082.pq": {
+   "bytes": 17882194,
+   "sha256": "cb1f35077b88de13ef55ca380fb321b1318bee822a0f7a9858d433335ec2925a"
+  },
+  "offers/events/01083.pq": {
+   "bytes": 18100512,
+   "sha256": "bf99bc501667c34d2a18cff8df4aa28399d46c73a25b01c085b50ead0c343520"
+  },
+  "offers/events/01084.pq": {
+   "bytes": 19217380,
+   "sha256": "f7fa0f9ed2ea9799c8f0b352706757980e771b50e36c15fce9349d828e31f112"
+  },
+  "offers/events/01085.pq": {
+   "bytes": 31211700,
+   "sha256": "d3d10d8d7dc9c0a1f93613e4c5f41d00f8d9635dc88203f657b4dbad2d101228"
+  },
+  "offers/events/01086.pq": {
+   "bytes": 17187179,
+   "sha256": "ced62d87b320597b10796b28ab744d2e80c5c084238c0ce2fc5501fa3dada8e3"
+  },
+  "offers/events/01087.pq": {
+   "bytes": 17805833,
+   "sha256": "326f759cee79047f90c460c6e641f7a87c3211858f801b30d54d87461b189e51"
+  },
+  "offers/events/01088.pq": {
+   "bytes": 18773598,
+   "sha256": "11f3f607076e73bc7815c3a3303e423b9498fa9ae9af16973dbc8715b42b2037"
+  },
+  "offers/events/01089.pq": {
+   "bytes": 21111029,
+   "sha256": "075c639147ad9da6f561e1564f50a51576e716c6297f02c824cc28132e406887"
+  },
+  "offers/events/01090.pq": {
+   "bytes": 23775536,
+   "sha256": "974a2e86e6f4cd0c59b29d3218ff910f7e4376f0a6e9d5b1dc554bdbbd1bf29b"
+  },
+  "offers/events/01091.pq": {
+   "bytes": 27862874,
+   "sha256": "43c735824bb77db56d25c9d65d436e44c0cb1d189922173c51712d9945331db3"
+  },
+  "offers/events/01092.pq": {
+   "bytes": 18778875,
+   "sha256": "2636c0ef2596eda7e08e3e21c77999928797abbe93fd6ff70aa35449f8b2b9c5"
+  },
+  "offers/events/01093.pq": {
+   "bytes": 18200151,
+   "sha256": "d1bfa1185cedb84830bc379d09d8124092a2b611edb9264293f3cbd75d83475b"
+  },
+  "offers/events/01094.pq": {
+   "bytes": 15609438,
+   "sha256": "16ab3031e39cb23ede0e0aa69b455cce5ef1e257c789b9439cfadaed368ab8f8"
+  },
+  "offers/events/01095.pq": {
+   "bytes": 10249067,
+   "sha256": "84f81935d09e4f57af0ed3899c34beabca6a7311e91f3ab9da125b06383fe60a"
+  },
+  "offers/items.pq": {
+   "bytes": 23038507,
+   "sha256": "2909fea3f7be521b795c0cd8d012e769219c31b6b84004d81a57b9fe49975130"
+  },
+  "retail/events/01082.pq": {
+   "bytes": 2633750,
+   "sha256": "9d34987b3c0213284c8f39aad98905d13c715c982f8ddd3ca0588318cb6d8c95"
+  },
+  "retail/events/01083.pq": {
+   "bytes": 3145434,
+   "sha256": "247eff628c4990d3aabc0296e0547cf46c7965c826cb3d08c8695ea3ea601885"
+  },
+  "retail/events/01084.pq": {
+   "bytes": 1662994,
+   "sha256": "e0cc017caa5331aa5998e920a99f3b3311799101ff72a740e860fc7212672351"
+  },
+  "retail/events/01085.pq": {
+   "bytes": 4208851,
+   "sha256": "5c218add33c2490635b426f32248c2ea5bfb99bf8994db3f29e436f83767f717"
+  },
+  "retail/events/01086.pq": {
+   "bytes": 2798085,
+   "sha256": "7d90b27d9978954fe23d3e31c279d31ec9bb185c46344c41ceea55dd7a5140d5"
+  },
+  "retail/events/01087.pq": {
+   "bytes": 3443632,
+   "sha256": "6ef3a67fb4305dea369fcf2cded92ae76956e4267d50cb359451e5017f856560"
+  },
+  "retail/events/01088.pq": {
+   "bytes": 4102388,
+   "sha256": "019ce3c4fbaaec163c5431f6377a8071b0f43ec8f044ce538f50a3b2d597e4a8"
+  },
+  "retail/events/01089.pq": {
+   "bytes": 3346180,
+   "sha256": "5dcebfc088bcdf530f0cfa8748e57636a20bb0a73804542fea308d301ed39f33"
+  },
+  "retail/events/01090.pq": {
+   "bytes": 2997471,
+   "sha256": "0a179e1f837f6390e5982c056aa5ca14fff420088524aaad124a72bfa6529550"
+  },
+  "retail/events/01091.pq": {
+   "bytes": 3242743,
+   "sha256": "d112a3d6b26f09f95e79bb08be36aae1bc10a5f848a44857f29a101cb0030859"
+  },
+  "retail/events/01092.pq": {
+   "bytes": 4223514,
+   "sha256": "038788136527eee43817310bec6e2118a5af443e900e22f377b92f4108059f9e"
+  },
+  "retail/events/01093.pq": {
+   "bytes": 3166042,
+   "sha256": "48770f16c5ef543a6ef76d8dab4d3e03dd12297d9e0d933eb9c01ccc61e07894"
+  },
+  "retail/events/01094.pq": {
+   "bytes": 4070730,
+   "sha256": "d9c4b170c36871380ae7c7eb586b84a27923bc7e924829d43025d3d781e36f98"
+  },
+  "retail/events/01095.pq": {
+   "bytes": 2624451,
+   "sha256": "84e022051242902c42d0ab262c4a5001eacc2b67721f1c922834734224c934ba"
+  },
+  "retail/items.pq": {
+   "bytes": 281329314,
+   "sha256": "b33698269fa65dc616710948a3f9a5489c1bf35982595203ee03daf5717b1902"
+  },
+  "reviews/01082.pq": {
+   "bytes": 520479,
+   "sha256": "369a44acf99269c9c98b1b1a67fe7ae0faf4320eac6bf1de5c7efd73fd8b0cfb"
+  },
+  "reviews/01083.pq": {
+   "bytes": 416007,
+   "sha256": "d41259edf3366275f7a83e49b815a675aee1c015edaaa057cbeaec8ec1119ef4"
+  },
+  "reviews/01084.pq": {
+   "bytes": 416620,
+   "sha256": "184620022ed849168932b08efaff1e1639e50ca33ad899bbf2887bd3ff3fa186"
+  },
+  "reviews/01085.pq": {
+   "bytes": 531683,
+   "sha256": "6385b6cc088060a81a147e90bb22bc6b2e920fbb1e081d3fa37cb1b1897b5fac"
+  },
+  "reviews/01086.pq": {
+   "bytes": 384398,
+   "sha256": "23e3a192848766003fd2bdc4a6a34b64482980e07c6d7c18e24c0f594d331195"
+  },
+  "reviews/01087.pq": {
+   "bytes": 372869,
+   "sha256": "dc2baec75727d63cb176a6b653927bc986905e4f1fd86232f4f1b65c4b02ee70"
+  },
+  "reviews/01088.pq": {
+   "bytes": 316381,
+   "sha256": "ee39378020460503385e473c41d4f8d80e369e825dcd0084040a3001ad2ec8da"
+  },
+  "reviews/01089.pq": {
+   "bytes": 374421,
+   "sha256": "5522165b07be494c74ebfd69bb2ecd3377e027cc45b45e1bd26afcb6535dfa99"
+  },
+  "reviews/01090.pq": {
+   "bytes": 426130,
+   "sha256": "5abbeda6b3b9290095b7b5f0165172587103dad9fc157cc32eb34788698292ca"
+  },
+  "reviews/01091.pq": {
+   "bytes": 385604,
+   "sha256": "d0f8c40c0ca57a1951edd206d1d55a285f5a1c6c00c96fd0c883c9658f7f35ec"
+  },
+  "reviews/01092.pq": {
+   "bytes": 302761,
+   "sha256": "be9d814cfb1763277116edb775cac6e033879eb05e161a3ba4dd5d90d2449c5b"
+  },
+  "reviews/01093.pq": {
+   "bytes": 422804,
+   "sha256": "1baf2898d0fb2034397e0bfa1aac5efeb1b08d8b0ea4634fd22f68a7794e21d4"
+  },
+  "reviews/01094.pq": {
+   "bytes": 427489,
+   "sha256": "d14287bfc8a091e8b371e311b9a0b5eb809ef3b6adabb2f5457d902ab09f3a04"
+  },
+  "reviews/01095.pq": {
+   "bytes": 322010,
+   "sha256": "c991d1361a906bcaecb038102e5c93c335f7a41d31374dca663a4ee0972fd7d0"
+  },
+  "users.pq": {
+   "bytes": 19453862,
+   "sha256": "9fe4993d075f8cfc31690ef638e7cec63612aa1e905bc2834f9fd75a2e905fd7"
+  }
+ }
+}

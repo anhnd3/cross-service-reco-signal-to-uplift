@@ -4,10 +4,10 @@ target_level: L1
 targets: [retail, marketplace, offers]
 label: strict
 eligibility_label: lenient
-strict_actions:                               # TODO(P2): real action_type names
-  retail: [order]
-  marketplace: [order]
-  offers: [partner_transition]
+strict_actions:                               # preliminary (P2, probe 1082-1095): confirm in Q4 at M1
+  retail: [order]                             # only a purchase-like action in retail
+  marketplace: [clickout]                     # no order/transition exists: clickout = redirect to partner
+  offers: [clickout]                          # no transition either; sparse (~0.5% of offer events)
 windows: {W_days: 90, B_days: 60, H_days: 14, embargo_hours: 12}
 origins: {step_days: 7, train: [90, 140], val: [154, 168], test: [182, 196]}  # TODO(P3)
 features: {act: act_plus, tgt: true, src: true, seq: false}
