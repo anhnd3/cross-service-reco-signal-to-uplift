@@ -1,0 +1,11 @@
+# E1.11 cross-domain gain within each model family that passed PG1-PG2:
+# input = activity + target domain only  vs  input = all domains.
+extends: _base.yaml
+families:
+  gbdt:     {a: {features: {act: act_plus, tgt: true, src: false}}, b: {features: {act: act_plus, tgt: true, src: true}}}
+  sequence: {a: {sequence: {domains: target_only}, extra_features: {act: act_plus}},
+             b: {sequence: {domains: all},         extra_features: {act: act_plus}}}
+  hybrid:   {a: {features: {act: act_plus, tgt: true, src: false}, encoder_domains: target_only},
+             b: {features: {act: act_plus, tgt: true, src: true},  encoder_domains: all}}
+metric: ap_weighted_macro
+holm_group: family

@@ -1,12 +1,15 @@
-# configs/experiments/a1/_base.yaml
 dataset: tecd_small
-subset: {hash_mod: 100, keep_lt: 5}          # 5% dev; 100 cho headline
+subset: {hash_mod: 100, keep_lt: 5}          # 5% dev; keep_lt: 100 for headline runs
 target_level: L1
 targets: [retail, marketplace, offers]
 label: strict
 eligibility_label: lenient
+strict_actions:                               # TODO(P2): real action_type names
+  retail: [order]
+  marketplace: [order]
+  offers: [partner_transition]
 windows: {W_days: 90, B_days: 60, H_days: 14, embargo_hours: 12}
-origins: {step_days: 7, train: [90, 140], val: [154, 168], test: [182, 196]}
+origins: {step_days: 7, train: [90, 140], val: [154, 168], test: [182, 196]}  # TODO(P3)
 features: {act: act_plus, tgt: true, src: true, seq: false}
 model: {name: lightgbm, tuning: {n_trials: 50, metric: ap_val, seed: 17}}
 eval: {bootstrap: 1000, cluster: user_id, holm_group: ladder, seeds: [17, 23, 42]}

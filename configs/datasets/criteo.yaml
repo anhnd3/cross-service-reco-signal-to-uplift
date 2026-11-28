@@ -1,0 +1,14 @@
+# Criteo Uplift v2.1, shared by article 2 (E2.8) and article 3. Article 3 downloads and owns
+# the manifest; both articles read the split block so they score the same test rows.
+name: criteo-uplift-v2.1
+license: CC BY-NC-SA 4.0
+cite: "Diemert et al., A Large Scale Benchmark for Uplift Modeling, AdKDD 2018"
+raw: data/raw/uplift/criteo/criteo-research-uplift-v2.1.csv.gz
+sha256: null                    # filled by `csr uplift manifest`
+design: {treatment: treatment, e: 0.85, exposure_is_not_treatment: true}
+split:
+  function: csr.core.causal.design.stratified_split
+  strata: [treatment, visit]
+  fractions: [0.6, 0.2, 0.2]
+  seed: 20261128                # fixed with article 3; locked by its prereg
+  row_order: file               # the split is reproducible only on this exact file: check sha256 first

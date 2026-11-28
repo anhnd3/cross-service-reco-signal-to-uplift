@@ -1,0 +1,9 @@
+_base: _base.yaml
+experiment: e2_8_criteo
+dataset: criteo                 # configs/datasets/criteo.yaml, shared with article 3
+outcome: visit                  # conversion as robustness
+response_model: {learner: lightgbm, fit_on: "treatment == 1 & split == train"}
+calibrator: platt               # fit on val treated rows
+rules: [D2, D0b]                # tau rules and dual threshold belong to article 3 (E3.7, C7)
+metrics: [attributed_utility, incremental_utility, organic_rate]
+k_from_r: true                  # k = p*(r) on the same r grid; article 3 adds its k grid

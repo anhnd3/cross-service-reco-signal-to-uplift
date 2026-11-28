@@ -1,0 +1,23 @@
+# Article 2 (Decide). Values here are the prereg defaults; change them only before test opens.
+inputs:
+  a1_tag: a1-signal-v1.0
+  a1_run: null                 # artifacts/runs/<a1_run_id>/, filled after M3
+  model: lightgbm              # primary model of article 1; E2.1 audits every model
+  seed: null                   # null = first seed in the export (article 1 uses 17)
+splits:                        # same TemporalSplit as article 1
+  val_origins: [154, 161, 168]
+  gap_origins: [175]           # D2r needs scores here (article 1 exports them)
+  test_origins: [182, 189, 196]
+  horizon_days: 14
+utility:
+  r_grid: {n: 20, lo: 0.01, hi: 0.5, spacing: log}
+  report_r: [0.05, 0.1, 0.2]
+calibration:
+  pool: [platt, temperature, beta, isotonic]   # anchor chosen by leave-one-origin-out log loss
+  per_target: true
+  min_pos_per_target: 200
+stats:
+  n_boot: 1000
+  cluster: user_id
+  ci: 0.95
+  multitest: holm

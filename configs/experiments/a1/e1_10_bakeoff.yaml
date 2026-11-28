@@ -1,0 +1,15 @@
+# E1.10 Track M bake-off: every model gets the SAME information (events <= t - 12h),
+# eligibility, label and splits. Decisions on val with gates PG1-PG5 (prereg).
+extends: _base.yaml
+anchor: lgbm_all
+budget: {gbdt_optuna_trials: 50, dl_gpu_hours_max: 24, seeds: [17, 23, 42], early_stop: ap_val}
+arms:
+  - {id: lgbm_all,  family: gbdt,     model: {name: lightgbm}, features: {act: act_plus, tgt: true, src: true}}
+  - {id: cat_all,   family: gbdt,     model: {name: catboost}, features: {act: act_plus, tgt: true, src: true}}
+  - {id: tabm_all,  family: tabular_dl, model: {name: tabm, k: 32}, features: {act: act_plus, tgt: true, src: true}, tier: 2}
+  - {id: gru,       family: sequence, model: {name: gru, d: 64, max_len: 200, head: adoption_bce}, sequence: {domains: all}, extra_features: {act: act_plus}}
+  - {id: sasrec,    family: sequence, model: {name: sasrec, d: 64, blocks: 2, pretrain: next_event_full_ce, head: adoption_bce}, sequence: {domains: all}, extra_features: {act: act_plus}}
+  - {id: hybrid,    family: hybrid,   model: {name: lightgbm, encoder_from: best_of [gru, sasrec] on val}, features: {act: act_plus, tgt: true, src: true}}
+  - {id: fladrec_style, family: cross_domain_seq, model: {name: fladrec_fusion}, tier: 3, optional: true}
+gates: {file: docs/prereg/a1_signal.md, section: promotion_gates}
+holm_group: pool

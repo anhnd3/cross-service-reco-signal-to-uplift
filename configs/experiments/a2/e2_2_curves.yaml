@@ -1,0 +1,14 @@
+_base: _base.yaml
+experiment: e2_2_curves
+arms:
+  D0a: {k: [1, 3]}
+  D0b: {q: [0.01, 0.05, 0.10]}
+  D1: {}
+  D1t: {per: [target, r]}
+  D2: {}
+  D2r: {n_fit_origins: 1}
+  D3: {q: 0.05}
+  D5: {alpha: break_even}      # alpha = 1 - p*(r)
+primary: {a: "D0*", b: D2, metric: nu_area, claim: "ci_low > 0"}
+secondary: [[D1t, D2], [D1, D2], [D2, D2r]]
+sesoi_nu_area: 0.01

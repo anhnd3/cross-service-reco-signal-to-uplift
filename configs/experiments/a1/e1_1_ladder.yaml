@@ -1,4 +1,3 @@
-# configs/experiments/a1/e1_1_ladder.yaml
 extends: _base.yaml
 arms:
   - {id: pop_cohort, model: {name: cohort_pop}}

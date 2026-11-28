@@ -46,6 +46,11 @@ packages = ["src/csr"]
 line-length = 100
 target-version = "py313"
 
+[tool.ruff.lint]
+# Scaffold idioms that are intentional: dataclass-config defaults in function signatures,
+# lambdas consumed inside the loop body, best-effort git lookup, trusted subprocess calls.
+ignore = ["B008", "B023", "BLE001", "PLW1510"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
