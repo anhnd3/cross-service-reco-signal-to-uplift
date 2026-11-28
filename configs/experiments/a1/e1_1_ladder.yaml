@@ -1,0 +1,8 @@
+# configs/experiments/a1/e1_1_ladder.yaml
+extends: _base.yaml
+arms:
+  - {id: pop_cohort, model: {name: cohort_pop}}
+  - {id: act,         features: {act: act_plus, tgt: false, src: false}}
+  - {id: act_tgt,     features: {act: act_plus, tgt: true,  src: false}}
+  - {id: all,         features: {act: act_plus, tgt: true,  src: true}}
+primary: {a: act_tgt, b: all, metric: ap_weighted_macro}

@@ -6,6 +6,11 @@ import typer
 app = typer.Typer(help="Cross-service recommendation research (Signal, Decide, Cause, Allocate).")
 
 
+@app.callback()
+def main() -> None:
+    """Keep `csr` a command group even while it has a single subcommand."""
+
+
 @app.command()
 def info() -> None:
     """Print where the workspace, data and artifacts live."""

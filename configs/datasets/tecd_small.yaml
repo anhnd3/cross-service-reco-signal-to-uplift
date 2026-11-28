@@ -1,0 +1,9 @@
+# T-ECD Small. Ngày bắt đầu/kết thúc điền sau khi liệt kê ngày (master plan, section 11).
+repo_id: t-tech/T-ECD
+dataset_path: dataset/small
+local_dir: data/raw/tecd
+domains: [retail, marketplace, offers, reviews]   # Small không có payments
+day_begin: null     # D0 (Q2)
+day_end: null       # D_last
+max_workers: 4
+manifest: configs/datasets/manifests/tecd_small.json
