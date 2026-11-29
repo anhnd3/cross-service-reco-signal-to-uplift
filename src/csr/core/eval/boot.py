@@ -100,7 +100,7 @@ def rel_stats(a0: float, b0: float, ra: np.ndarray, rb: np.ndarray) -> dict:
     d = rb - ra
     lo, hi = np.nanpercentile(r, [2.5, 97.5])
     lo90, hi90 = np.nanpercentile(r, [5, 95])
-    p = 2 * min(np.nanmean(r <= 0), np.nanmean(r >= 0))
+    p = max(2 * min(np.nanmean(r <= 0), np.nanmean(r >= 0)), 1.0 / (len(r) + 1))  # floor: p is not below one replicate
     dlo, dhi = np.nanpercentile(d, [2.5, 97.5])
     return {
         "a": float(a0),
