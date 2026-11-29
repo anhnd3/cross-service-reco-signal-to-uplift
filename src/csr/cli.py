@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import typer
@@ -132,7 +133,7 @@ def m1b(
 # M1c pipeline: download -> interim -> catalog -> halfday -> index -> samples -> features -> run
 # ---------------------------------------------------------------------------------------------
 STAGE_LOG = ROOT / "artifacts" / "m1c" / "stages.jsonl"
-A1_CFG = ROOT / "configs" / "experiments" / "a1" / "e1_1_ladder.yaml"
+A1_CFG = Path(os.environ.get("CSR_A1_CONFIG") or ROOT / "configs" / "experiments" / "a1" / "e1_1_ladder.yaml")  # CSR_A1_CONFIG: sensitivity configs
 
 
 def _store():

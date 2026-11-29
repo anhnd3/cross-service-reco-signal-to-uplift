@@ -1,0 +1,5 @@
+# Diagnostic embargo g = 48 h (plan 4.4 / section 10 warning "AP rises when the embargo grows 12 h -> 48 h").
+# Calendar `g48` is produced and validated by calendar_a1 (train 1150-1213, val 1235-1242). Tuned parameters of the main calendar are reused.
+extends: e1_1_ladder.yaml
+calendar: g48
+windows: {W_days: 60, B_days: 60, H_days: 14, g_hours: 48, confirmed: {rule: second_outcome_ge_24h, horizon_days: 28}}

@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 
 import numpy as np
@@ -157,6 +158,8 @@ def run_ladder(
             )
             b = lgbm.refit(x_tr[keep], y_tr[keep], fit.best_round, seed, prm)
             scores[arm] = lgbm.predict_logit(b, x_ev)
+            if arm == "q5_all_tab":
+                scores.update(source_controls(b, x_ev, cols, meta_ev["origin"].to_numpy(), seed))
             if arm == "q5_all_tab" or diag_x is None:
                 diag_x = (x_ev, cols)
             imp = sorted(
@@ -211,7 +214,9 @@ def run_ladder(
         df = meta_ev.with_columns([pl.Series(f"s_{k}", v) for k, v in scores.items()]).with_columns(
             pl.col("outcome_id").alias("target"), pl.col("y_strict").alias("y")
         )
-        res["outcomes"][oid]["effects"] = effects(df, list(scores), n_boot, seed, threads)
+        res["outcomes"][oid]["effects"] = effects(
+            df, list(scores), n_boot, seed, threads, strata_masks(x_ev2, cols2)
+        )
         scored_all.append(df)
     res["_scored"] = pl.concat(scored_all, how="diagonal_relaxed")
     holm_families(res)
@@ -228,10 +233,54 @@ STEPS = (
     ("volume_total", "q2_act_tgt", "q4_act_tgt_srcvol"),
     ("act_to_all", "q1_act", "q5_all_tab"),
     ("trans", "q5_all_tab", "q6_all_tab_trans"),
+    # E1.5 controls (not part of the Holm family): scoring Q5 with the source columns missing / shuffled across users
+    ("ctrl_missing_vs_q5", "q5_all_tab", "q5_src_missing"),
+    ("ctrl_perm_vs_q5", "q5_all_tab", "q5_src_perm"),
+    ("ctrl_missing_vs_q2", "q2_act_tgt", "q5_src_missing"),
+    ("ctrl_perm_vs_q2", "q2_act_tgt", "q5_src_perm"),
 )
 
 
-def effects(df: pl.DataFrame, scores: list[str], n_boot: int, seed: int, threads: int = 8) -> dict:
+def source_controls(
+    booster, x: np.ndarray, cols: list[str], origin: np.ndarray, seed: int
+) -> dict[str, np.ndarray]:
+    """E1.5: score the trained Q5 model with every source column (``src*``) set to missing, and with the source
+    columns permuted across users within each origin (keeps their marginal distribution, breaks the link to the user)."""
+    src = [i for i, c in enumerate(cols) if c.startswith("src")]
+    xm = x.copy()
+    xm[:, src] = np.nan
+    out = {"q5_src_missing": lgbm.predict_logit(booster, xm)}
+    del xm
+    rng = np.random.default_rng([seed, 99])
+    xp = x.copy()
+    for o in np.unique(origin):
+        rows = np.flatnonzero(origin == o)
+        xp[np.ix_(rows, src)] = x[np.ix_(rng.permutation(rows), src)]
+    out["q5_src_perm"] = lgbm.predict_logit(booster, xp)
+    return out
+
+
+def strata_masks(x: np.ndarray, cols: list[str]) -> dict[str, np.ndarray]:
+    """Activity deciles (60-day event count, pooled eval rows) and users without any source-domain event (act - tgt == 0)."""
+    ix = {c: i for i, c in enumerate(cols)}
+    k = max(int(m.group(1)) for c in cols if (m := re.fullmatch(r"act__n_(\d+)d", c)))  # longest window (60 d in the main config)
+    act = x[:, ix[f"act__n_{k}d"]].astype(np.float64)
+    src = act - x[:, ix[f"tgt__n_{k}d"]].astype(np.float64)
+    edges = np.unique(np.quantile(act, np.linspace(0.1, 0.9, 9)))
+    dec = np.digitize(act, edges, right=True)
+    out = {f"dec{d + 1:02d}": dec == d for d in range(len(edges) + 1)}
+    out["nosrc"], out["hassrc"] = src == 0, src > 0
+    return out
+
+
+def effects(
+    df: pl.DataFrame,
+    scores: list[str],
+    n_boot: int,
+    seed: int,
+    threads: int = 8,
+    strata: dict[str, np.ndarray] | None = None,
+) -> dict:
     """Paired user-cluster bootstrap of r = AP_b / AP_a - 1 for the ladder steps, E-retro and the cohorts (shared resamples)."""
     cols = [f"s_{k}" for k in scores]
     coh = df["cohort"].to_numpy()
@@ -242,6 +291,7 @@ def effects(df: pl.DataFrame, scores: list[str], n_boot: int, seed: int, threads
         "highintent": coh == "highintent",
         "nonnaive": coh != "naive",
     }
+    masks.update(strata or {})
     bt = Boot(df, cols, masks)
     have = set(scores)
     pairs: list[tuple[str, str]] = [("all", c) for c in cols]
@@ -259,9 +309,17 @@ def effects(df: pl.DataFrame, scores: list[str], n_boot: int, seed: int, threads
     out: dict = {
         "n_boot": n_boot,
         "ap_all": {k: float(point[ix[("all", f"s_{k}")]]) for k in scores},
-        "steps": {n: {"a": a, "b": b, **pair("all", a, b)} for n, a, b in steps},
+        "steps": {n: {"arm_a": a, "arm_b": b, **pair("all", a, b)} for n, a, b in steps},
     }
     if {"q2_act_tgt", "q5_all_tab"} <= have:
+        out["strata_primary"] = {
+            m: {
+                **pair(m, "q2_act_tgt", "q5_all_tab"),
+                "n": int(masks[m].sum()),
+                "pos": int(df["y"].to_numpy()[masks[m]].sum()),
+            }
+            for m in (strata or {})
+        }
         out["E-retro_primary"] = pair("retro", "q2_act_tgt", "q5_all_tab")
         out["cohort_primary"] = {
             m: {
@@ -294,7 +352,8 @@ def holm_families(res: dict) -> None:
     fam: dict[str, list[tuple[str, str]]] = {}
     for oid, o in res["outcomes"].items():
         for name in o.get("effects", {}).get("steps", {}):
-            fam.setdefault(oid[0], []).append((oid, name))
+            if not name.startswith("ctrl"):
+                fam.setdefault(oid[0], []).append((oid, name))
     for keys in fam.values():
         adj = holm([res["outcomes"][o]["effects"]["steps"][n]["p"] for o, n in keys])
         for (o, n), q in zip(keys, adj, strict=True):
