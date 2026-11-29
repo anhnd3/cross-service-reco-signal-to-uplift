@@ -47,11 +47,16 @@ def intercept_at_slope_one(y: np.ndarray, z: np.ndarray, iters: int = 25) -> flo
 
 
 def ece(y: np.ndarray, p: np.ndarray, bins: int = 10) -> float:
-    order = np.argsort(p, kind="stable")
+    # Equal-frequency bins, but tied scores always share a bin (otherwise the result would depend on
+    # the row order of the ties). Each distinct score is placed by the midpoint of its rank range.
+    _, inv, cnt = np.unique(p, return_inverse=True, return_counts=True)
+    mid = (np.cumsum(cnt) - cnt / 2.0) / len(y)
+    b = np.minimum((mid * bins).astype(np.int64), bins - 1)[inv]
     tot = 0.0
-    for idx in np.array_split(order, bins):
-        if len(idx):
-            tot += len(idx) / len(y) * abs(float(p[idx].mean()) - float(y[idx].mean()))
+    for k in range(bins):
+        m = b == k
+        if m.any():
+            tot += m.sum() / len(y) * abs(float(p[m].mean()) - float(y[m].mean()))
     return float(tot)
 
 

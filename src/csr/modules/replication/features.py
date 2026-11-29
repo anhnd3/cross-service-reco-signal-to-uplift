@@ -60,7 +60,7 @@ def act(ev: pl.LazyFrame | pl.DataFrame, c: int, users: pl.DataFrame) -> pl.Data
     ex: list[pl.Expr] = []
     for k in WINDOWS:
         ex += [
-            pl.len().filter(_w(c, k)).alias(f"act__n_{k}d"),
+            _w(c, k).sum().alias(f"act__n_{k}d"),
             pl.col("session_id").filter(_w(c, k)).n_unique().alias(f"act__sessions_{k}d"),
             pl.col("play_duration").filter(_w(c, k)).sum().alias(f"act__play_s_{k}d"),
         ]
@@ -97,7 +97,7 @@ def sem(ev: pl.LazyFrame | pl.DataFrame, c: int, users: pl.DataFrame) -> pl.Data
     lf = lf.with_columns(((pl.col("ts") % DAY_US) // HOUR_US).cast(pl.Int32).alias("hour"))
     ex: list[pl.Expr] = []
     for k in SEM_WINDOWS:
-        n = pl.len().filter(_w(c, k))
+        n = _w(c, k).sum()
         nt = pl.col("track_id").filter(_w(c, k)).n_unique()
         ex += [
             nt.alias(f"sem__tracks_{k}d"),
@@ -106,7 +106,6 @@ def sem(ev: pl.LazyFrame | pl.DataFrame, c: int, users: pl.DataFrame) -> pl.Data
             pl.when(n > 0).then(1 - nt / n).otherwise(None).alias(f"sem__repeat_ratio_{k}d"),
         ]
     w30 = _w(c, 30)
-    pl.len().filter(w30)
     ex += [
         (pl.col("play_duration") < SHORT_PLAY_S).filter(w30).mean().alias("sem__skip_share_30d"),
         pl.col("play_duration").filter(w30).mean().alias("sem__play_mean_s_30d"),

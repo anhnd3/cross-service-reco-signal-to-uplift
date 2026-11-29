@@ -225,9 +225,9 @@ def build_samples(
     """Eligible users of one origin with labels. Eligible: active in [c - W, c), first Zvuk event < c - B, no MegaMarket event < c."""
     c, t = cutoff_us(day), day * DAY_US
     end = DEV_END if scope == "dev" else T_END
-    if c > end * DAY_US:
+    if t + H_DAYS * DAY_US > end * DAY_US:  # the label window [t, t + H) would read the locked-test days
         raise PermissionError(
-            f"origin {day}: information cutoff is beyond day {end}; needs the frozen pre-registration (tag a1-prereg)"
+            f"origin {day}: label window [t, t + H) reaches day {end}; needs the frozen pre-registration (tag a1-prereg)"
         )
     active = window_events(paths, day).select("user_id").unique().collect(engine="streaming")
     fz = pl.read_parquet(paths.index / "first_zvuk.parquet")
