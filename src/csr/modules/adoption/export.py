@@ -4,10 +4,12 @@ artifacts/runs/<run_id>/preds.parquet   one row per (user, target, origin, model
     user_id i64, target str, origin datetime, split {val, gap, test}, model str, seed i32,
     logit f64 (LightGBM raw_score), label_strict i8, label_confirmed i8 (null if censored), neg_w f64 in (0, 1]
     + task, outcome_id, cohort, embargo_outcome, label_def_hash, retrospective, origin_day
-artifacts/runs/<run_id>/value_ref.parquet   target, median_price_proxy, n_adopters
+artifacts/runs/<run_id>/value_ref.parquet   target, median_price_proxy, n_adopters, price_min, price_max, monetary
     median catalog price of the item of the first outcome event among adopters whose first outcome is in
-    the train period and 30 days before the first val origin (a price proxy, NOT spend; null where the
-    domain has no price, e.g. offers). Uses no val or test information.
+    the train period and 30 days before the first val origin; null where the domain has no price (offers).
+    Uses no val or test information. **T-ECD prices are anonymised** (retail range [-10, 5.6] with 99% negative values,
+    marketplace [-10, 10]): they are an order-preserving score on an unknown transformed scale, not an amount of money,
+    so ``monetary`` is always False and article 2 must not read the proxy as currency.
 
 The real pipeline exports only the splits it was allowed to score: val before the pre-registration is
 frozen; test and gap (``retrospective = true``) only at M3b.
@@ -66,12 +68,15 @@ def value_ref(store: Store, cfg: A1Config, scope: str = "dev") -> pl.DataFrame:
         cat_path = store.catalog_dir / f"{od.domain}.pq"
         cat = pl.read_parquet(cat_path)
         price = cat.select("item_id", "price") if "price" in cat.columns else None
+        pmin, pmax = (cat["price"].min(), cat["price"].max()) if price is not None else (None, None)
         a = fo.filter((pl.col("outcome_id") == oid) & (pl.col("first_ts") >= lo) & (pl.col("first_ts") < hi))
         med = None
         if price is not None and a.height:
             med = a.join(price, left_on="first_item_id", right_on="item_id", how="left")["price"].median()
-        rows.append({"target": oid, "median_price_proxy": med, "n_adopters": a.height})
-    return pl.DataFrame(rows, schema={"target": pl.Utf8, "median_price_proxy": pl.Float64, "n_adopters": pl.Int64})
+        rows.append({"target": oid, "median_price_proxy": med, "n_adopters": a.height, "price_min": pmin, "price_max": pmax,
+                     "monetary": False})
+    return pl.DataFrame(rows, schema={"target": pl.Utf8, "median_price_proxy": pl.Float64, "n_adopters": pl.Int64,
+                                      "price_min": pl.Float64, "price_max": pl.Float64, "monetary": pl.Boolean})
 
 
 def write_export(run_dir: Path, preds: pl.DataFrame, vref: pl.DataFrame) -> None:

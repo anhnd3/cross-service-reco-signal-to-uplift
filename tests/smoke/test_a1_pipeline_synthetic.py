@@ -100,6 +100,7 @@ def test_value_ref_uses_only_pre_val_adopters(ladder):
     v = value_ref(store, cfg)
     assert v["target"].to_list() == ["A1", "B1", "B2"] and (v["n_adopters"] > 0).all()
     assert v["median_price_proxy"].null_count() == 0  # synthetic catalogs all carry a price
+    assert not v["monetary"].any()  # T-ECD prices are anonymised: never an amount of money
 
 
 def test_diagnostics_are_emitted(ladder):
