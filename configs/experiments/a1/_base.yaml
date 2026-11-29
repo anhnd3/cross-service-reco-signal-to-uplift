@@ -1,5 +1,5 @@
 dataset: tecd_small
-subset: {hash_mod: 100, keep_lt: 5}          # 5% dev; keep_lt: 100 for headline runs
+subset: {hash: uhash_v1, keep_lt: 5}         # 5% dev; keep_lt: 100 for headline runs
 target_level: L1
 targets: [retail, marketplace, offers]
 label: strict

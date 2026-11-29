@@ -1,0 +1,297 @@
+{
+ "gates": {
+  "A1": {
+   "val_pos_per_origin": [
+    3391,
+    2861,
+    3069
+   ],
+   "val_prevalence": [
+    0.002466,
+    0.002061,
+    0.00219
+   ],
+   "val_pos_rows_total": 9321,
+   "min_pos_per_origin_ge_300": true,
+   "val_rows_ge_1000": true,
+   "val_embargo_over_pos": [
+    0.0145,
+    0.0115,
+    0.0147
+   ],
+   "val_src_history_pos_share": 1.0,
+   "trainval_src_history_pos_share": 0.9999,
+   "val_naive_pos_share": 0.7694,
+   "val_review_pos_share": 0.0344,
+   "trainval_review_pos_share": 0.041,
+   "val_has_marketplace_pos": 0.6787,
+   "val_has_offers_pos": 0.9896,
+   "src_history_ge_20pct": true,
+   "reviews_ge_5pct_of_pos": false
+  },
+  "B1": {
+   "val_pos_per_origin": [
+    6274,
+    6291,
+    6243
+   ],
+   "val_prevalence": [
+    0.004682,
+    0.004654,
+    0.00458
+   ],
+   "val_pos_rows_total": 18808,
+   "min_pos_per_origin_ge_300": true,
+   "val_rows_ge_1000": true,
+   "val_embargo_over_pos": [
+    0.0296,
+    0.0304,
+    0.0231
+   ],
+   "val_src_history_pos_share": 0.8996,
+   "trainval_src_history_pos_share": 0.9046,
+   "val_naive_pos_share": 0.1624,
+   "val_review_pos_share": 0.0368,
+   "trainval_review_pos_share": 0.0484,
+   "val_has_retail_pos": 0.1258,
+   "val_has_offers_pos": 0.8982,
+   "src_history_ge_20pct": true,
+   "reviews_ge_5pct_of_pos": false
+  },
+  "B2": {
+   "val_pos_per_origin": [
+    17567,
+    15180,
+    16611
+   ],
+   "val_prevalence": [
+    0.016363,
+    0.014092,
+    0.015347
+   ],
+   "val_pos_rows_total": 49358,
+   "min_pos_per_origin_ge_300": true,
+   "val_rows_ge_1000": true,
+   "val_embargo_over_pos": [
+    0.0276,
+    0.0285,
+    0.0187
+   ],
+   "val_src_history_pos_share": 0.6271,
+   "trainval_src_history_pos_share": 0.5659,
+   "val_naive_pos_share": 0.0403,
+   "val_review_pos_share": 0.0287,
+   "trainval_review_pos_share": 0.0378,
+   "val_has_retail_pos": 0.0641,
+   "val_has_marketplace_pos": 0.6173,
+   "src_history_ge_20pct": true,
+   "reviews_ge_5pct_of_pos": false
+  }
+ },
+ "order_semantics": {
+  "rows": 5530131,
+  "users": 52201,
+  "groups_user_ts": 5530131,
+  "dup_user_ts_item": 0,
+  "per_user_day_p50": 11.0,
+  "per_user_day_p90": 37.0,
+  "per_user_day_max": 275,
+  "sample_orders": 529265,
+  "prior_share": {
+   "added_to_cart": 0.3013,
+   "click": 0.0837,
+   "view": 0.1764,
+   "any_prior": 0.363
+  }
+ },
+ "a2": {
+  "orders_with_category": 0.9856,
+  "category": {
+   "n_values_with_pos": 20,
+   "n_ge_200_users": 17,
+   "n_ge_100_users": 20,
+   "top5": [
+    [
+     "Foodstuffs and Beverages",
+     38155,
+     23112
+    ],
+    [
+     "Home Improvement and Countryside Retreat Essentials",
+     29162,
+     17736
+    ],
+    [
+     "Cosmetics, Personal Care, and Health Maintenance Products",
+     24184,
+     14557
+    ],
+    [
+     "Cleaning Supplies and Everyday Household Items",
+     18107,
+     10838
+    ],
+    [
+     "Children's Products and Childcare Items",
+     14217,
+     8485
+    ]
+   ]
+  },
+  "subcategory": {
+   "n_values_with_pos": 152,
+   "n_ge_200_users": 62,
+   "n_ge_100_users": 72,
+   "top5": [
+    [
+     "Dairy Products and Eggs",
+     33765,
+     20376
+    ],
+    [
+     "Fresh Vegetables, Fruits, and Greens",
+     33391,
+     20159
+    ],
+    [
+     "Sweet Desserts and Confectionery",
+     30075,
+     18044
+    ],
+    [
+     "Bakery Products",
+     27192,
+     16295
+    ],
+    [
+     "Meat, Poultry, and Semi-Finished Products",
+     26736,
+     16002
+    ]
+   ]
+  },
+  "brand_id": {
+   "n_values_with_pos": 7,
+   "n_ge_200_users": 7,
+   "n_ge_100_users": 7,
+   "top5": [
+    [
+     37799,
+     36809,
+     22580
+    ],
+    [
+     60434,
+     32129,
+     19197
+    ],
+    [
+     146468,
+     31462,
+     18846
+    ],
+    [
+     240838,
+     31750,
+     18829
+    ],
+    [
+     65693,
+     23871,
+     14263
+    ]
+   ]
+  }
+ },
+ "unique": [
+  {
+   "target": "A1",
+   "split": "train",
+   "positive_rows": 28867,
+   "unique_positive_users": 16657,
+   "repeat_rate": 0.423
+  },
+  {
+   "target": "A1",
+   "split": "val",
+   "positive_rows": 9321,
+   "unique_positive_users": 6480,
+   "repeat_rate": 0.3048
+  },
+  {
+   "target": "A1",
+   "split": "train+val",
+   "positive_rows": 38188,
+   "unique_positive_users": 23137,
+   "repeat_rate": 0.3941
+  },
+  {
+   "target": "B1",
+   "split": "train",
+   "positive_rows": 51218,
+   "unique_positive_users": 29565,
+   "repeat_rate": 0.4228
+  },
+  {
+   "target": "B1",
+   "split": "val",
+   "positive_rows": 18808,
+   "unique_positive_users": 12620,
+   "repeat_rate": 0.329
+  },
+  {
+   "target": "B1",
+   "split": "train+val",
+   "positive_rows": 70026,
+   "unique_positive_users": 42185,
+   "repeat_rate": 0.3976
+  },
+  {
+   "target": "B2",
+   "split": "train",
+   "positive_rows": 191035,
+   "unique_positive_users": 109126,
+   "repeat_rate": 0.4288
+  },
+  {
+   "target": "B2",
+   "split": "val",
+   "positive_rows": 49358,
+   "unique_positive_users": 34462,
+   "repeat_rate": 0.3018
+  },
+  {
+   "target": "B2",
+   "split": "train+val",
+   "positive_rows": 240393,
+   "unique_positive_users": 143588,
+   "repeat_rate": 0.4027
+  }
+ ],
+ "calendar": {
+  "train": [
+   1143,
+   1150,
+   1157,
+   1164,
+   1171,
+   1178,
+   1185,
+   1192,
+   1199,
+   1206
+  ],
+  "val": [
+   1221,
+   1228,
+   1235
+  ],
+  "test": [
+   1264,
+   1271,
+   1278,
+   1285,
+   1292
+  ]
+ }
+}

@@ -18,6 +18,7 @@ from pathlib import Path
 
 import polars as pl
 
+from csr.core.hashing import uhash_v1
 from csr.core.schema import EVENT_SCHEMA
 
 DOMAINS = ("marketplace", "retail", "offers")  # payments only exists in Full
@@ -69,6 +70,6 @@ def scan_domain(
     )
 
 
-def dev_subset(lf: pl.LazyFrame, keep_lt: int = 5, mod: int = 100) -> pl.LazyFrame:
-    """Same users in every domain: keep users whose hash % mod < keep_lt."""
-    return lf.filter(pl.col("user_id").hash(seed=0) % mod < keep_lt)
+def dev_subset(lf: pl.LazyFrame, keep_lt: int = 5) -> pl.LazyFrame:
+    """Same users in every domain and stage: keep users whose ``uhash_v1`` bucket is < keep_lt."""
+    return lf.filter(uhash_v1(pl.col("user_id")) < keep_lt)

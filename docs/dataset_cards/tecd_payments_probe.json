@@ -1,0 +1,129 @@
+{
+ "step1_identity": {
+  "small_users": 3500000,
+  "full_users": 43997878,
+  "shared_users": 3500000,
+  "shared_share_of_small": 1.0,
+  "attr_agreement": {
+   "region": 1.0,
+   "socdem_cluster": 1.0
+  },
+  "retail_1082": {
+   "small_rows": 387302,
+   "full_rows": 5813337,
+   "small_users": 2208,
+   "small_users_in_full_events": 2208,
+   "full_rows_of_small_users": 387302,
+   "small_rows_matched_in_full": 387302,
+   "match_share": 1.0,
+   "distinct_key_match_share": 1.0,
+   "small_rows_without_identical_full_row": 0
+  }
+ },
+ "step1_pass": true,
+ "step2_probe": {
+  "days": [
+   1082,
+   1088
+  ],
+  "per_day": [
+   {
+    "day": 1082,
+    "full_rows": 68857371,
+    "full_users": 14457437,
+    "small_user_rows": 5476162,
+    "small_users": 1149998,
+    "neg_price_share": 0.8544
+   },
+   {
+    "day": 1083,
+    "full_rows": 69961665,
+    "full_users": 14573452,
+    "small_user_rows": 5564970,
+    "small_users": 1159056,
+    "neg_price_share": 0.8522
+   },
+   {
+    "day": 1084,
+    "full_rows": 77406875,
+    "full_users": 15015407,
+    "small_user_rows": 6158570,
+    "small_users": 1194066,
+    "neg_price_share": 0.8287
+   },
+   {
+    "day": 1085,
+    "full_rows": 69371218,
+    "full_users": 14164379,
+    "small_user_rows": 5514903,
+    "small_users": 1127609,
+    "neg_price_share": 0.8584
+   },
+   {
+    "day": 1086,
+    "full_rows": 62697564,
+    "full_users": 13637849,
+    "small_user_rows": 4984134,
+    "small_users": 1084431,
+    "neg_price_share": 0.8631
+   },
+   {
+    "day": 1087,
+    "full_rows": 70689076,
+    "full_users": 14572109,
+    "small_user_rows": 5620064,
+    "small_users": 1158917,
+    "neg_price_share": 0.8485
+   },
+   {
+    "day": 1088,
+    "full_rows": 71647353,
+    "full_users": 14627695,
+    "small_user_rows": 5699100,
+    "small_users": 1162938,
+    "neg_price_share": 0.8469
+   }
+  ],
+  "small_users_with_payment_in_probe": 1810228,
+  "share_of_small_users": 0.5172,
+  "new_payment_users_by_first_day": [
+   [
+    1082,
+    1149998
+   ],
+   [
+    1083,
+    243896
+   ],
+   [
+    1084,
+    150188
+   ],
+   [
+    1085,
+    88629
+   ],
+   [
+    1086,
+    64244
+   ],
+   [
+    1087,
+    61838
+   ],
+   [
+    1088,
+    51435
+   ]
+  ],
+  "small_active_users_in_probe": 754563,
+  "payment_users_active_in_small_domains": 684119,
+  "share_of_payment_users_with_small_history": 0.3779,
+  "share_of_small_active_with_payment": 0.9066,
+  "payment_users_with_domain": {
+   "retail": 7935,
+   "marketplace": 196063,
+   "offers": 600801
+  }
+ }
+}

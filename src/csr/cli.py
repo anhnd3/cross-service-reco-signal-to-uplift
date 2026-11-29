@@ -91,5 +91,42 @@ def manifest(
     typer.echo(f"{len(m['files'])} files, dataset sha {m['dataset_sha']} -> {ROOT / out}")
 
 
+@adoption.command()
+def integrity(
+    out: Path = Path("data/interim/m1a/integrity.parquet"),
+    manifest: Path = Path("configs/datasets/manifests/tecd_small_full.json"),
+) -> None:
+    """M1a: per-file rows/users/timestamp check and sha256 manifest for all downloaded days."""
+    from csr.modules.adoption.m1a import integrity as run
+    from csr.modules.adoption.profile import list_days
+
+    df = run(TECD_ROOT, ROOT / out, ROOT / manifest, list_days()["sha"])
+    typer.echo(f"{df.height} day files; day_ok all={df['day_ok'].all()}; manifest {ROOT / manifest}")
+
+
+@adoption.command()
+def halfday(
+    out: Path = Path("data/interim/m1a/halfday"),
+    uhash_lt: int = typer.Option(100, help="keep users with uhash_v1 < N (S1 = 5, full = 100)"),
+) -> None:
+    """M1a: half-day aggregates for days < 1264 (resumable)."""
+    from csr.modules.adoption.m1a import build_halfday
+
+    typer.echo(f"wrote {build_halfday(TECD_ROOT, ROOT / out, uhash_lt)} new day files under {ROOT / out}")
+
+
+@adoption.command()
+def m1a(
+    halfday_dir: Path = Path("data/interim/m1a/halfday"),
+    out_md: Path = Path("docs/dataset_cards/tecd_m1a_profile.md"),
+    out_json: Path = Path("docs/dataset_cards/tecd_m1a_profile.json"),
+) -> None:
+    """M1a: G1a tables on the train and val origins (needs `adoption halfday` first)."""
+    from csr.modules.adoption.m1a import profile_m1a
+
+    res = profile_m1a(TECD_ROOT, ROOT / halfday_dir, ROOT / out_md, ROOT / out_json, ROOT / "data/interim/m1a/integrity.parquet")
+    typer.echo(json.dumps(res["gates"], indent=1))
+
+
 if __name__ == "__main__":
     app()
