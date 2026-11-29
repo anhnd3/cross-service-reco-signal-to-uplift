@@ -96,11 +96,30 @@ class Boot:
 def rel_stats(a0: float, b0: float, ra: np.ndarray, rb: np.ndarray) -> dict:
     """r = AP_b / AP_a - 1 with percentile CI (95% and 90%) and two-sided bootstrap p, plus the absolute difference."""
     r0 = b0 / a0 - 1 if a0 else float("nan")
-    r = rb / ra - 1
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r = rb / ra - 1
+    if not np.isfinite(r).any():  # stratum without positives: AP is undefined in every replicate
+        nan = float("nan")
+        return {
+            "a": float(a0),
+            "b": float(b0),
+            "r": r0,
+            "r_lo": nan,
+            "r_hi": nan,
+            "r_lo90": nan,
+            "r_hi90": nan,
+            "p": nan,
+            "delta": nan,
+            "delta_lo": nan,
+            "delta_hi": nan,
+            "undefined": "no positives in the stratum",
+        }
     d = rb - ra
     lo, hi = np.nanpercentile(r, [2.5, 97.5])
     lo90, hi90 = np.nanpercentile(r, [5, 95])
-    p = max(2 * min(np.nanmean(r <= 0), np.nanmean(r >= 0)), 1.0 / (len(r) + 1))  # floor: p is not below one replicate
+    p = max(
+        2 * min(np.nanmean(r <= 0), np.nanmean(r >= 0)), 1.0 / (len(r) + 1)
+    )  # floor: p is not below one replicate
     dlo, dhi = np.nanpercentile(d, [2.5, 97.5])
     return {
         "a": float(a0),

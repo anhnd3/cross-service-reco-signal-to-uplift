@@ -21,8 +21,9 @@ from csr.core.eval.boot import Boot, rel_stats
 from csr.core.eval.bootstrap import grouped_ap
 from csr.core.eval.metrics import lift_at_k, pr_auc, roc_auc, weighted_macro
 from csr.core.eval.multitest import holm
-from csr.core.models import lgbm
+from csr.core.models import cboost, lgbm, linear
 from csr.modules.adoption.config_a1 import A1Config
+from csr.modules.adoption.features import registry as R
 from csr.modules.adoption.pipeline import load_arm
 from csr.modules.adoption.store import Store
 
@@ -103,6 +104,8 @@ def run_ladder(
     users: pl.DataFrame | None = None,
     verbose: bool = True,
     threads: int = 8,
+    model: str = "lgbm",
+    strata: bool = True,
 ) -> dict:
     cal = cfg.cal
     ev_origins = list(getattr(cal, eval_split))
@@ -113,6 +116,7 @@ def run_ladder(
         "seed": seed,
         "neg_w": neg_w,
         "calendar": cal.name,
+        "model": model,
         "outcomes": {},
     }
     scored_all = []
@@ -136,7 +140,7 @@ def run_ladder(
         info: dict = {}
         diag_x: tuple[np.ndarray, list[str]] | None = None
         for arm in arms:
-            if arm.startswith("q0"):
+            if arm.startswith("q0") or not R.applicable(arm, cfg.outcomes[oid].domain):
                 continue
             t1 = time.perf_counter()
             try:
@@ -153,26 +157,35 @@ def run_ladder(
             # train rows were subsampled at load, except inner-val (full, so that its AP is not biased); subsample it for the refit
             keep = ~iv | lgbm.negative_mask(y_tr, neg_w, seed)
             prm = (params or {}).get(f"{oid}/{arm}")
-            fit = lgbm.fit_early_stop(
-                x_tr[it], y_tr[it], x_tr[iv], y_tr[iv], seed, prm, m_tr["origin"].to_numpy()[iv]
-            )
-            b = lgbm.refit(x_tr[keep], y_tr[keep], fit.best_round, seed, prm)
-            scores[arm] = lgbm.predict_logit(b, x_ev)
-            if arm == "q5_all_tab":
-                scores.update(source_controls(b, x_ev, cols, meta_ev["origin"].to_numpy(), seed))
+            o_iv = m_tr["origin"].to_numpy()[iv]
+            extra: dict = {}
+            if model == "lgbm":
+                fit = lgbm.fit_early_stop(x_tr[it], y_tr[it], x_tr[iv], y_tr[iv], seed, prm, o_iv)
+                b = lgbm.refit(x_tr[keep], y_tr[keep], fit.best_round, seed, prm)
+                scores[arm] = lgbm.predict_logit(b, x_ev)
+                if arm == "q5_all_tab":
+                    scores.update(source_controls(b, x_ev, cols, meta_ev["origin"].to_numpy(), seed))
+                imp = sorted(zip(cols, b.feature_importance("gain"), strict=True), key=lambda kv: -kv[1])[:5]
+                extra = {"best_round": fit.best_round, "inner_val_ap": fit.best_ap, "top_gain": [(c, round(float(g), 1)) for c, g in imp]}
+            elif model == "lr":
+                c_best, ap_best, ap_c = linear.select_C(x_tr[it], y_tr[it], x_tr[iv], y_tr[iv], o_iv, seed)
+                scores[arm] = linear.fit(x_tr[keep], y_tr[keep], c_best, seed).predict_logit(x_ev)
+                extra = {"C": c_best, "inner_val_ap": ap_best, "ap_by_C": {str(k): v for k, v in ap_c.items()}}
+            elif model == "catboost":
+                cf = cboost.fit_select(x_tr[it], y_tr[it], x_tr[iv], y_tr[iv], o_iv, seed, prm)
+                scores[arm] = cboost.predict_logit(cboost.refit(x_tr[keep], y_tr[keep], cf.best_round, seed, prm), x_ev)
+                extra = {"best_round": cf.best_round, "inner_val_ap": cf.best_ap}
+            else:
+                raise ValueError(model)
             if arm == "q5_all_tab" or diag_x is None:
                 diag_x = (x_ev, cols)
-            imp = sorted(
-                zip(cols, b.feature_importance("gain"), strict=True), key=lambda kv: -kv[1]
-            )[:5]
             info[arm] = {
+                "model": model,
                 "n_features": len(cols),
-                "best_round": fit.best_round,
                 "train_rows": int(keep.sum()),
-                "inner_val_ap": fit.best_ap,
                 "tuned": prm is not None,
                 "fit_s": round(time.perf_counter() - t1, 1),
-                "top_gain": [(c, round(float(g), 1)) for c, g in imp],
+                **extra,
             }
             if verbose:
                 print(
@@ -215,7 +228,7 @@ def run_ladder(
             pl.col("outcome_id").alias("target"), pl.col("y_strict").alias("y")
         )
         res["outcomes"][oid]["effects"] = effects(
-            df, list(scores), n_boot, seed, threads, strata_masks(x_ev2, cols2)
+            df, list(scores), n_boot, seed, threads, strata_masks(x_ev2, cols2) if strata else None
         )
         scored_all.append(df)
     res["_scored"] = pl.concat(scored_all, how="diagonal_relaxed")
@@ -296,6 +309,11 @@ def effects(
     have = set(scores)
     pairs: list[tuple[str, str]] = [("all", c) for c in cols]
     steps = [(n, a, b) for n, a, b in STEPS if a in have and b in have]
+    for a in scores:  # E1.2 transfer cells: Q2 -> Q2 + one source (add-one), Q5 -> Q5 without one source (leave-one-out)
+        if a.startswith("t_add_") and "q2_act_tgt" in have:
+            steps.append((f"transfer_{a[2:]}", "q2_act_tgt", a))
+        if a.startswith("t_loo_") and "q5_all_tab" in have:
+            steps.append((f"transfer_{a[2:]}", "q5_all_tab", a))
     for m in masks:
         pairs += [(m, f"s_{a}") for a in ("q2_act_tgt", "q5_all_tab") if a in have]
     pairs = list(dict.fromkeys(pairs))
@@ -352,8 +370,9 @@ def holm_families(res: dict) -> None:
     fam: dict[str, list[tuple[str, str]]] = {}
     for oid, o in res["outcomes"].items():
         for name in o.get("effects", {}).get("steps", {}):
-            if not name.startswith("ctrl"):
-                fam.setdefault(oid[0], []).append((oid, name))
+            if name.startswith("ctrl"):
+                continue
+            fam.setdefault(oid[0] + ("-transfer" if name.startswith("transfer_") else ""), []).append((oid, name))
     for keys in fam.values():
         adj = holm([res["outcomes"][o]["effects"]["steps"][n]["p"] for o, n in keys])
         for (o, n), q in zip(keys, adj, strict=True):

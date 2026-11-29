@@ -15,6 +15,8 @@ app.add_typer(adoption, name="adoption")
 from csr.modules.decision.cli import decision
 
 app.add_typer(decision, name="decision")
+replication = typer.Typer(help="E1.8: Zvuk -> MegaMarket replication of the signal question (val only before the pre-registration).")
+app.add_typer(replication, name="replication")
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -133,7 +135,9 @@ def m1b(
 # M1c pipeline: download -> interim -> catalog -> halfday -> index -> samples -> features -> run
 # ---------------------------------------------------------------------------------------------
 STAGE_LOG = ROOT / "artifacts" / "m1c" / "stages.jsonl"
-A1_CFG = Path(os.environ.get("CSR_A1_CONFIG") or ROOT / "configs" / "experiments" / "a1" / "e1_1_ladder.yaml")  # CSR_A1_CONFIG: sensitivity configs
+A1_CFG = Path(
+    os.environ.get("CSR_A1_CONFIG") or ROOT / "configs" / "experiments" / "a1" / "e1_1_ladder.yaml"
+)  # CSR_A1_CONFIG: sensitivity configs
 
 
 def _store():
@@ -326,6 +330,11 @@ def tune(
     neg_w: float = 0.1,
     seed: int = 17,
     out: Path = Path("artifacts/m2b/tuned_params.json"),
+    model: str = typer.Option("lgbm", help="lgbm | catboost"),
+    budget_min: float = typer.Option(
+        0.0,
+        help="catboost: wall budget of the whole stage; n_trials is derived once from a probe fit and is the same for every study",
+    ),
 ) -> None:
     """Optuna TPE per (outcome, arm): train on inner-train of ``tune_tier`` (20% users, negatives kept with ``neg_w``),
     objective = macro AP on inner-val of ``val_tier`` (100% of users). Resumable: finished studies are skipped."""
@@ -334,6 +343,7 @@ def tune(
     from csr.core.models.tuning import tune as run_tune
     from csr.core.runs import peak_rss_gb
     from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.features.registry import applicable as R_applicable
     from csr.modules.adoption.features.registry import registry_hash
     from csr.modules.adoption.pipeline import load_arm
 
@@ -353,16 +363,70 @@ def tune(
         "registry_hash": registry_hash(cfg.vocab, cfg.win),
         "config_sha256": cfg.hash,
     }
+    doc["meta"]["model"] = model
+    n_studies = len(outcomes.split(",")) * len(arms.split(","))
     for oid in outcomes.split(","):
         for arm in arms.split(","):
             key = f"{oid}/{arm}"
             if key in doc["params"]:
+                continue
+            if not R_applicable(arm, cfg.outcomes[oid].domain):
                 continue
             time.perf_counter()
             m_tr, x_tr, cols = load_arm(
                 st, cfg, tune_tier, oid, list(cfg.cal.inner_train), arm, neg_w, seed
             )
             m_va, x_va, _ = load_arm(st, cfg, val_tier, oid, list(cfg.cal.inner_val), arm)
+            if model == "catboost":
+                from csr.core.models import cboost
+
+                if budget_min and "n_trials_derived" not in doc["meta"]:
+                    t0 = time.perf_counter()  # probe: one fit + staged scoring with the default parameters on this (largest-arm) study
+                    cboost.fit_select(
+                        x_tr,
+                        m_tr["y_strict"].to_numpy(),
+                        x_va,
+                        m_va["y_strict"].to_numpy(),
+                        m_va["origin"].to_numpy(),
+                        seed,
+                    )
+                    t_trial = time.perf_counter() - t0
+                    n_trials = max(10, min(50, int(budget_min * 60 * 0.85 / (n_studies * t_trial))))
+                    doc["meta"].update(
+                        {
+                            "n_trials_derived": n_trials,
+                            "probe_trial_s": round(t_trial, 1),
+                            "budget_min": budget_min,
+                        }
+                    )
+                n_trials = doc["meta"].get("n_trials_derived", n_trials)
+                doc["meta"]["n_trials"] = n_trials
+                r = cboost.tune(
+                    x_tr,
+                    m_tr["y_strict"].to_numpy(),
+                    x_va,
+                    m_va["y_strict"].to_numpy(),
+                    m_va["origin"].to_numpy(),
+                    n_trials,
+                    seed,
+                )
+                doc["params"][key] = r["params"]
+                doc["studies"][key] = {
+                    k: r[k]
+                    for k in ("best_round", "best_ap", "pilot_ap", "n_trials", "wall_s", "trials")
+                } | {
+                    "n_features": len(cols),
+                    "train_rows": len(x_tr),
+                    "val_rows": len(x_va),
+                    "val_pos": int(m_va["y_strict"].sum()),
+                    "peak_rss_gb": peak_rss_gb(),
+                }
+                out.write_text(json.dumps(doc, indent=1))
+                typer.echo(
+                    f"{key}: pilot {r['pilot_ap']:.4f} -> tuned {r['best_ap']:.4f} round {r['best_round']} ({r['wall_s']:.0f} s, {n_trials} trials)"
+                )
+                del x_tr, x_va
+                continue
             res = run_tune(
                 x_tr,
                 m_tr["y_strict"].to_numpy(),
@@ -392,6 +456,34 @@ def tune(
             del x_tr, x_va
 
 
+@adoption.command("m2b-report")
+def m2b_report(tests: str = "", out: Path = Path("docs/results/m2b_report.md")) -> None:
+    """Stages 1-3, 6: calibration, ladder classification, seeds, diagnostics -> artifacts/m2b/m2b_summary.json and the M2b report body."""
+    from csr.modules.adoption.report_m2b import build_summary, render
+
+    summ = build_summary(ROOT, tests)
+    (ROOT / "artifacts" / "m2b" / "m2b_summary.json").write_text(
+        json.dumps(summ, indent=1, default=float)
+    )
+    body = ROOT / out
+    body.parent.mkdir(parents=True, exist_ok=True)
+    body.write_text(render(summ))
+    typer.echo(f"wrote {body}")
+
+
+@adoption.command("m2c-report")
+def m2c_report(delta_min: float = 0.064, n_boot: int = 1000, out: Path = Path("docs/results/m2c_report.md")) -> None:
+    """LR / CatBoost vs LightGBM (G2c) and the transfer matrix -> artifacts/m2b/m2c_summary.json and the M2c report body."""
+    from csr.modules.adoption.report_m2c import compare, render, transfer
+
+    cmpd, tr = compare(ROOT, delta_min, n_boot), transfer(ROOT)
+    (ROOT / "artifacts" / "m2b" / "m2c_summary.json").write_text(json.dumps({"compare": cmpd, "transfer": tr}, indent=1, default=float))
+    body = ROOT / out
+    body.parent.mkdir(parents=True, exist_ok=True)
+    body.write_text(render(cmpd, tr))
+    typer.echo(f"wrote {body}")
+
+
 @adoption.command()
 def run(
     tier: str = "S1",
@@ -404,6 +496,8 @@ def run(
     params: Path | None = typer.Option(
         None, help="tuned parameters written by `adoption tune`; default = pilot parameters"
     ),
+    model: str = typer.Option("lgbm", help="lgbm | lr | catboost"),
+    strata: bool = typer.Option(True, help="activity-decile and source-history strata in the bootstrap"),
 ) -> None:
     """Ladder (Q0 + LightGBM arms) on ``split`` and the export of its scores."""
     import time
@@ -419,10 +513,11 @@ def run(
     tuned = json.loads(params.read_text())["params"] if params else None
     run_dir = start_run(
         ROOT / "artifacts" / "runs",
-        f"a1-ladder-{tier.lower()}",
+        f"a1-ladder-{tier.lower()}" if model == "lgbm" else f"a1-{model}-{tier.lower()}",
         {
             **cfg.raw,
             "run": {
+                "model": model,
                 "tier": tier,
                 "arms": arms,
                 "split": split,
@@ -454,11 +549,15 @@ def run(
         n_boot,
         tuned,
         users=users,
+        model=model,
+        strata=strata,
     )
     record_stage(run_dir, "ladder", time.perf_counter() - t0, tier=tier)
     scored = res.pop("_scored")
     t0 = time.perf_counter()
-    write_export(run_dir, make_preds(scored, cfg, arms.split(","), seed, neg_w), value_ref(s, cfg))
+    write_export(
+        run_dir, make_preds(scored, cfg, arms.split(","), seed, neg_w, model), value_ref(s, cfg)
+    )
     record_stage(run_dir, "export", time.perf_counter() - t0)
     write_metrics(run_dir, res)
     finish_run(run_dir)
@@ -581,6 +680,95 @@ def report(out: Path = Path("docs/pipeline/m1c_resources.md")) -> None:
     (ROOT / out).parent.mkdir(parents=True, exist_ok=True)
     (ROOT / out).write_text("\n".join(lines) + "\n")
     typer.echo("\n".join(lines))
+
+
+# ---------------------------------------------------------------------------------------------- replication (E1.8)
+def _rpaths():
+    from csr.modules.replication.sber import Paths
+
+    return Paths(ROOT / "data" / "raw", ROOT / "data" / "interim" / "sber", ROOT / "data" / "processed" / "sber")
+
+
+def _rsplit(split: str) -> list[int]:
+    from csr.modules.adoption.index import prereg_frozen
+    from csr.modules.replication import experiment as X
+    from csr.modules.replication import sber as S
+
+    sp = tuple(x for x in split.split(",") if x)
+    if ("test" in sp or "gap" in sp) and not prereg_frozen(ROOT):
+        raise typer.BadParameter("--split test needs the frozen pre-registration (git tag a1-prereg)")
+    return X.origins(S.calendar(), sp)
+
+
+@replication.command("manifest")
+def r_manifest() -> None:
+    """sha256 of every extracted replication file -> configs/datasets/manifests/sber_trio.json."""
+    from csr.core.runs import file_sha256
+
+    files = sorted(p for d in ("zvuk", "megamarket", "sbol") for p in (ROOT / "data" / "raw" / d).glob("*") if p.is_file())
+    doc = {"license": {"zvuk": "CC BY-NC-SA 4.0", "megamarket": "CC BY-NC-SA 4.0", "sbol": "unknown (not used in v1.0)"},
+           "zips_sha256_file": "data/raw/replication_zips.sha256",
+           "files": {str(p.relative_to(ROOT / "data" / "raw")): {"bytes": p.stat().st_size, "sha256": file_sha256(p)} for p in files}}
+    out = ROOT / "configs" / "datasets" / "manifests" / "sber_trio.json"
+    out.write_text(json.dumps(doc, indent=1))
+    typer.echo(f"{len(files)} files hashed -> {out}")
+
+
+@replication.command("interim")
+def r_interim() -> None:
+    from csr.modules.replication.sber import build_interim
+
+    typer.echo(json.dumps(build_interim(_rpaths())))
+
+
+@replication.command("index")
+def r_index(scope: str = "dev") -> None:
+    from csr.modules.adoption.index import prereg_frozen
+    from csr.modules.replication.sber import build_index
+
+    if scope == "full" and not prereg_frozen(ROOT):
+        raise typer.BadParameter("--scope full needs the frozen pre-registration (git tag a1-prereg)")
+    typer.echo(json.dumps(build_index(_rpaths(), scope, ROOT)))
+
+
+@replication.command("samples")
+def r_samples(split: str = "train,val") -> None:
+    from csr.modules.replication import experiment as X
+
+    p = _rpaths()
+    st = X.run_samples(p, _rsplit(split))
+    (p.processed / "samples_stats.json").write_text(json.dumps(st, indent=1))
+    for r in st:
+        typer.echo(json.dumps(r))
+
+
+@replication.command("probe")
+def r_probe(out: Path = Path("docs/results/sber_probe.json")) -> None:
+    """Stage 13 (R-probe) and gate G-R: positives and overlap on dev days only."""
+    from csr.modules.replication import experiment as X
+
+    res = X.probe(_rpaths())
+    (ROOT / out).parent.mkdir(parents=True, exist_ok=True)
+    (ROOT / out).write_text(json.dumps(res, indent=1, default=float))
+    typer.echo(json.dumps({k: res[k] for k in ("overlap", "funnel", "g_r") if k in res}, indent=1, default=float))
+    if not res.get("g_r", {}).get("pass", False):
+        raise typer.Exit(3)  # G-R not met: the queue records the stage as failed and the replication falls back (plan 21.1)
+
+
+@replication.command("features")
+def r_features(split: str = "train,val") -> None:
+    from csr.modules.replication import experiment as X
+
+    typer.echo(json.dumps(X.run_features(_rpaths(), _rsplit(split))[:3]))
+
+
+@replication.command("run")
+def r_run(n_trials: int = 50, n_boot: int = 1000, out: Path = Path("artifacts/m2b/sber_val.json")) -> None:
+    """Stage 15 (R-val): Optuna parity (Q1, Q5), 3 seeds, paired bootstrap of r on val."""
+    from csr.modules.replication import experiment as X
+
+    res = X.run_val(_rpaths(), (17, 23, 42), n_trials, n_boot, ROOT / out)
+    typer.echo(json.dumps({"primary": res["primary"], "r_by_seed": res["r_by_seed"]}, indent=1, default=float))
 
 
 if __name__ == "__main__":

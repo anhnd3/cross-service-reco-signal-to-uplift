@@ -27,6 +27,30 @@ ARMS: dict[str, tuple[str, ...]] = {
     "q6_all_tab_trans": ("act", "tgt", "srcvol", "srcsem", "trans"),
     "q7_all_tab_emb": ("act", "tgt", "srcvol", "srcsem", "emb"),  # F_emb: sensitivity, not built in M1c
 }
+# E1.2 transfer arms (plan 20.3 stage 8): Q2 + the source features of ONE source domain (add-one), or Q5 without them (leave-one-out).
+# They reuse the materialised blocks, so they are not part of the storage hash; they are part of the registry hash.
+TRANSFER_BLOCKS = ("act", "tgt", "srcvol", "srcsem")
+TRANSFER: dict[str, tuple[str, str]] = {f"t_{k}_{d}": (k, d) for k in ("add", "loo") for d in ("retail", "marketplace", "offers")}
+
+
+def arm_blocks(arm: str) -> tuple[str, ...]:
+    return TRANSFER_BLOCKS if arm in TRANSFER else ARMS[arm]
+
+
+def applicable(arm: str, target_domain: str) -> bool:
+    """A transfer arm about the target's own domain does not exist (there is no source block for it)."""
+    return arm not in TRANSFER or TRANSFER[arm][1] != target_domain
+
+
+def column_keep(arm: str, col: str) -> bool:
+    """Column filter of a transfer arm: ``srcvol__<d>__*`` and ``src__<d>__*`` columns of the other domains are removed (add) or of ``d`` (leave out)."""
+    if arm not in TRANSFER or not col.startswith(("srcvol__", "src__")):
+        return True
+    kind, d = TRANSFER[arm]
+    dom = col.split("__")[1]
+    return dom == d if kind == "add" else dom != d
+
+
 NOT_BUILT = {"emb": "F_emb (item/brand embeddings) is a sensitivity block deferred to E1.7"}
 
 
@@ -61,5 +85,5 @@ def storage_hash(vocab: Vocab, win: Windows) -> str:
 
 def registry_hash(vocab: Vocab, win: Windows) -> str:
     """Storage hash plus the column drops: stored in every run manifest."""
-    spec = {"storage": storage_hash(vocab, win), "drop": load_drop()}
+    spec = {"storage": storage_hash(vocab, win), "drop": load_drop(), "transfer": {k: list(v) for k, v in TRANSFER.items()}}
     return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:12]

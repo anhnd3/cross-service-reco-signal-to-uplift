@@ -29,7 +29,13 @@ MODEL_NAME = {"q1_act": "lightgbm_act", "q2_act_tgt": "lightgbm_act_tgt", "q3_ac
               "q4_act_tgt_srcvol": "lightgbm_act_tgt_srcvol", "q5_all_tab": "lightgbm", "q6_all_tab_trans": "lightgbm_trans"}
 
 
-def make_preds(scored: pl.DataFrame, cfg: A1Config, arms: list[str], seed: int, neg_w: float) -> pl.DataFrame:
+def model_name(arm: str, model: str = "lgbm") -> str:
+    if model == "lgbm":
+        return MODEL_NAME.get(arm, f"lightgbm_{arm}")
+    return f"{model}_{arm}"
+
+
+def make_preds(scored: pl.DataFrame, cfg: A1Config, arms: list[str], seed: int, neg_w: float, model: str = "lgbm") -> pl.DataFrame:
     parts = []
     for oid, od in cfg.outcomes.items():
         s = scored.filter(pl.col("outcome_id") == oid)
@@ -37,7 +43,7 @@ def make_preds(scored: pl.DataFrame, cfg: A1Config, arms: list[str], seed: int, 
             continue
         h = cfg.label_hash(oid)
         for arm in arms:
-            if f"s_{arm}" not in s.columns or arm not in MODEL_NAME:
+            if f"s_{arm}" not in s.columns or s[f"s_{arm}"].null_count() == s.height:
                 continue
             parts.append(s.select(
                 pl.col("user_id").cast(pl.Int64),
@@ -45,7 +51,7 @@ def make_preds(scored: pl.DataFrame, cfg: A1Config, arms: list[str], seed: int, 
                 (pl.lit(EPOCH) + pl.duration(days=pl.col("origin"))).dt.cast_time_unit("us").alias("origin"),
                 pl.col("origin").cast(pl.Int32).alias("origin_day"),
                 pl.col("split").cast(pl.Utf8),
-                pl.lit(MODEL_NAME[arm]).alias("model"),
+                pl.lit(model_name(arm, model)).alias("model"),
                 pl.lit(seed, dtype=pl.Int32).alias("seed"),
                 pl.col(f"s_{arm}").cast(pl.Float64).alias("logit"),
                 pl.col("y_strict").cast(pl.Int8).alias("label_strict"),

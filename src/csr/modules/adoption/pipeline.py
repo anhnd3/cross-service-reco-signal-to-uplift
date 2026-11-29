@@ -108,7 +108,7 @@ def load_arm(store: Store, cfg: A1Config, tier: str, oid: str, origins: list[int
     ``neg_w < 1`` keeps every positive and each negative with probability ``neg_w`` *before* the features are joined, so
     the full train matrix is never materialised (origins in ``full_origins`` are loaded whole: inner-val for early stopping).
     """
-    names = R.ARMS[arm]
+    names = R.arm_blocks(arm)
     for n in names:
         if n in R.NOT_BUILT:
             raise NotImplementedError(f"{arm}: {R.NOT_BUILT[n]}")
@@ -131,7 +131,7 @@ def load_arm(store: Store, cfg: A1Config, tier: str, oid: str, origins: list[int
         for n in names:
             x = x.join(frames[n], on="user_id", how="left")
         drop = set(R.drop_columns(oid)) if ("trans" in names and apply_drop) else set()
-        cols = [c for c in x.columns if c not in META and c not in drop]
+        cols = [c for c in x.columns if c not in META and c not in drop and R.column_keep(arm, c)]
         metas.append(x.select(*META))
         mats.append(x.select(cols).to_numpy(order="c").astype(np.float32, copy=False))
     return pl.concat(metas), np.concatenate(mats), cols

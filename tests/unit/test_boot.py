@@ -50,3 +50,13 @@ def test_replicates_are_deterministic_and_thread_independent_and_paired():
     assert np.array_equal(r1, r2) and np.array_equal(p1, p2)
     s = rel_stats(p1[0], p1[1], r1[:, 0], r1[:, 1])
     assert s["r_lo"] < s["r"] < s["r_hi"] and s["b"] > s["a"]
+
+
+def test_rel_stats_without_positives_is_undefined_not_a_warning(recwarn):
+    nan = np.full(10, np.nan)
+    s = rel_stats(float("nan"), float("nan"), nan, nan)
+    assert (
+        s["undefined"]
+        and np.isnan(s["r_lo"])
+        and not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+    )
