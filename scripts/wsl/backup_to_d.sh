@@ -63,6 +63,13 @@ if [[ -d "$CSR_SRC/artifacts" ]]; then
   rsync "${RSYNC_BASE[@]}" "$CSR_SRC/artifacts/" "$CSR_DEST/artifacts/"
 fi
 
+# 3b) Plan files live outside the repo (~/.claude/plans); keep a copy so a lost session does not lose the plan.
+if [[ -d "$HOME/.claude/plans" ]]; then
+  log "plans -> $CSR_DEST/plans/"
+  mkdir -p "$CSR_DEST/plans"
+  rsync "${RSYNC_BASE[@]}" "$HOME/.claude/plans/" "$CSR_DEST/plans/"
+fi
+
 # 4) Optional processed data.
 if (( WITH_PROCESSED )) && [[ -d "$CSR_SRC/data/processed" ]]; then
   log "data/processed -> $CSR_DEST/data-processed/"
