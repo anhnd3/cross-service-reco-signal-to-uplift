@@ -120,9 +120,13 @@ def run_ladder(store: Store, cfg: A1Config, tier: str, outcomes: list[str], arms
     return res
 
 
-def _macro_ap(y: np.ndarray, s: np.ndarray, origin: np.ndarray) -> float:
-    per = [(pr_auc(y[origin == o], s[origin == o]), float(y[origin == o].sum())) for o in np.unique(origin)]
-    return weighted_macro([p for p, _ in per], [w for _, w in per])
+def _macro_ap(y: np.ndarray, s: np.ndarray, origin: np.ndarray, w: np.ndarray | None = None) -> float:
+    per = []
+    for o in np.unique(origin):
+        m = origin == o
+        wm = None if w is None else w[m]
+        per.append((pr_auc(y[m], s[m], wm), float(y[m].sum() if wm is None else (y[m] * wm).sum())))
+    return weighted_macro([p for p, _ in per], [q for _, q in per])
 
 
 def diagnostics(table: list[dict], meta: pl.DataFrame, y: np.ndarray, diag_x: tuple[np.ndarray, list[str]] | None) -> dict:
@@ -138,10 +142,14 @@ def diagnostics(table: list[dict], meta: pl.DataFrame, y: np.ndarray, diag_x: tu
     if diag_x is not None and full:
         x, cols = diag_x
         origin = meta["origin"].to_numpy()
+        # keep every positive and 10% of the negatives (weight 10): an unbiased AP estimate at 10x less cost
+        keep = (y == 1) | (np.random.default_rng(0).random(len(y)) < 0.1)
+        y, x, origin = y[keep], x[keep], origin[keep]
+        w = np.where(y == 1, 1.0, 10.0)
         best = (None, 0.0)
         for j, c in enumerate(cols):
             v = np.nan_to_num(x[:, j].astype(np.float64), nan=-1e9)
-            a = max(_macro_ap(y, v, origin), _macro_ap(y, -v, origin))
+            a = max(_macro_ap(y, v, origin, w), _macro_ap(y, -v, origin, w))
             best = (c, a) if a > best[1] else best
         out["single_feature_vs_full_model"] = {"feature": best[0], "ap": best[1], "full_ap": full,
                                                "ratio": best[1] / full, "warning": bool(best[1] > 0.9 * full)}
