@@ -332,16 +332,17 @@ def report(out: Path = Path("docs/pipeline/m1c_resources.md")) -> None:
     for name, p in (("interim events", s.events_dir), ("half-day", s.hd_dir), ("half-day entity", s.ent_dir), ("index", s.index_dir),
                     ("S1 samples + features", s.tier_dir("S1")), ("S2 samples + features", s.tier_dir("S2")), ("S3 samples + features", s.tier_dir("S3"))):
         lines.append(f"| {name} | {_dir_gb(p)} |")
-    lines += ["", "## S3 peak RSS", "",
-              "Stages over all users (interim, halfday, index) were measured at 100%. Tier-dependent stages are measured at S1/S2 (and S3 where run);",
-              "the extrapolation is linear in the tier size: `rss(S3) ~ rss(S1) + (rss(S2) - rss(S1)) * (100 - 5) / (20 - 5)`.", "",
-              "| stage | S1 | S2 | S3 measured | S3 extrapolated |", "|---|---|---|---|---|"]
+    lines += ["", "## Peak RSS by tier (GB)", "",
+              "Stages over all users (interim, halfday, index) were measured at 100%. Tier-dependent stages were measured at S1, S2 and S3.",
+              "`features` runs per slice of 5 uhash buckets, so its peak does not grow with the tier (before slicing: S1 3.2, S2 8.3 GB, linear",
+              "extrapolation to S3 ~35 GB). `run` uses negative subsampling w = 0.1 at S2 and S3 (S1: w = 1).", "",
+              "| stage | S1 | S2 | S3 |", "|---|---|---|---|"]
     for base in ("samples", "features"):
-        a, b, c = (recs.get(f"{base}_{t}", {}).get("peak_rss_gb") for t in ("S1", "S2", "S3"))
-        ext = round(a + (b - a) * 95 / 15, 2) if a is not None and b is not None else None
-        lines.append(f"| {base} | {a} | {b} | {c} | {ext} |")
-    a, b = (runs.get(t, {}).get("peak_rss_gb") for t in ("S1", "S2"))
-    lines.append(f"| run | {a} | {b} | - | {round(a + (b - a) * 95 / 15, 2) if a is not None and b is not None else None} |")
+        lines.append(f"| {base} | " + " | ".join(str(recs.get(f"{base}_{t}", {}).get("peak_rss_gb")) for t in ("S1", "S2", "S3")) + " |")
+    lines.append("| run | " + " | ".join(str(runs.get(t, {}).get("peak_rss_gb")) for t in ("S1", "S2", "S3")) + " |")
+    e2e = sum(recs[k]["wall_s"] for k in ("interim", "catalog", "halfday", "index_dev", "samples_S1", "features_S1") if k in recs)
+    e2e += runs.get("S1", {}).get("stages", {}).get("ladder", {}).get("wall_s", 0) + runs.get("S1", {}).get("stages", {}).get("export", {}).get("wall_s", 0)
+    lines += ["", f"S1 end to end (interim -> export, all stages above, download excluded): {e2e:.0f} s = {e2e / 60:.1f} min (limit 120 min)."]
     (ROOT / out).parent.mkdir(parents=True, exist_ok=True)
     (ROOT / out).write_text("\n".join(lines) + "\n")
     typer.echo("\n".join(lines))
