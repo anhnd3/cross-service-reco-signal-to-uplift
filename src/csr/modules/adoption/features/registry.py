@@ -1,0 +1,51 @@
+"""Feature registry: block instances, ladder arms and the registry hash (plan sections 5.3, 9.2, 11).
+
+The hash covers block names and versions, every output column per target domain, the windows and the
+vocabulary; it is stored in each run manifest and in the feature path, so a changed feature set can
+never be read back as an old one.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+
+from csr.core.time.windows import Windows
+from csr.modules.adoption.features import blocks as B
+from csr.modules.adoption.vocab import Vocab
+
+SHARED = ("act", "trans")
+PER_OUTCOME = ("tgt", "srcvol", "srcsem")
+
+# Ladder arms of Track Q (plan 5.3): nested; every arm is a list of blocks. "ntv" is derived.
+ARMS: dict[str, tuple[str, ...]] = {
+    "q1_act": ("act",),
+    "q2_act_tgt": ("act", "tgt"),
+    "q3_act_tgt_ntv": ("act", "tgt", "ntv"),
+    "q4_act_tgt_srcvol": ("act", "tgt", "srcvol"),
+    "q5_all_tab": ("act", "tgt", "srcvol", "srcsem"),
+    "q6_all_tab_trans": ("act", "tgt", "srcvol", "srcsem", "trans"),
+    "q7_all_tab_emb": ("act", "tgt", "srcvol", "srcsem", "emb"),  # F_emb: sensitivity, not built in M1c
+}
+NOT_BUILT = {"emb": "F_emb (item/brand embeddings) is a sensitivity block deferred to E1.7"}
+
+
+def build_blocks(vocab: Vocab, win: Windows) -> dict[str, B.Block]:
+    ks = win.feature_days
+    return {
+        "elig": B.Elig(vocab), "act": B.Act(vocab, ks), "tgt": B.Tgt(vocab, ks),
+        "srcvol": B.SrcVol(vocab, ks), "srcsem": B.SrcSem(vocab, ks), "trans": B.Trans(vocab),
+    }
+
+
+def registry_hash(vocab: Vocab, win: Windows) -> str:
+    blocks = build_blocks(vocab, win)
+    spec = {
+        "vocab": vocab.hash(), "windows": list(win.feature_days), "W": win.W_days,
+        "g_hours": win.embargo_hours, "item_windows": list(B.ITEM_WINDOWS),
+        "session_gap_us": B.SESSION_GAP_US, "trans_days": B.TRANS_DAYS,
+        "blocks": {n: {"version": b.version, "shared": b.shared,
+                       "columns": {d: b.columns(d) for d in (vocab.domains if not b.shared else (None,))}}
+                   for n, b in blocks.items()},
+        "arms": {k: list(v) for k, v in ARMS.items()},
+    }
+    return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:12]

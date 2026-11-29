@@ -1,146 +1,152 @@
-"""E1.1 information ladder: F_act -> F_act+F_tgt -> F_all, per target, LightGBM.
+"""E1.1 information ladder of Track Q (plan sections 5.3, 6, 7): Q0 baselines and Q1-Q7 LightGBM arms.
 
-Primary comparison (pre-registered): act_tgt vs all, PR-AUC weighted macro over
-(target, origin) on test origins, paired cluster bootstrap by user, Holm.
+* arms are nested block sets (``features.registry.ARMS``), same training budget and the same eval rows;
+* tuning protocol of the pilot (S1): start parameters, 1 seed, early stop on the AP of the inner-val
+  origin(s) after training on the inner-train origins, then refit on all train origins for the chosen
+  number of rounds. Optuna tuning (50 trials, 20% users) comes at M2b after a clean pilot;
+* the population is E-dep (users with an outcome in the embargo interval stay with y = 0);
+  E-retro (sensitivity) is the same scores restricted to ``embargo_outcome == 0``;
+* only the ``val`` split can be evaluated before the pre-registration is frozen (checked by the CLI).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import time
 
-import lightgbm as lgb
 import numpy as np
 import polars as pl
 
 from csr.core.eval.bootstrap import grouped_ap, paired_bootstrap
-from csr.core.eval.multitest import holm
-from csr.core.features.base import compute_blocks
-from csr.core.time.split import TemporalSplit
-from csr.core.time.windows import Windows
-from csr.modules.adoption.features.blocks import ActBlock, DomainBlock, columns_for
-from csr.modules.adoption.labels import LabelDef, build_samples
+from csr.core.eval.metrics import lift_at_k, pr_auc, roc_auc, weighted_macro
+from csr.core.models import lgbm
+from csr.modules.adoption.config_a1 import A1Config
+from csr.modules.adoption.pipeline import load_arm
+from csr.modules.adoption.store import Store
 
-ARMS: dict[str, tuple[str, ...]] = {
-    "act": ("act",),
-    "act_tgt": ("act", "tgt"),
-    "all": ("act", "tgt", "src"),
-}
-COMPARISONS = [("act", "act_tgt"), ("act_tgt", "all")]  # second one is primary
+BASELINES = ("q0_global_pop", "q0_cohort_pop", "q0_frequency", "q0_recency", "q0_target_engagement")
+PRIMARY = ("q2_act_tgt", "q5_all_tab")  # Arm A vs Arm B
 
 
-@dataclass
-class E11Config:
-    win: Windows = field(default_factory=Windows)
-    label: str = "strict"
-    eligibility_label: str = "lenient"
-    n_boot: int = 300
-    seed: int = 17
-    neg_w: float = 1.0  # fraction of train negatives kept; exported so article 2 can correct
-    lgb_params: dict = field(
-        default_factory=lambda: {
-            "objective": "binary",
-            "learning_rate": 0.05,
-            "num_leaves": 31,
-            "min_child_samples": 50,
-            "feature_fraction": 0.8,
-            "bagging_fraction": 0.8,
-            "bagging_freq": 1,
-            "deterministic": True,
-            "force_row_wise": True,
-            "verbose": -1,
-        }
-    )
+def _metrics(y: np.ndarray, s: np.ndarray) -> dict:
+    return {"n": len(y), "pos": int(y.sum()), "prevalence": float(y.mean()),
+            "ap": pr_auc(y, s), "auc": roc_auc(y, s),
+            **{f"lift@{int(k * 100)}": lift_at_k(y, s, k) for k in (0.01, 0.05, 0.10)}}
 
 
-def build_table(events: pl.DataFrame, split: TemporalSplit, ldef: LabelDef, cfg: E11Config) -> pl.DataFrame:
-    key = ["user_id", "target", "origin"]
-    samples = build_samples(events, split.all, ldef, cfg.win, cfg.label, cfg.eligibility_label)
-    confirmed = build_samples(events, split.all, ldef, cfg.win, "confirmed", cfg.eligibility_label)
-    samples = samples.join(
-        confirmed.rename({"y": "y_confirmed"}), on=key, how="left"
-    ).with_columns(pl.col("y_confirmed").fill_null(0))
-    feats = compute_blocks(events, split.all, [ActBlock(), DomainBlock()], cfg.win)
-    tab = samples.join(feats, on=["user_id", "origin"], how="left")
-    num = [c for c in feats.columns if c not in ("user_id", "origin")]
-    tab = tab.with_columns(pl.col(num).fill_null(0))
-    splits = pl.DataFrame(
-        {"origin": split.all, "split": [split.split_of(o) for o in split.all]}
-    ).with_columns(pl.col("origin").cast(pl.Datetime("ms", "UTC")))
-    return tab.join(splits, on="origin", how="left")
-
-
-def _fit(tr: pl.DataFrame, va: pl.DataFrame, cols: list[str], cfg: E11Config) -> lgb.Booster:
-    if cfg.neg_w < 1.0:
-        rng = np.random.default_rng(cfg.seed)
-        keep = (tr["y"].to_numpy() == 1) | (rng.random(tr.height) < cfg.neg_w)
-        tr = tr.filter(pl.Series(keep))
-    params = {**cfg.lgb_params, "seed": cfg.seed, "metric": "average_precision"}
-    dtr = lgb.Dataset(tr.select(cols).to_numpy(), tr["y"].to_numpy())
-    dva = lgb.Dataset(va.select(cols).to_numpy(), va["y"].to_numpy(), reference=dtr)
-    return lgb.train(
-        params, dtr, num_boost_round=1000, valid_sets=[dva],
-        callbacks=[lgb.early_stopping(50, verbose=False)],
-    )
-
-
-def _logit(booster: lgb.Booster, df: pl.DataFrame, cols: list[str]) -> np.ndarray:
-    """Raw score (log-odds). Article 2 calibrates on this scale, never on probabilities."""
-    return booster.predict(df.select(cols).to_numpy(), num_iteration=booster.best_iteration,
-                           raw_score=True).astype(np.float64)
-
-
-MODEL_NAME = {"all": "lightgbm", "act_tgt": "lightgbm_act_tgt", "act": "lightgbm_act"}
-EXPORT_SPLITS = ("val", "gap", "test")
-
-
-def run(tab: pl.DataFrame, ldef: LabelDef, cfg: E11Config, eval_split: str = "test") -> dict:
-    """Train each arm per target; score eval_split; paired bootstrap + Holm."""
-    all_cols = [c for c in tab.columns if c.startswith(("act__", "d__"))]
-    scored = []
-    for target in ldef.targets:
-        t = tab.filter(pl.col("target") == target)
-        tr, va = t.filter(pl.col("split") == "train"), t.filter(pl.col("split") == "val")
-        ev = t.filter(pl.col("split") == eval_split)
-        if eval_split == "val":
-            # tuning phase: never touch val labels for early stopping; use the last train
-            # origin instead, purged so inner-train label windows end before it starts
-            last = tr["origin"].max()
-            va = tr.filter(pl.col("origin") == last)
-            tr = tr.filter(pl.col("origin") + cfg.win.H <= last)
-        out_rows = t.filter(pl.col("split").is_in(list(EXPORT_SPLITS))) if eval_split == "test" else ev
-        logits = {}
-        for arm, blocks in ARMS.items():
-            cols = columns_for(all_cols, target, blocks)
-            logits[arm] = _logit(_fit(tr, va, cols, cfg), out_rows, cols)
-        scored.append(out_rows.select("user_id", "target", "origin", "split", "y", "y_confirmed")
-                      .with_columns([pl.Series(f"s_{arm}", z) for arm, z in logits.items()]))
-    allsc = pl.concat(scored)
-    export = pl.concat([
-        allsc.select(
-            pl.col("user_id").cast(pl.Int64), pl.col("target").cast(pl.Utf8), "origin",
-            pl.col("split").cast(pl.Utf8), pl.lit(MODEL_NAME[arm]).alias("model"),
-            pl.lit(cfg.seed, dtype=pl.Int32).alias("seed"),
-            pl.col(f"s_{arm}").cast(pl.Float64).alias("logit"),
-            pl.col("y").cast(pl.Int8).alias("label_strict"),
-            pl.col("y_confirmed").cast(pl.Int8).alias("label_confirmed"),
-            pl.lit(cfg.neg_w, dtype=pl.Float64).alias("neg_w"),
-        )
-        for arm in ARMS
-    ])
-    scored = [allsc.filter(pl.col("split") == eval_split)]
-    sc = pl.concat(scored)
-    out: dict = {"eval_split": eval_split, "n_rows": sc.height, "prevalence": float(sc["y"].mean())}
-    out["ap"] = {arm: grouped_ap(sc, f"s_{arm}") for arm in ARMS}
-    out["ap_by_target"] = {
-        tg: {arm: grouped_ap(sc.filter(pl.col("target") == tg), f"s_{arm}") for arm in ARMS}
-        for tg in ldef.targets
-    }
-    res = [paired_bootstrap(sc, f"s_{a}", f"s_{b}", cfg.n_boot, cfg.seed) for a, b in COMPARISONS]
-    adj = holm([r.p_value for r in res])
-    out["comparisons"] = [
-        {"a": a, "b": b, **r.__dict__, "p_holm": p}
-        for (a, b), r, p in zip(COMPARISONS, res, adj)
-    ]
-    out["primary"] = out["comparisons"][-1]
-    out["_scored"] = sc
-    out["_export"] = export
+def baseline_scores(meta: pl.DataFrame, x: np.ndarray, cols: list[str], train: pl.DataFrame, users: pl.DataFrame | None) -> dict[str, np.ndarray]:
+    """Q0: scores for the eval rows. ``x`` comes from the act_tgt arm, ``train`` holds (user_id, y) of train rows."""
+    ix = {c: i for i, c in enumerate(cols)}
+    out = {"q0_global_pop": np.zeros(len(meta)),  # one constant: AP equals prevalence (floor)
+           "q0_frequency": x[:, ix["act__n_30d"]].astype(np.float64),
+           "q0_recency": -np.nan_to_num(x[:, ix["act__recency_h"]], nan=1e9).astype(np.float64),
+           "q0_target_engagement": x[:, ix["tgt__n_30d"]].astype(np.float64) + 0.1 * x[:, ix["tgt__n_7d"]]}
+    if users is not None:
+        a = train.join(users, on="user_id", how="left").group_by("region", "socdem_cluster").agg(
+            pl.col("y_strict").sum().alias("p"), pl.len().alias("n"))
+        base = float(train["y_strict"].mean())
+        a = a.with_columns(((pl.col("p") + 20 * base) / (pl.col("n") + 20)).alias("rate"))  # smoothed cell rate
+        j = meta.select("user_id").join(users, on="user_id", how="left").join(a.select("region", "socdem_cluster", "rate"),
+                                                                                on=["region", "socdem_cluster"], how="left")
+        out["q0_cohort_pop"] = j["rate"].fill_null(base).to_numpy()
     return out
+
+
+def run_ladder(store: Store, cfg: A1Config, tier: str, outcomes: list[str], arms: list[str], eval_split: str = "val",
+               seed: int = 17, neg_w: float = 1.0, n_boot: int = 200, params: dict | None = None,
+               users: pl.DataFrame | None = None, verbose: bool = True) -> dict:
+    cal = cfg.cal
+    ev_origins = list(getattr(cal, eval_split))
+    ev_origins = [o for o in ev_origins if cfg.split_of(o) == eval_split]
+    res: dict = {"tier": tier, "eval_split": eval_split, "seed": seed, "neg_w": neg_w, "calendar": cal.name, "outcomes": {}}
+    scored_all = []
+    for oid in outcomes:
+        t0 = time.perf_counter()
+        meta_ev, x_ev2, cols2 = load_arm(store, cfg, tier, oid, ev_origins, "q2_act_tgt")
+        meta_tr, _, _ = load_arm(store, cfg, tier, oid, list(cal.train), "q2_act_tgt")
+        y_ev = meta_ev["y_strict"].to_numpy()
+        scores: dict[str, np.ndarray] = baseline_scores(meta_ev, x_ev2, cols2, meta_tr, users)
+        info: dict = {}
+        diag_x: tuple[np.ndarray, list[str]] | None = None
+        for arm in arms:
+            if arm.startswith("q0"):
+                continue
+            t1 = time.perf_counter()
+            try:
+                m_tr, x_tr, cols = load_arm(store, cfg, tier, oid, list(cal.train), arm)
+            except NotImplementedError as e:
+                info[arm] = {"skipped": str(e)}
+                continue
+            _, x_ev, _ = load_arm(store, cfg, tier, oid, ev_origins, arm)
+            y_tr = m_tr["y_strict"].to_numpy()
+            it = m_tr["origin"].is_in(list(cal.inner_train)).to_numpy()
+            iv = m_tr["origin"].is_in(list(cal.inner_val)).to_numpy()
+            keep = lgbm.negative_mask(y_tr, neg_w, seed)
+            fit = lgbm.fit_early_stop(x_tr[it & keep], y_tr[it & keep], x_tr[iv], y_tr[iv], seed, params)
+            b = lgbm.refit(x_tr[keep], y_tr[keep], fit.best_round, seed, params)
+            scores[arm] = lgbm.predict_logit(b, x_ev)
+            if arm == "q5_all_tab" or diag_x is None:
+                diag_x = (x_ev, cols)
+            imp = sorted(zip(cols, b.feature_importance("gain"), strict=True), key=lambda kv: -kv[1])[:5]
+            info[arm] = {"n_features": len(cols), "best_round": fit.best_round, "train_rows": int(keep.sum()),
+                         "fit_s": round(time.perf_counter() - t1, 1), "top_gain": [(c, round(float(g), 1)) for c, g in imp]}
+            if verbose:
+                print(f"  {oid} {arm}: {info[arm]['n_features']} cols, round {fit.best_round}, {info[arm]['fit_s']} s", flush=True)
+        # metrics per origin, macro by positives; E-dep (all) and E-retro (embargo_outcome == 0)
+        table = []
+        for name, s in scores.items():
+            for est, mask in (("E-dep", np.ones(len(y_ev), bool)), ("E-retro", meta_ev["embargo_outcome"].to_numpy() == 0)):
+                per = []
+                for o in ev_origins:
+                    m = mask & (meta_ev["origin"].to_numpy() == o)
+                    per.append({"origin": o, **_metrics(y_ev[m], s[m])})
+                macro = weighted_macro([p["ap"] for p in per], [p["pos"] for p in per])
+                table.append({"arm": name, "estimand": est, "ap_macro": macro, "per_origin": per})
+            for ch in ("naive", "aware", "highintent"):
+                m = meta_ev["cohort"].to_numpy() == ch
+                if y_ev[m].sum() > 0:
+                    table.append({"arm": name, "estimand": f"E-dep|{ch}", "ap_macro": pr_auc(y_ev[m], s[m]),
+                                  "per_origin": [{"n": int(m.sum()), "pos": int(y_ev[m].sum())}]})
+        res["outcomes"][oid] = {"table": table, "arms": info, "eval_rows": len(y_ev),
+                                "eval_pos": int(y_ev.sum()), "wall_s": round(time.perf_counter() - t0, 1)}
+        df = meta_ev.with_columns([pl.Series(f"s_{k}", v) for k, v in scores.items()]).with_columns(
+            pl.col("outcome_id").alias("target"), pl.col("y_strict").alias("y"))
+        if all(a in scores for a in PRIMARY):
+            r = paired_bootstrap(df, f"s_{PRIMARY[0]}", f"s_{PRIMARY[1]}", n_boot, seed)
+            res["outcomes"][oid]["primary_pilot"] = {"a": PRIMARY[0], "b": PRIMARY[1], **r.__dict__,
+                                                      "rel_delta": (r.b / r.a - 1) if r.a else None,
+                                                      "note": "pipeline pilot, S1, start parameters: not a result"}
+        scored_all.append(df)
+    res["_scored"] = pl.concat(scored_all, how="diagonal_relaxed")
+    return res
+
+
+def _macro_ap(y: np.ndarray, s: np.ndarray, origin: np.ndarray) -> float:
+    per = [(pr_auc(y[origin == o], s[origin == o]), float(y[origin == o].sum())) for o in np.unique(origin)]
+    return weighted_macro([p for p, _ in per], [w for _, w in per])
+
+
+def diagnostics(table: list[dict], meta: pl.DataFrame, y: np.ndarray, diag_x: tuple[np.ndarray, list[str]] | None) -> dict:
+    """Diagnostic warnings of plan section 10 that a pilot can already raise (they are warnings, not failures)."""
+    ap = {r["arm"]: r["ap_macro"] for r in table if r["estimand"] == "E-dep"}
+    out: dict = {}
+    heur = {k: v for k, v in ap.items() if k.startswith("q0") and k != "q0_global_pop"}
+    if heur and "q1_act" in ap:
+        best = max(heur, key=heur.get)
+        out["act_only_vs_best_heuristic"] = {"q1_act": ap["q1_act"], "best_heuristic": best, "ap": heur[best],
+                                             "warning": bool(ap["q1_act"] <= heur[best])}
+    full = ap.get("q5_all_tab") or ap.get("q2_act_tgt")
+    if diag_x is not None and full:
+        x, cols = diag_x
+        origin = meta["origin"].to_numpy()
+        best = (None, 0.0)
+        for j, c in enumerate(cols):
+            v = np.nan_to_num(x[:, j].astype(np.float64), nan=-1e9)
+            a = max(_macro_ap(y, v, origin), _macro_ap(y, -v, origin))
+            best = (c, a) if a > best[1] else best
+        out["single_feature_vs_full_model"] = {"feature": best[0], "ap": best[1], "full_ap": full,
+                                               "ratio": best[1] / full, "warning": bool(best[1] > 0.9 * full)}
+    out["planned_at_M2b"] = ["AP vs embargo 12 h / 48 h (g48 calendar)", "gain by activity decile", "gain without source history"]
+    return out
+
+
+def ap_of(df: pl.DataFrame, col: str) -> float:
+    return grouped_ap(df, col)

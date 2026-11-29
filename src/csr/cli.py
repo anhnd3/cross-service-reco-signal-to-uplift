@@ -24,42 +24,6 @@ def info() -> None:
         typer.echo(f"{name:16s} {path}  exists={path.exists()}")
 
 
-@adoption.command()
-def smoke(n_users: int = 1500, n_boot: int = 200) -> None:
-    """End-to-end E1.1 on synthetic data with a planted cross-domain signal."""
-    from datetime import timedelta
-
-    from csr.core.runs import start_run, write_metrics
-    from csr.core.time.split import TemporalSplit
-    from csr.modules.adoption.experiments.e1_1_ladder import E11Config, build_table, run
-    from csr.modules.adoption.export import value_ref, write_export
-    from csr.modules.adoption.labels import LabelDef
-    from csr.modules.adoption.synthetic import day, generate
-
-    cfg = E11Config(n_boot=n_boot)
-    ldef = LabelDef(
-        strict={"retail": ("order",), "marketplace": ("order",), "offers": ("transition",)},
-        targets=("marketplace", "offers"),
-    )
-    split = TemporalSplit(
-        train=[day(d) for d in range(90, 141, 7)],
-        val=[day(d) for d in (154, 161, 168)],
-        test=[day(d) for d in (182, 189, 196)],
-        horizon=timedelta(days=cfg.win.H_days),
-        gap=(day(175),),
-    )
-    events = generate(n_users=n_users)
-    tab = build_table(events, split, ldef, cfg)
-    res = run(tab, ldef, cfg)
-    res.pop("_scored")
-    preds = res.pop("_export")
-    rundir = start_run(ROOT / "artifacts" / "runs", "e1-1-smoke", {"n_users": n_users, "n_boot": n_boot})
-    write_metrics(rundir, res)
-    write_export(rundir, preds, value_ref(events, ldef, split, cfg.win))
-    typer.echo(json.dumps({k: res[k] for k in ("ap", "ap_by_target", "primary")}, indent=2, default=float))
-    typer.echo(f"run: {rundir}")
-
-
 TECD_ROOT = ROOT / "data" / "raw" / "tecd" / "dataset" / "small"
 
 
@@ -104,8 +68,8 @@ def integrity(
     typer.echo(f"{df.height} day files; day_ok all={df['day_ok'].all()}; manifest {ROOT / manifest}")
 
 
-@adoption.command()
-def halfday(
+@adoption.command("m1a-halfday")
+def m1a_halfday(
     out: Path = Path("data/interim/m1a/halfday"),
     uhash_lt: int = typer.Option(100, help="keep users with uhash_v1 < N (S1 = 5, full = 100)"),
 ) -> None:
@@ -147,6 +111,240 @@ def m1b(
     weekly.write_csv(out / "tecd_m1b_retail_view_weekly.csv")
     res = reprofile(TECD_ROOT, ROOT / halfday_dir, out / "tecd_m1b_profile.md", out / "tecd_m1b_profile.json")
     typer.echo(json.dumps(res["gates"], indent=1))
+
+
+# ---------------------------------------------------------------------------------------------
+# M1c pipeline: download -> interim -> catalog -> halfday -> index -> samples -> features -> run
+# ---------------------------------------------------------------------------------------------
+STAGE_LOG = ROOT / "artifacts" / "m1c" / "stages.jsonl"
+A1_CFG = ROOT / "configs" / "experiments" / "a1" / "e1_1_ladder.yaml"
+
+
+def _store():
+    from csr.modules.adoption.store import Store
+
+    return Store(ROOT / "data" / "interim" / "tecd", ROOT / "data" / "processed" / "a1")
+
+
+def _splits(split: str, scope: str) -> tuple[str, ...]:
+    """Refuse the locked test (and its full index) until the pre-registration is frozen (G3a)."""
+    from csr.modules.adoption.index import prereg_frozen
+
+    sp = tuple(s for s in split.split(",") if s)
+    if ("test" in sp or "gap" in sp or scope == "full") and not prereg_frozen(ROOT):
+        raise typer.BadParameter("--split test/gap and --scope full need the frozen pre-registration (git tag a1-prereg)")
+    return sp
+
+
+@adoption.command()
+def download(day_lo: int = 1082, day_hi: int = 1308, verify: bool = True) -> None:
+    """Fetch T-ECD Small day files (resumable) and verify sha256 against the manifest."""
+    from huggingface_hub import snapshot_download
+
+    from csr.core.runs import timed
+
+    pats = [f"dataset/small/{d}/events/{x:05d}.pq" for d in ("retail", "marketplace", "offers") for x in range(day_lo, day_hi + 1)]
+    pats += [f"dataset/small/reviews/{x:05d}.pq" for x in range(day_lo, day_hi + 1)]
+    pats += ["dataset/small/users.pq", "dataset/small/brands.pq"] + [f"dataset/small/{d}/items.pq" for d in ("retail", "marketplace", "offers")]
+    with timed("download", STAGE_LOG):
+        snapshot_download("t-tech/T-ECD", repo_type="dataset", allow_patterns=pats, local_dir=ROOT / "data" / "raw" / "tecd")
+    if verify:
+        from csr.core.runs import file_sha256
+
+        man = json.loads((ROOT / "configs/datasets/manifests/tecd_small_full.json").read_text())["files"]
+        bad = [k for k, v in man.items() if file_sha256(TECD_ROOT / k) != v["sha256"]]
+        typer.echo(f"verified {len(man)} files against the manifest; mismatches: {bad[:5]}")
+
+
+@adoption.command()
+def interim(day_lo: int = 1082, day_hi: int = 1308) -> None:
+    """Raw daily files -> interim events (all users, sorted by uhash, user_id, ts)."""
+    from csr.core.runs import timed
+    from csr.modules.adoption.sources.tecd import write_interim
+    from csr.modules.adoption.vocab import TECD
+
+    with timed("interim", STAGE_LOG) as info:
+        st = write_interim(TECD_ROOT, _store().interim, TECD, range(day_lo, day_hi + 1))
+        info["files_written"], info["rows"] = len(st), sum(r["rows"] for r in st)
+    typer.echo(f"wrote {info['files_written']} files, {info['rows']:,} rows")
+
+
+@adoption.command()
+def catalog() -> None:
+    """Item catalogs without embeddings plus join checks (unique ids, unmatched share)."""
+    from csr.core.runs import timed
+    from csr.modules.adoption.sources.tecd import write_catalog
+
+    s = _store()
+    with timed("catalog", STAGE_LOG):
+        rep = write_catalog(TECD_ROOT, s.catalog_dir, s.events_dir)
+    (ROOT / "artifacts" / "m1c").mkdir(parents=True, exist_ok=True)
+    (ROOT / "artifacts" / "m1c" / "catalog_checks.json").write_text(json.dumps(rep, indent=1))
+    typer.echo(json.dumps(rep, indent=1))
+
+
+@adoption.command()
+def halfday(day_lo: int = 1082, day_hi: int = 1308) -> None:
+    """Half-day aggregate and entity tables from the interim events (resumable)."""
+    from csr.core.runs import timed
+    from csr.modules.adoption.halfday import build_halfday
+    from csr.modules.adoption.vocab import TECD
+
+    with timed("halfday", STAGE_LOG) as info:
+        info["files"] = build_halfday(_store(), range(day_lo, day_hi + 1), TECD.domains)
+    typer.echo(f"wrote {info['files']} (domain, day) table pairs")
+
+
+@adoption.command()
+def index(scope: str = typer.Option("dev", help="dev: outcome events of days < 1264; full: needs tag a1-prereg")) -> None:
+    """first_event and first_outcome indexes."""
+    from csr.core.runs import timed
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.index import build_first_event, build_first_outcome
+
+    _splits("train,val", scope)
+    cfg, s = a1_config(A1_CFG), _store()
+    with timed(f"index_{scope}", STAGE_LOG) as info:
+        if scope == "dev":
+            info["first_event_users"] = build_first_event(s).height
+        fo = build_first_outcome(s, {k: (o.domain, o.action) for k, o in cfg.outcomes.items()}, scope, ROOT, end_day=cfg.scope_end(scope))
+        info["first_outcome_rows"] = fo.height
+    typer.echo(json.dumps(info))
+
+
+@adoption.command()
+def samples(tier: str = "S1", scope: str = "dev", split: str = "train,val") -> None:
+    """Eligible users, labels, embargo flag and cohorts per origin and outcome."""
+    from csr.core.runs import timed
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.pipeline import origins_for, run_samples
+
+    sp = _splits(split, scope)
+    cfg = a1_config(A1_CFG)
+    with timed(f"samples_{tier}", STAGE_LOG) as info:
+        st = run_samples(_store(), cfg, tier, origins_for(cfg, scope, sp), scope)
+        info["rows"] = sum(r["eligible"] for r in st)
+    for r in st:
+        typer.echo(json.dumps(r))
+
+
+@adoption.command()
+def features(tier: str = "S1", scope: str = "dev", split: str = "train,val") -> None:
+    """Feature blocks per origin (optimized path) for the samples of ``tier``."""
+    from csr.core.runs import timed
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.pipeline import origins_for, run_features
+
+    sp = _splits(split, scope)
+    cfg = a1_config(A1_CFG)
+    with timed(f"features_{tier}", STAGE_LOG) as info:
+        st = run_features(_store(), cfg, tier, origins_for(cfg, scope, sp))
+        info["blocks"] = len(st)
+    typer.echo(f"{len(st)} block files")
+
+
+@adoption.command()
+def run(
+    tier: str = "S1", outcomes: str = "A1,B1,B2",
+    arms: str = "q1_act,q2_act_tgt,q3_act_tgt_ntv,q4_act_tgt_srcvol,q5_all_tab,q6_all_tab_trans,q7_all_tab_emb",  # see e1_1_ladder.yaml
+    split: str = "val", n_boot: int = 200, neg_w: float = 1.0, seed: int = 17,
+) -> None:
+    """Ladder pilot (Q0 + LightGBM arms) on ``split`` and the export of its scores."""
+    import time
+
+    from csr.core.runs import finish_run, record_stage, start_run, write_metrics
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.e1_1_ladder import run_ladder
+    from csr.modules.adoption.export import make_preds, value_ref, write_export
+    from csr.modules.adoption.features.registry import registry_hash
+
+    sp = _splits(split, "dev")
+    cfg, s = a1_config(A1_CFG), _store()
+    run_dir = start_run(ROOT / "artifacts" / "runs", f"a1-ladder-{tier.lower()}", {**cfg.raw, "run": {"tier": tier, "arms": arms, "split": split, "neg_w": neg_w}},
+                        seed=seed, dataset_manifest=ROOT / "configs/datasets/manifests/tecd_small_full.json",
+                        registry_hash=registry_hash(cfg.vocab, cfg.win), repo_root=ROOT)
+    import polars as pl
+
+    users = pl.read_parquet(TECD_ROOT / "users.pq").select(pl.col("user_id").cast(pl.Int64), "region", "socdem_cluster")
+    t0 = time.perf_counter()
+    res = run_ladder(s, cfg, tier, outcomes.split(","), arms.split(","), sp[0], seed, neg_w, n_boot, users=users)
+    record_stage(run_dir, "ladder", time.perf_counter() - t0, tier=tier)
+    scored = res.pop("_scored")
+    t0 = time.perf_counter()
+    write_export(run_dir, make_preds(scored, cfg, arms.split(","), seed, neg_w), value_ref(s, cfg))
+    record_stage(run_dir, "export", time.perf_counter() - t0)
+    write_metrics(run_dir, res)
+    finish_run(run_dir)
+    typer.echo(f"run: {run_dir}")
+
+
+
+
+@adoption.command()
+def audit(tier: str = "S1", outcome: str = "A1", origin: int = 1220) -> None:
+    """Algebraic redundancy audit (plan 5.2) of the largest arm and the exact volume identity."""
+    import polars as pl
+
+    from csr.core.runs import timed
+    from csr.modules.adoption.audit import redundancy_audit, volume_identity
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.pipeline import feature_path, load_arm
+
+    cfg, s = a1_config(A1_CFG), _store()
+    with timed(f"audit_{tier}", STAGE_LOG):
+        _, x, cols = load_arm(s, cfg, tier, outcome, list(cfg.cal.train), "q6_all_tab_trans")
+        rep = redundancy_audit(x, cols)
+        frames = {b: pl.read_parquet(feature_path(s, tier, cfg, b, origin, None if b == "act" else outcome)) for b in ("act", "tgt", "srcvol")}
+        rep["volume_identity_max_abs_violation"] = volume_identity(frames, cfg.win.feature_days, cfg.vocab.domains, cfg.outcomes[outcome].domain)
+    rep.update({"tier": tier, "outcome": outcome, "arm": "q6_all_tab_trans", "rows": len(x)})
+    out = ROOT / "artifacts" / "m1c" / f"audit_{tier}_{outcome}.json"
+    out.write_text(json.dumps(rep, indent=1))
+    typer.echo(json.dumps(rep, indent=1))
+
+
+def _dir_gb(p: Path) -> float:
+    return round(sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) / 1e9, 2) if p.exists() else 0.0
+
+
+@adoption.command()
+def report(out: Path = Path("docs/pipeline/m1c_resources.md")) -> None:
+    """Resource table of the pipeline stages (wall time, peak RSS, disk) and the S3 extrapolation."""
+    recs: dict[str, dict] = {}
+    for line in (STAGE_LOG).read_text().splitlines():
+        r = json.loads(line)
+        recs[r["stage"]] = r  # last record per stage
+    runs: dict[str, dict] = {}
+    for d in sorted((ROOT / "artifacts" / "runs").glob("*a1-ladder-*")):
+        m = json.loads((d / "manifest.json").read_text())
+        if "stages" in m and "ladder" in m["stages"]:
+            runs[m["stages"]["ladder"].get("tier", d.name)] = {"run": d.name, **m}
+    s = _store()
+    lines = ["# M1c resource report (generated by `csr adoption report`)", "",
+             "Each stage is its own process, so peak RSS is a clean per-stage number (`ru_maxrss`, whole process).", "",
+             "| stage | wall s | peak RSS GB | detail |", "|---|---|---|---|"]
+    for k, r in recs.items():
+        det = {kk: v for kk, v in r.items() if kk not in ("stage", "wall_s", "peak_rss_gb", "utc")}
+        lines.append(f"| {k} | {r['wall_s']} | {r['peak_rss_gb']} | {json.dumps(det)} |")
+    for t, m in runs.items():
+        lad, exp = m["stages"]["ladder"], m["stages"].get("export", {"wall_s": 0})
+        lines.append(f"| run_{t} (ladder + export, {m['run']}) | {lad['wall_s'] + exp['wall_s']:.1f} | {m['peak_rss_gb']} | seed {m['seed']} |")
+    lines += ["", "## Disk", "", "| path | GB |", "|---|---|"]
+    for name, p in (("interim events", s.events_dir), ("half-day", s.hd_dir), ("half-day entity", s.ent_dir), ("index", s.index_dir),
+                    ("S1 samples + features", s.tier_dir("S1")), ("S2 samples + features", s.tier_dir("S2")), ("S3 samples + features", s.tier_dir("S3"))):
+        lines.append(f"| {name} | {_dir_gb(p)} |")
+    lines += ["", "## S3 peak RSS", "",
+              "Stages over all users (interim, halfday, index) were measured at 100%. Tier-dependent stages are measured at S1/S2 (and S3 where run);",
+              "the extrapolation is linear in the tier size: `rss(S3) ~ rss(S1) + (rss(S2) - rss(S1)) * (100 - 5) / (20 - 5)`.", "",
+              "| stage | S1 | S2 | S3 measured | S3 extrapolated |", "|---|---|---|---|---|"]
+    for base in ("samples", "features"):
+        a, b, c = (recs.get(f"{base}_{t}", {}).get("peak_rss_gb") for t in ("S1", "S2", "S3"))
+        ext = round(a + (b - a) * 95 / 15, 2) if a is not None and b is not None else None
+        lines.append(f"| {base} | {a} | {b} | {c} | {ext} |")
+    a, b = (runs.get(t, {}).get("peak_rss_gb") for t in ("S1", "S2"))
+    lines.append(f"| run | {a} | {b} | - | {round(a + (b - a) * 95 / 15, 2) if a is not None and b is not None else None} |")
+    (ROOT / out).parent.mkdir(parents=True, exist_ok=True)
+    (ROOT / out).write_text("\n".join(lines) + "\n")
+    typer.echo("\n".join(lines))
 
 
 if __name__ == "__main__":

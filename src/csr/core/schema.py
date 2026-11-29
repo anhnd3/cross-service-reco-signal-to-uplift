@@ -1,4 +1,9 @@
-"""Canonical event schema shared by every dataset adapter (T-ECD, Zvuk/MegaMarket, ...)."""
+"""Canonical event schema shared by every dataset adapter (T-ECD, Zvuk/MegaMarket, ...).
+
+``subdomain`` is optional (null where a dataset has none). The real pipeline stores time as integer
+microseconds (``ts`` Int64, see ``core.time.windows``); the Datetime ``ts`` below is the legacy
+frame format used by the sequence builder.
+"""
 from __future__ import annotations
 
 import polars as pl
@@ -8,6 +13,7 @@ EVENT_SCHEMA: dict[str, pl.DataType] = {
     "ts": pl.Datetime("ms", "UTC"),
     "domain": pl.Utf8(),
     "action": pl.Utf8(),
+    "subdomain": pl.Utf8(),
     "item_id": pl.Int64(),
     "brand_id": pl.Int64(),
     "value": pl.Float32(),

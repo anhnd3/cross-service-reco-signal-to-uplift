@@ -22,8 +22,11 @@ def correct_negative_sampling(logit: np.ndarray, neg_w: np.ndarray) -> np.ndarra
     return np.asarray(logit, float) + np.log(np.asarray(neg_w, float))
 
 
-def check_inputs(df: pl.DataFrame) -> list[str]:
-    """Return a list of problems; empty means the export can be used."""
+def check_inputs(df: pl.DataFrame, required_splits: tuple[str, ...] = ("val", "test")) -> list[str]:
+    """Return a list of problems; empty means the export can be used.
+
+    ``required_splits``: article 1 can only score val before its pre-registration is frozen (M1c, M2).
+    """
     problems = []
     for col, dtype in REQUIRED.items():
         if col not in df.columns:
@@ -42,7 +45,7 @@ def check_inputs(df: pl.DataFrame) -> list[str]:
     if not ((df["neg_w"] > 0) & (df["neg_w"] <= 1)).all():
         problems.append("neg_w outside (0, 1]")
     splits = set(df["split"].unique().to_list())
-    for s in ("val", "test"):
+    for s in required_splits:
         if s not in splits:
             problems.append(f"no rows for split={s}")
     if df.group_by(["user_id", "target", "origin", "model", "seed"]).len()["len"].max() > 1:

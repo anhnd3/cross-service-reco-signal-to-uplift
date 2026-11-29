@@ -1,7 +1,13 @@
 extends: _base.yaml
+# E1.1 information ladder of Track Q (plan 5.3): nested block sets, LightGBM on CPU, same budget and eval rows.
 arms:
-  - {id: pop_cohort, model: {name: cohort_pop}}
-  - {id: act,         features: {act: act_plus, tgt: false, src: false}}
-  - {id: act_tgt,     features: {act: act_plus, tgt: true,  src: false}}
-  - {id: all,         features: {act: act_plus, tgt: true,  src: true}}
-primary: {a: act_tgt, b: all, metric: ap_weighted_macro}
+  q0: [q0_global_pop, q0_cohort_pop, q0_frequency, q0_recency, q0_target_engagement]   # floor; cohort_pop uses users.pq region x socdem
+  q1_act: [act]
+  q2_act_tgt: [act, tgt]                          # Arm A of the primary comparison
+  q3_act_tgt_ntv: [act, tgt, ntv]                 # explicit non-target volume (redundancy audit)
+  q4_act_tgt_srcvol: [act, tgt, srcvol]
+  q5_all_tab: [act, tgt, srcvol, srcsem]          # Arm B
+  q6_all_tab_trans: [act, tgt, srcvol, srcsem, trans]
+  q7_all_tab_emb: [act, tgt, srcvol, srcsem, emb] # sensitivity; F_emb not built in M1c (E1.7)
+primary: {a: q2_act_tgt, b: q5_all_tab, metric: ap_weighted_macro}
+pilot: {tuning: none, seeds: [17], early_stop: inner_val, refit: all_train}   # Optuna (50 trials, 20% users) starts at M2b

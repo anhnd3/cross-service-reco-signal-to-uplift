@@ -6,7 +6,7 @@ from polars.testing import assert_frame_equal
 
 from csr.core.features.sequence import build_sequences, to_token_ids
 from csr.core.time.windows import Windows
-from csr.modules.adoption.synthetic import day
+from tests.conftest import day
 
 WIN = Windows()
 ORIGINS = [day(120), day(150)]

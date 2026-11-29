@@ -1,91 +1,91 @@
-"""Eligibility and first-observed adoption labels (strict / lenient / confirmed).
+"""Eligibility, labels, embargo flag and cohorts for one origin (plan sections 4.2, 4.3, 4.5).
 
-A sample is (user_id, target, origin). See section 4 of the article-1 deep-dive doc.
+Everything comes from three small inputs, so a sample table costs one scan of the half-day window:
+
+* ``elig``       per-user window counts (features.blocks.Elig): the active set and the cohort inputs;
+* ``first_ev``   user_id, first_ts                (index.first_event);
+* ``first_out``  user_id, first_ts, second_ts     (index.first_outcome_<scope>) for one outcome.
+
+At origin ``t`` (00:00 of day d), cutoff ``c = t - g``:
+
+    eligible      first_ts < c - B, active in [c - W, c), no qualifying outcome with ts < c
+    y_strict      first outcome in [t, t + H)                          (null if t + H > data end)
+    embargo       first outcome in [c, t): stays in the population with y = 0 (E-dep, primary);
+                  E-retro (sensitivity) drops these users at evaluation time
+    y_confirmed   y_strict and a second outcome >= 24 h after the first, before t + H_eff
+                  (null for the whole origin if t + H_eff > data end)
+    cohort        naive (no target-domain event in W) | aware | highintent (thresholds from train only)
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import datetime
+import hashlib
+import json
+from dataclasses import dataclass
 
 import polars as pl
 
-from csr.core.time.windows import Windows
+from csr.core.time.windows import DAY_US, Windows
+
+COHORTS = ("naive", "aware", "highintent")
 
 
 @dataclass(frozen=True)
-class LabelDef:
-    # domain -> actions that count as a strict positive (order, transaction, partner transition)
-    strict: dict[str, tuple[str, ...]]
-    # extra actions that make a positive "lenient" (engaged with the target)
-    lenient_extra: tuple[str, ...] = ("click", "add_to_cart")
-    # confirmed = strict and >= this many strict events in [t, t + H + extra)
-    confirmed_min_events: int = 2
-    targets: tuple[str, ...] = field(default=())
-
-    def actions(self, target: str, kind: str) -> tuple[str, ...]:
-        base = self.strict[target]
-        if kind in ("strict", "confirmed"):
-            return base
-        if kind == "lenient":
-            return base + self.lenient_extra
-        raise ValueError(kind)
+class OutcomeDef:
+    id: str  # A1, B1, B2
+    task: str  # A (retail) or B (marketplace / offers): reported separately, never pooled
+    domain: str
+    action: str
+    role: str = "primary"
+    name: str = ""
+    level: str | None = None  # None = event level; A2 (subcategory) is deferred
 
 
-def _positives(events: pl.DataFrame, target: str, actions: tuple[str, ...]) -> pl.DataFrame:
-    return events.filter((pl.col("domain") == target) & pl.col("action").is_in(list(actions))).select(
-        "user_id", "ts"
+def label_def_hash(od: OutcomeDef, win: Windows, thresholds: dict, calendar: str) -> str:
+    spec = {"outcome": [od.id, od.domain, od.action, od.level], "W": win.W_days, "B": win.B_days, "H": win.H_days,
+            "g_hours": win.embargo_hours, "confirm_extra": win.confirm_extra_days, "confirm_gap_h": win.confirm_gap_hours,
+            "thresholds": thresholds, "calendar": calendar, "version": "labels_v2"}
+    return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def cohort_expr(od: OutcomeDef, click_threshold: int) -> pl.Expr:
+    d = od.domain
+    if d == "retail":
+        high = (pl.col("atc_30_retail") > 0) | (pl.col("clk_30_retail") >= click_threshold)
+    else:
+        high = (pl.col(f"clk_30_{d}") >= click_threshold) | (pl.col(f"like_30_{d}") > 0)
+    return (
+        pl.when(pl.col(f"n_{d}") == 0).then(pl.lit("naive"))
+        .when(high).then(pl.lit("highintent"))
+        .otherwise(pl.lit("aware"))
+    ).alias("cohort")
+
+
+def build_samples(elig: pl.DataFrame, first_ev: pl.DataFrame, first_out: pl.DataFrame, od: OutcomeDef,
+                  day: int, win: Windows, data_end_day: int, click_threshold: int, split: str) -> pl.DataFrame:
+    t, c = win.origin_us(day), win.cutoff_us(day)
+    if c > data_end_day * DAY_US:
+        raise PermissionError(
+            f"origin {day}: information cutoff is beyond day {data_end_day}; the locked-test window needs the full "
+            "index, which requires the frozen pre-registration (tag a1-prereg)")
+    end = data_end_day * DAY_US
+    h_us, h_eff_us = win.H_days * DAY_US, win.h_eff_days * DAY_US
+    x = (
+        elig.join(first_ev.select("user_id", "first_ts"), on="user_id", how="inner")
+        .filter(pl.col("first_ts") < win.burn_in_us(day))  # burn-in; active is implied by the window table
+        .join(first_out.select("user_id", pl.col("first_ts").alias("fo_ts"), pl.col("second_ts").alias("so_ts")),
+              on="user_id", how="left")
+        .filter(pl.col("fo_ts").is_null() | (pl.col("fo_ts") >= c))  # no qualifying outcome before c
     )
-
-
-def build_samples(
-    events: pl.DataFrame,
-    origins: list[datetime],
-    ldef: LabelDef,
-    win: Windows,
-    label: str = "strict",
-    eligibility_label: str = "lenient",
-) -> pl.DataFrame:
-    """Return (user_id, target, origin, y) for every eligible user, adopters AND non-adopters."""
-    first_seen = events.group_by("user_id").agg(pl.col("ts").min().alias("first_ts"))
-    out = []
-    for target in ldef.targets:
-        elig_pos = (
-            _positives(events, target, ldef.actions(target, eligibility_label))
-            .group_by("user_id")
-            .agg(pl.col("ts").min().alias("first_pos"))
-        )
-        lab_pos = _positives(events, target, ldef.actions(target, label))
-        for t in origins:
-            lo, hi = t - win.W, t - win.g
-            active = (
-                events.filter((pl.col("ts") >= lo) & (pl.col("ts") <= hi))
-                .select("user_id")
-                .unique()
-                .join(first_seen, on="user_id")
-                .filter(pl.col("first_ts") <= t - win.B)
-                .join(elig_pos, on="user_id", how="left")
-                # risk set: never had a positive with this target before t
-                .filter(pl.col("first_pos").is_null() | (pl.col("first_pos") >= t))
-                .select("user_id")
-            )
-            in_h = lab_pos.filter((pl.col("ts") >= t) & (pl.col("ts") < t + win.H))
-            y = in_h.group_by("user_id").agg(pl.len().alias("n_h"))
-            if label == "confirmed":
-                conf = (
-                    lab_pos.filter((pl.col("ts") >= t) & (pl.col("ts") < t + win.confirm))
-                    .group_by("user_id")
-                    .agg(pl.len().alias("n_c"))
-                )
-                y = (
-                    y.join(conf, on="user_id", how="inner")
-                    .filter(pl.col("n_c") >= ldef.confirmed_min_events)
-                    .select("user_id", "n_h")
-                )
-            s = active.join(y.select("user_id", "n_h"), on="user_id", how="left").select(
-                "user_id",
-                pl.lit(target).alias("target"),
-                pl.lit(t).cast(pl.Datetime("ms", "UTC")).alias("origin"),
-                (pl.col("n_h").fill_null(0) > 0).cast(pl.Int8).alias("y"),
-            )
-            out.append(s)
-    return pl.concat(out).sort(["target", "origin", "user_id"])
+    fo, so = pl.col("fo_ts"), pl.col("so_ts")
+    pos = (fo >= t) & (fo < t + h_us)
+    strict_ok, conf_ok = t + h_us <= end, t + h_eff_us <= end
+    return x.select(
+        pl.col("user_id").cast(pl.Int64),
+        pl.lit(od.id).alias("outcome_id"),
+        pl.lit(day, dtype=pl.Int32).alias("origin"),
+        cohort_expr(od, click_threshold),
+        (pos.fill_null(False).cast(pl.Int8) if strict_ok else pl.lit(None, dtype=pl.Int8)).alias("y_strict"),
+        ((pos & (so < t + h_eff_us)).fill_null(False).cast(pl.Int8) if conf_ok else pl.lit(None, dtype=pl.Int8)).alias("y_confirmed"),
+        ((fo >= c) & (fo < t)).fill_null(False).cast(pl.Int8).alias("embargo_outcome"),
+        pl.lit(split).alias("split"),
+    ).sort("user_id")
