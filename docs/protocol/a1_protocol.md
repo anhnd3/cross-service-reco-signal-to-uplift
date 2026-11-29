@@ -47,7 +47,7 @@ purge `max(prev + H_eff) <= min(next - g)` at inner-train/inner-val, train/val a
 | Split | Origins | n |
 | --- | --- | --- |
 | Train | 1150, 1157, ..., 1220 | 11 |
-| Inner-train / inner-val | 1150 ... 1199 / 1220 | 8 / 1 |
+| Inner-train / inner-val (amendment A1) | 1150 ... 1192 / 1213, 1220 | 7 / 2 |
 | Val | 1235, 1242, 1249 | 3 |
 | Gap (not used, export deferred) | 1256 | 1 |
 | Locked test | 1264, 1271, 1278, 1285, 1292 | 5 |
@@ -100,7 +100,7 @@ Track M (GRU and sequence models), settled at M2b. M1a/M1b stages peaked at 4.4 
 filters (S1 5, S2 20, S3 100) of all-user tables; features are built per slice of 5 uhash buckets so their memory does not grow with the tier.
 
 ## 9. Open items carried to later milestones
-Feature registry hash `649ba0f353a1` (M1c, 181 columns for the widest arm; recomputed by `registry_hash`), tuning budget and negative-sampling rate (M2b; w = 0.1 is
+Feature storage hash `649ba0f353a1` (M1c, names the feature directories; 181 columns for the widest arm) and registry hash (storage hash + column drops of amendment A5; stored in every manifest), tuning budget and negative-sampling rate (M2b; w = 0.1 is
 what S3 needs), MME / delta_min (M3a, from val), replication datasets (M3c).
 
 ## 10. Limitations added at M1c
@@ -108,3 +108,25 @@ what S3 needs), MME / delta_min (M3a, from val), replication datasets (M3c).
   order-preserving proxy flagged `monetary = False`; article 2 must use a unit-free value assumption.
 * The target's own outcome counts are constant 0 for eligible users (eligibility removes prior outcomes); they stay in the column set for stability.
 * F_transition partly repeats volume (`trn__retail_to_retail` = `tgt__n_30d` for A1, rho = 1.0): read E1.6a with this in mind.
+
+## 11. Amendments before tuning (M2b, plan section 18; decided on pipeline stability, not on the sign of Q5 - Q2)
+* **A1 - early stopping.** Inner-train 1150-1192, inner-val {1213, 1220} (`validate_calendar`: 1192 + 14 = 1206 <= 1212.5). Tuning trains on 20% of users
+  (tier S2, negatives kept with w = 0.1) and scores the objective and the early-stopping checkpoints on **100% of users** (tier S3) of both inner-val
+  origins: macro AP over origins weighted by positives. Learning rate fixed at 0.05 inside every study, rounds chosen on a 10-round grid with
+  `min_rounds = 50` and patience 50. In the S1 pilot rounds moved from 5-300 to 50-120 between arms.
+* **A2 - eligible population by first appearance.** Measured from `first_event` and the event tables only (no outcome; the prior-outcome filter is not
+  applied so the definition is the same at every origin): users with `first_ts >= 1196` are 0% of the eligible population at every train, val and gap origin
+  and **2.1 / 3.4 / 4.6 / 5.6 / 6.6%** at test origins 1264 / 1271 / 1278 / 1285 / 1292 (`artifacts/m2b/composition_S3.csv`). The test therefore has a new group that
+  train and val never contained. M3a pre-registers the test result **stratified by this group** (first_ts < 1196 and >= 1196).
+* **A3 - negative subsampling check.** At S2, Q2 and Q5 are refit with w = 1 and w = 0.1 with the tuned parameters; the relative AP difference r = AP_Q5 / AP_Q2 - 1
+  should not change materially (result in the M2b report). The subsampling mask is independent of the arm (rng from seed, origin, outcome), so arms train on the
+  same rows. Because the mask changes with the seed, the SD over seeds 17 / 23 / 42 already includes the variance due to subsampling.
+* **A4 - reading the decomposition.** `act = tgt + sum(src)` exactly, so Q3 (`ntv`) adds no information but adds *representation*: a tree cannot form a difference.
+  The gain due to how volume is split across sources is **Q4 - Q3**, not Q4 - Q2; Q3 - Q2 is reported as the representation effect. Q1 -> Q2 is reported next to Q2 -> Q5
+  because C-Naive is > 97% of the population, where F_tgt is 0 and Q2 ~ Q1.
+* **A5 - F_transition duplicates.** A `trn__*` column is dropped for an outcome when |rho| >= 0.999 with a non-transition column of Q5 on the pooled train rows of S1
+  (`features/dedup.py`, result in `configs/experiments/a1/trans_drop.json`, part of the registry hash). Exact equality is too strict: transitions count consecutive
+  pairs (events minus runs). Result: `trn__retail_to_retail` for A1, B1 and B2 (rho 0.99997 / 0.99997 / 0.99999). `trn__offers_to_offers` (0.998) and
+  `trn__marketplace_to_marketplace` (0.98) stay.
+* **A6 - discipline.** MME (+5% relative) and every threshold stay as pre-proposed; the S3 pilot of M1c showed positive point estimates of Q5 - Q2 and nothing was
+  changed because of it.

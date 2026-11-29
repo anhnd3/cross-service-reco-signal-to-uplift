@@ -1,4 +1,5 @@
 """Command-line entry point: `uv run csr --help`."""
+
 from __future__ import annotations
 
 import json
@@ -65,7 +66,9 @@ def integrity(
     from csr.modules.adoption.profile import list_days
 
     df = run(TECD_ROOT, ROOT / out, ROOT / manifest, list_days()["sha"])
-    typer.echo(f"{df.height} day files; day_ok all={df['day_ok'].all()}; manifest {ROOT / manifest}")
+    typer.echo(
+        f"{df.height} day files; day_ok all={df['day_ok'].all()}; manifest {ROOT / manifest}"
+    )
 
 
 @adoption.command("m1a-halfday")
@@ -76,7 +79,9 @@ def m1a_halfday(
     """M1a: half-day aggregates for days < 1264 (resumable)."""
     from csr.modules.adoption.m1a import build_halfday
 
-    typer.echo(f"wrote {build_halfday(TECD_ROOT, ROOT / out, uhash_lt)} new day files under {ROOT / out}")
+    typer.echo(
+        f"wrote {build_halfday(TECD_ROOT, ROOT / out, uhash_lt)} new day files under {ROOT / out}"
+    )
 
 
 @adoption.command()
@@ -88,7 +93,13 @@ def m1a(
     """M1a: G1a tables on the train and val origins (needs `adoption halfday` first)."""
     from csr.modules.adoption.m1a import profile_m1a
 
-    res = profile_m1a(TECD_ROOT, ROOT / halfday_dir, ROOT / out_md, ROOT / out_json, ROOT / "data/interim/m1a/integrity.parquet")
+    res = profile_m1a(
+        TECD_ROOT,
+        ROOT / halfday_dir,
+        ROOT / out_md,
+        ROOT / out_json,
+        ROOT / "data/interim/m1a/integrity.parquet",
+    )
     typer.echo(json.dumps(res["gates"], indent=1))
 
 
@@ -107,9 +118,13 @@ def m1b(
     drift = drift_diagnosis(TECD_ROOT)
     weekly = drift.pop("weekly")
     jit = order_jitter(load_outcomes(TECD_ROOT)["A1"])
-    (out / "tecd_m1b_drift_jitter.json").write_text(json.dumps({"drift": drift, "order_jitter": jit}, indent=1, default=str))
+    (out / "tecd_m1b_drift_jitter.json").write_text(
+        json.dumps({"drift": drift, "order_jitter": jit}, indent=1, default=str)
+    )
     weekly.write_csv(out / "tecd_m1b_retail_view_weekly.csv")
-    res = reprofile(TECD_ROOT, ROOT / halfday_dir, out / "tecd_m1b_profile.md", out / "tecd_m1b_profile.json")
+    res = reprofile(
+        TECD_ROOT, ROOT / halfday_dir, out / "tecd_m1b_profile.md", out / "tecd_m1b_profile.json"
+    )
     typer.echo(json.dumps(res["gates"], indent=1))
 
 
@@ -132,7 +147,9 @@ def _splits(split: str, scope: str) -> tuple[str, ...]:
 
     sp = tuple(s for s in split.split(",") if s)
     if ("test" in sp or "gap" in sp or scope == "full") and not prereg_frozen(ROOT):
-        raise typer.BadParameter("--split test/gap and --scope full need the frozen pre-registration (git tag a1-prereg)")
+        raise typer.BadParameter(
+            "--split test/gap and --scope full need the frozen pre-registration (git tag a1-prereg)"
+        )
     return sp
 
 
@@ -143,15 +160,28 @@ def download(day_lo: int = 1082, day_hi: int = 1308, verify: bool = True) -> Non
 
     from csr.core.runs import timed
 
-    pats = [f"dataset/small/{d}/events/{x:05d}.pq" for d in ("retail", "marketplace", "offers") for x in range(day_lo, day_hi + 1)]
+    pats = [
+        f"dataset/small/{d}/events/{x:05d}.pq"
+        for d in ("retail", "marketplace", "offers")
+        for x in range(day_lo, day_hi + 1)
+    ]
     pats += [f"dataset/small/reviews/{x:05d}.pq" for x in range(day_lo, day_hi + 1)]
-    pats += ["dataset/small/users.pq", "dataset/small/brands.pq"] + [f"dataset/small/{d}/items.pq" for d in ("retail", "marketplace", "offers")]
+    pats += ["dataset/small/users.pq", "dataset/small/brands.pq"] + [
+        f"dataset/small/{d}/items.pq" for d in ("retail", "marketplace", "offers")
+    ]
     with timed("download", STAGE_LOG):
-        snapshot_download("t-tech/T-ECD", repo_type="dataset", allow_patterns=pats, local_dir=ROOT / "data" / "raw" / "tecd")
+        snapshot_download(
+            "t-tech/T-ECD",
+            repo_type="dataset",
+            allow_patterns=pats,
+            local_dir=ROOT / "data" / "raw" / "tecd",
+        )
     if verify:
         from csr.core.runs import file_sha256
 
-        man = json.loads((ROOT / "configs/datasets/manifests/tecd_small_full.json").read_text())["files"]
+        man = json.loads((ROOT / "configs/datasets/manifests/tecd_small_full.json").read_text())[
+            "files"
+        ]
         bad = [k for k, v in man.items() if file_sha256(TECD_ROOT / k) != v["sha256"]]
         typer.echo(f"verified {len(man)} files against the manifest; mismatches: {bad[:5]}")
 
@@ -196,7 +226,11 @@ def halfday(day_lo: int = 1082, day_hi: int = 1308) -> None:
 
 
 @adoption.command()
-def index(scope: str = typer.Option("dev", help="dev: outcome events of days < 1264; full: needs tag a1-prereg")) -> None:
+def index(
+    scope: str = typer.Option(
+        "dev", help="dev: outcome events of days < 1264; full: needs tag a1-prereg"
+    ),
+) -> None:
     """first_event and first_outcome indexes."""
     from csr.core.runs import timed
     from csr.modules.adoption.config_a1 import a1_config
@@ -207,7 +241,13 @@ def index(scope: str = typer.Option("dev", help="dev: outcome events of days < 1
     with timed(f"index_{scope}", STAGE_LOG) as info:
         if scope == "dev":
             info["first_event_users"] = build_first_event(s).height
-        fo = build_first_outcome(s, {k: (o.domain, o.action) for k, o in cfg.outcomes.items()}, scope, ROOT, end_day=cfg.scope_end(scope))
+        fo = build_first_outcome(
+            s,
+            {k: (o.domain, o.action) for k, o in cfg.outcomes.items()},
+            scope,
+            ROOT,
+            end_day=cfg.scope_end(scope),
+        )
         info["first_outcome_rows"] = fo.height
     typer.echo(json.dumps(info))
 
@@ -267,7 +307,9 @@ def dedup(tier: str = "S1") -> None:
     cfg, s = a1_config(A1_CFG), _store()
     det, rows = {}, {}
     for oid in cfg.outcomes:
-        _, x, cols = load_arm(s, cfg, tier, oid, list(cfg.cal.train), "q6_all_tab_trans", apply_drop=False)
+        _, x, cols = load_arm(
+            s, cfg, tier, oid, list(cfg.cal.train), "q6_all_tab_trans", apply_drop=False
+        )
         det[oid], rows[oid] = derive_drop(x, cols, RHO), len(x)
         typer.echo(f"{oid}: {len(x)} rows, drop {json.dumps(det[oid])}")
     write_drop(det, rows)
@@ -275,9 +317,14 @@ def dedup(tier: str = "S1") -> None:
 
 @adoption.command()
 def tune(
-    tune_tier: str = "S2", val_tier: str = "S3", outcomes: str = "A1,B1,B2",
+    tune_tier: str = "S2",
+    val_tier: str = "S3",
+    outcomes: str = "A1,B1,B2",
     arms: str = "q1_act,q2_act_tgt,q3_act_tgt_ntv,q4_act_tgt_srcvol,q5_all_tab",
-    n_trials: int = 50, neg_w: float = 0.1, seed: int = 17, out: Path = Path("artifacts/m2b/tuned_params.json"),
+    n_trials: int = 50,
+    neg_w: float = 0.1,
+    seed: int = 17,
+    out: Path = Path("artifacts/m2b/tuned_params.json"),
 ) -> None:
     """Optuna TPE per (outcome, arm): train on inner-train of ``tune_tier`` (20% users, negatives kept with ``neg_w``),
     objective = macro AP on inner-val of ``val_tier`` (100% of users). Resumable: finished studies are skipped."""
@@ -293,58 +340,120 @@ def tune(
     out = ROOT / out
     out.parent.mkdir(parents=True, exist_ok=True)
     doc = json.loads(out.read_text()) if out.exists() else {"params": {}, "studies": {}}
-    doc["meta"] = {"tune_tier": tune_tier, "val_tier": val_tier, "neg_w": neg_w, "seed": seed, "n_trials": n_trials,
-                   "inner_train": list(cfg.cal.inner_train), "inner_val": list(cfg.cal.inner_val), "calendar": cfg.cal.name,
-                   "registry_hash": registry_hash(cfg.vocab, cfg.win), "config_sha256": cfg.hash}
+    doc["meta"] = {
+        "tune_tier": tune_tier,
+        "val_tier": val_tier,
+        "neg_w": neg_w,
+        "seed": seed,
+        "n_trials": n_trials,
+        "inner_train": list(cfg.cal.inner_train),
+        "inner_val": list(cfg.cal.inner_val),
+        "calendar": cfg.cal.name,
+        "registry_hash": registry_hash(cfg.vocab, cfg.win),
+        "config_sha256": cfg.hash,
+    }
     for oid in outcomes.split(","):
         for arm in arms.split(","):
             key = f"{oid}/{arm}"
             if key in doc["params"]:
                 continue
-            t0 = time.perf_counter()
-            m_tr, x_tr, cols = load_arm(st, cfg, tune_tier, oid, list(cfg.cal.inner_train), arm, neg_w, seed)
+            time.perf_counter()
+            m_tr, x_tr, cols = load_arm(
+                st, cfg, tune_tier, oid, list(cfg.cal.inner_train), arm, neg_w, seed
+            )
             m_va, x_va, _ = load_arm(st, cfg, val_tier, oid, list(cfg.cal.inner_val), arm)
-            res = run_tune(x_tr, m_tr["y_strict"].to_numpy(), x_va, m_va["y_strict"].to_numpy(), m_va["origin"].to_numpy(), n_trials, seed)
+            res = run_tune(
+                x_tr,
+                m_tr["y_strict"].to_numpy(),
+                x_va,
+                m_va["y_strict"].to_numpy(),
+                m_va["origin"].to_numpy(),
+                n_trials,
+                seed,
+            )
             doc["params"][key] = {**res.params}
-            doc["studies"][key] = {"best_round": res.best_round, "best_ap": res.best_ap, "pilot_ap": res.pilot_ap, "n_features": len(cols),
-                                   "train_rows": len(x_tr), "val_rows": len(x_va), "val_pos": int(m_va["y_strict"].sum()),
-                                   "wall_s": res.wall_s, "peak_rss_gb": peak_rss_gb(), "trials": res.trials}
+            doc["studies"][key] = {
+                "best_round": res.best_round,
+                "best_ap": res.best_ap,
+                "pilot_ap": res.pilot_ap,
+                "n_features": len(cols),
+                "train_rows": len(x_tr),
+                "val_rows": len(x_va),
+                "val_pos": int(m_va["y_strict"].sum()),
+                "wall_s": res.wall_s,
+                "peak_rss_gb": peak_rss_gb(),
+                "trials": res.trials,
+            }
             out.write_text(json.dumps(doc, indent=1))
-            typer.echo(f"{key}: pilot {res.pilot_ap:.4f} -> tuned {res.best_ap:.4f} round {res.best_round} ({res.wall_s:.0f} s)")
+            typer.echo(
+                f"{key}: pilot {res.pilot_ap:.4f} -> tuned {res.best_ap:.4f} round {res.best_round} ({res.wall_s:.0f} s)"
+            )
             del x_tr, x_va
 
 
 @adoption.command()
 def run(
-    tier: str = "S1", outcomes: str = "A1,B1,B2",
+    tier: str = "S1",
+    outcomes: str = "A1,B1,B2",
     arms: str = "q1_act,q2_act_tgt,q3_act_tgt_ntv,q4_act_tgt_srcvol,q5_all_tab,q6_all_tab_trans,q7_all_tab_emb",  # see e1_1_ladder.yaml
-    split: str = "val", n_boot: int = 200, neg_w: float = 1.0, seed: int = 17,
-    params: Path | None = typer.Option(None, help="tuned parameters written by `adoption tune`; default = pilot parameters"),
+    split: str = "val",
+    n_boot: int = 200,
+    neg_w: float = 1.0,
+    seed: int = 17,
+    params: Path | None = typer.Option(
+        None, help="tuned parameters written by `adoption tune`; default = pilot parameters"
+    ),
 ) -> None:
     """Ladder (Q0 + LightGBM arms) on ``split`` and the export of its scores."""
     import time
 
-    from csr.core.runs import finish_run, record_stage, start_run, write_metrics
+    from csr.core.runs import file_sha256, finish_run, record_stage, start_run, write_metrics
     from csr.modules.adoption.config_a1 import a1_config
     from csr.modules.adoption.experiments.e1_1_ladder import run_ladder
     from csr.modules.adoption.export import make_preds, value_ref, write_export
     from csr.modules.adoption.features.registry import registry_hash
 
-    from csr.core.runs import file_sha256
-
     sp = _splits(split, "dev")
     cfg, s = a1_config(A1_CFG), _store()
     tuned = json.loads(params.read_text())["params"] if params else None
-    run_dir = start_run(ROOT / "artifacts" / "runs", f"a1-ladder-{tier.lower()}",
-                        {**cfg.raw, "run": {"tier": tier, "arms": arms, "split": split, "neg_w": neg_w,
-                                            "params": str(params) if params else None, "params_sha256": file_sha256(params) if params else None}},
-                        seed=seed, dataset_manifest=ROOT / "configs/datasets/manifests/tecd_small_full.json",
-                        registry_hash=registry_hash(cfg.vocab, cfg.win), repo_root=ROOT)
+    run_dir = start_run(
+        ROOT / "artifacts" / "runs",
+        f"a1-ladder-{tier.lower()}",
+        {
+            **cfg.raw,
+            "run": {
+                "tier": tier,
+                "arms": arms,
+                "split": split,
+                "neg_w": neg_w,
+                "params": str(params) if params else None,
+                "params_sha256": file_sha256(params) if params else None,
+            },
+        },
+        seed=seed,
+        dataset_manifest=ROOT / "configs/datasets/manifests/tecd_small_full.json",
+        registry_hash=registry_hash(cfg.vocab, cfg.win),
+        repo_root=ROOT,
+    )
     import polars as pl
 
-    users = pl.read_parquet(TECD_ROOT / "users.pq").select(pl.col("user_id").cast(pl.Int64), "region", "socdem_cluster")
+    users = pl.read_parquet(TECD_ROOT / "users.pq").select(
+        pl.col("user_id").cast(pl.Int64), "region", "socdem_cluster"
+    )
     t0 = time.perf_counter()
-    res = run_ladder(s, cfg, tier, outcomes.split(","), arms.split(","), sp[0], seed, neg_w, n_boot, tuned, users=users)
+    res = run_ladder(
+        s,
+        cfg,
+        tier,
+        outcomes.split(","),
+        arms.split(","),
+        sp[0],
+        seed,
+        neg_w,
+        n_boot,
+        tuned,
+        users=users,
+    )
     record_stage(run_dir, "ladder", time.perf_counter() - t0, tier=tier)
     scored = res.pop("_scored")
     t0 = time.perf_counter()
@@ -353,8 +462,6 @@ def run(
     write_metrics(run_dir, res)
     finish_run(run_dir)
     typer.echo(f"run: {run_dir}")
-
-
 
 
 @adoption.command()
@@ -371,8 +478,15 @@ def audit(tier: str = "S1", outcome: str = "A1", origin: int = 1220) -> None:
     with timed(f"audit_{tier}", STAGE_LOG):
         _, x, cols = load_arm(s, cfg, tier, outcome, list(cfg.cal.train), "q6_all_tab_trans")
         rep = redundancy_audit(x, cols)
-        frames = {b: pl.read_parquet(feature_path(s, tier, cfg, b, origin, None if b == "act" else outcome) / "*.pq") for b in ("act", "tgt", "srcvol")}
-        rep["volume_identity_max_abs_violation"] = volume_identity(frames, cfg.win.feature_days, cfg.vocab.domains, cfg.outcomes[outcome].domain)
+        frames = {
+            b: pl.read_parquet(
+                feature_path(s, tier, cfg, b, origin, None if b == "act" else outcome) / "*.pq"
+            )
+            for b in ("act", "tgt", "srcvol")
+        }
+        rep["volume_identity_max_abs_violation"] = volume_identity(
+            frames, cfg.win.feature_days, cfg.vocab.domains, cfg.outcomes[outcome].domain
+        )
     rep.update({"tier": tier, "outcome": outcome, "arm": "q6_all_tab_trans", "rows": len(x)})
     out = ROOT / "artifacts" / "m1c" / f"audit_{tier}_{outcome}.json"
     out.write_text(json.dumps(rep, indent=1))
@@ -380,7 +494,11 @@ def audit(tier: str = "S1", outcome: str = "A1", origin: int = 1220) -> None:
 
 
 def _dir_gb(p: Path) -> float:
-    return round(sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) / 1e9, 2) if p.exists() else 0.0
+    return (
+        round(sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) / 1e9, 2)
+        if p.exists()
+        else 0.0
+    )
 
 
 @adoption.command()
@@ -396,30 +514,69 @@ def report(out: Path = Path("docs/pipeline/m1c_resources.md")) -> None:
         if "stages" in m and "ladder" in m["stages"]:
             runs[m["stages"]["ladder"].get("tier", d.name)] = {"run": d.name, **m}
     s = _store()
-    lines = ["# M1c resource report (generated by `csr adoption report`)", "",
-             "Each stage is its own process, so peak RSS is a clean per-stage number (`ru_maxrss`, whole process).", "",
-             "| stage | wall s | peak RSS GB | detail |", "|---|---|---|---|"]
+    lines = [
+        "# M1c resource report (generated by `csr adoption report`)",
+        "",
+        "Each stage is its own process, so peak RSS is a clean per-stage number (`ru_maxrss`, whole process).",
+        "",
+        "| stage | wall s | peak RSS GB | detail |",
+        "|---|---|---|---|",
+    ]
     for k, r in recs.items():
         det = {kk: v for kk, v in r.items() if kk not in ("stage", "wall_s", "peak_rss_gb", "utc")}
         lines.append(f"| {k} | {r['wall_s']} | {r['peak_rss_gb']} | {json.dumps(det)} |")
     for t, m in runs.items():
         lad, exp = m["stages"]["ladder"], m["stages"].get("export", {"wall_s": 0})
-        lines.append(f"| run_{t} (ladder + export, {m['run']}) | {lad['wall_s'] + exp['wall_s']:.1f} | {m['peak_rss_gb']} | seed {m['seed']} |")
+        lines.append(
+            f"| run_{t} (ladder + export, {m['run']}) | {lad['wall_s'] + exp['wall_s']:.1f} | {m['peak_rss_gb']} | seed {m['seed']} |"
+        )
     lines += ["", "## Disk", "", "| path | GB |", "|---|---|"]
-    for name, p in (("interim events", s.events_dir), ("half-day", s.hd_dir), ("half-day entity", s.ent_dir), ("index", s.index_dir),
-                    ("S1 samples + features", s.tier_dir("S1")), ("S2 samples + features", s.tier_dir("S2")), ("S3 samples + features", s.tier_dir("S3"))):
+    for name, p in (
+        ("interim events", s.events_dir),
+        ("half-day", s.hd_dir),
+        ("half-day entity", s.ent_dir),
+        ("index", s.index_dir),
+        ("S1 samples + features", s.tier_dir("S1")),
+        ("S2 samples + features", s.tier_dir("S2")),
+        ("S3 samples + features", s.tier_dir("S3")),
+    ):
         lines.append(f"| {name} | {_dir_gb(p)} |")
-    lines += ["", "## Peak RSS by tier (GB)", "",
-              "Stages over all users (interim, halfday, index) were measured at 100%. Tier-dependent stages were measured at S1, S2 and S3.",
-              "`features` runs per slice of 5 uhash buckets, so its peak does not grow with the tier (before slicing: S1 3.2, S2 8.3 GB, linear",
-              "extrapolation to S3 ~35 GB). `run` uses negative subsampling w = 0.1 at S2 and S3 (S1: w = 1).", "",
-              "| stage | S1 | S2 | S3 |", "|---|---|---|---|"]
+    lines += [
+        "",
+        "## Peak RSS by tier (GB)",
+        "",
+        "Stages over all users (interim, halfday, index) were measured at 100%. Tier-dependent stages were measured at S1, S2 and S3.",
+        "`features` runs per slice of 5 uhash buckets, so its peak does not grow with the tier (before slicing: S1 3.2, S2 8.3 GB, linear",
+        "extrapolation to S3 ~35 GB). `run` uses negative subsampling w = 0.1 at S2 and S3 (S1: w = 1).",
+        "",
+        "| stage | S1 | S2 | S3 |",
+        "|---|---|---|---|",
+    ]
     for base in ("samples", "features"):
-        lines.append(f"| {base} | " + " | ".join(str(recs.get(f"{base}_{t}", {}).get("peak_rss_gb")) for t in ("S1", "S2", "S3")) + " |")
-    lines.append("| run | " + " | ".join(str(runs.get(t, {}).get("peak_rss_gb")) for t in ("S1", "S2", "S3")) + " |")
-    e2e = sum(recs[k]["wall_s"] for k in ("interim", "catalog", "halfday", "index_dev", "samples_S1", "features_S1") if k in recs)
-    e2e += runs.get("S1", {}).get("stages", {}).get("ladder", {}).get("wall_s", 0) + runs.get("S1", {}).get("stages", {}).get("export", {}).get("wall_s", 0)
-    lines += ["", f"S1 end to end (interim -> export, all stages above, download excluded): {e2e:.0f} s = {e2e / 60:.1f} min (limit 120 min)."]
+        lines.append(
+            f"| {base} | "
+            + " | ".join(
+                str(recs.get(f"{base}_{t}", {}).get("peak_rss_gb")) for t in ("S1", "S2", "S3")
+            )
+            + " |"
+        )
+    lines.append(
+        "| run | "
+        + " | ".join(str(runs.get(t, {}).get("peak_rss_gb")) for t in ("S1", "S2", "S3"))
+        + " |"
+    )
+    e2e = sum(
+        recs[k]["wall_s"]
+        for k in ("interim", "catalog", "halfday", "index_dev", "samples_S1", "features_S1")
+        if k in recs
+    )
+    e2e += runs.get("S1", {}).get("stages", {}).get("ladder", {}).get("wall_s", 0) + runs.get(
+        "S1", {}
+    ).get("stages", {}).get("export", {}).get("wall_s", 0)
+    lines += [
+        "",
+        f"S1 end to end (interim -> export, all stages above, download excluded): {e2e:.0f} s = {e2e / 60:.1f} min (limit 120 min).",
+    ]
     (ROOT / out).parent.mkdir(parents=True, exist_ok=True)
     (ROOT / out).write_text("\n".join(lines) + "\n")
     typer.echo("\n".join(lines))
