@@ -47,5 +47,6 @@ def registry_hash(vocab: Vocab, win: Windows) -> str:
                        "columns": {d: b.columns(d) for d in (vocab.domains if not b.shared else (None,))}}
                    for n, b in blocks.items()},
         "arms": {k: list(v) for k, v in ARMS.items()},
+        "layout": "chunked_v2",  # origin=<d>/part-<first uhash bucket>.pq
     }
     return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:12]

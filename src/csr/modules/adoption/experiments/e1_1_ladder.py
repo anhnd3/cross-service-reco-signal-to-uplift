@@ -32,8 +32,10 @@ def _metrics(y: np.ndarray, s: np.ndarray) -> dict:
             **{f"lift@{int(k * 100)}": lift_at_k(y, s, k) for k in (0.01, 0.05, 0.10)}}
 
 
-def baseline_scores(meta: pl.DataFrame, x: np.ndarray, cols: list[str], train: pl.DataFrame, users: pl.DataFrame | None) -> dict[str, np.ndarray]:
-    """Q0: scores for the eval rows. ``x`` comes from the act_tgt arm, ``train`` holds (user_id, y) of train rows."""
+def baseline_scores(meta: pl.DataFrame, x: np.ndarray, cols: list[str], train: pl.DataFrame, users: pl.DataFrame | None,
+                    neg_w: float = 1.0) -> dict[str, np.ndarray]:
+    """Q0: scores for the eval rows. ``x`` comes from the act_tgt arm, ``train`` holds (user_id, y) of train rows
+    (negatives kept with probability ``neg_w``: rates are corrected by weighting them 1 / neg_w)."""
     ix = {c: i for i, c in enumerate(cols)}
     out = {"q0_global_pop": np.zeros(len(meta)),  # one constant: AP equals prevalence (floor)
            "q0_frequency": x[:, ix["act__n_30d"]].astype(np.float64),
@@ -41,9 +43,10 @@ def baseline_scores(meta: pl.DataFrame, x: np.ndarray, cols: list[str], train: p
            "q0_target_engagement": x[:, ix["tgt__n_30d"]].astype(np.float64) + 0.1 * x[:, ix["tgt__n_7d"]]}
     if users is not None:
         a = train.join(users, on="user_id", how="left").group_by("region", "socdem_cluster").agg(
-            pl.col("y_strict").sum().alias("p"), pl.len().alias("n"))
-        base = float(train["y_strict"].mean())
-        a = a.with_columns(((pl.col("p") + 20 * base) / (pl.col("n") + 20)).alias("rate"))  # smoothed cell rate
+            pl.col("y_strict").sum().alias("p"), ((pl.len() - pl.col("y_strict").sum()) / neg_w).alias("n0"))
+        pos, neg = float(train["y_strict"].sum()), float((train.height - train["y_strict"].sum()) / neg_w)
+        base = pos / (pos + neg)
+        a = a.with_columns(((pl.col("p") + 20 * base) / (pl.col("p") + pl.col("n0") + 20)).alias("rate"))  # smoothed cell rate
         j = meta.select("user_id").join(users, on="user_id", how="left").join(a.select("region", "socdem_cluster", "rate"),
                                                                                 on=["region", "socdem_cluster"], how="left")
         out["q0_cohort_pop"] = j["rate"].fill_null(base).to_numpy()
@@ -61,9 +64,9 @@ def run_ladder(store: Store, cfg: A1Config, tier: str, outcomes: list[str], arms
     for oid in outcomes:
         t0 = time.perf_counter()
         meta_ev, x_ev2, cols2 = load_arm(store, cfg, tier, oid, ev_origins, "q2_act_tgt")
-        meta_tr, _, _ = load_arm(store, cfg, tier, oid, list(cal.train), "q2_act_tgt")
+        meta_tr, _, _ = load_arm(store, cfg, tier, oid, [o for o in cal.train if o not in cal.inner_val], "q2_act_tgt", neg_w, seed)
         y_ev = meta_ev["y_strict"].to_numpy()
-        scores: dict[str, np.ndarray] = baseline_scores(meta_ev, x_ev2, cols2, meta_tr, users)
+        scores: dict[str, np.ndarray] = baseline_scores(meta_ev, x_ev2, cols2, meta_tr, users, neg_w)
         info: dict = {}
         diag_x: tuple[np.ndarray, list[str]] | None = None
         for arm in arms:
@@ -71,7 +74,7 @@ def run_ladder(store: Store, cfg: A1Config, tier: str, outcomes: list[str], arms
                 continue
             t1 = time.perf_counter()
             try:
-                m_tr, x_tr, cols = load_arm(store, cfg, tier, oid, list(cal.train), arm)
+                m_tr, x_tr, cols = load_arm(store, cfg, tier, oid, list(cal.train), arm, neg_w, seed, tuple(cal.inner_val))
             except NotImplementedError as e:
                 info[arm] = {"skipped": str(e)}
                 continue
@@ -79,8 +82,9 @@ def run_ladder(store: Store, cfg: A1Config, tier: str, outcomes: list[str], arms
             y_tr = m_tr["y_strict"].to_numpy()
             it = m_tr["origin"].is_in(list(cal.inner_train)).to_numpy()
             iv = m_tr["origin"].is_in(list(cal.inner_val)).to_numpy()
-            keep = lgbm.negative_mask(y_tr, neg_w, seed)
-            fit = lgbm.fit_early_stop(x_tr[it & keep], y_tr[it & keep], x_tr[iv], y_tr[iv], seed, params)
+            # train rows were subsampled at load, except inner-val (full, so that its AP is not biased); subsample it for the refit
+            keep = ~iv | lgbm.negative_mask(y_tr, neg_w, seed)
+            fit = lgbm.fit_early_stop(x_tr[it], y_tr[it], x_tr[iv], y_tr[iv], seed, params)
             b = lgbm.refit(x_tr[keep], y_tr[keep], fit.best_round, seed, params)
             scores[arm] = lgbm.predict_logit(b, x_ev)
             if arm == "q5_all_tab" or diag_x is None:

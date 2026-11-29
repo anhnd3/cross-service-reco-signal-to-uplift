@@ -21,7 +21,7 @@ def ladder(synthetic):
     store, cfg, latent, raw = synthetic
     org = origins_for(cfg, "dev")
     run_samples(store, cfg, "S3", org, "dev")
-    run_features(store, cfg, "S3", org)
+    run_features(store, cfg, "S3", org, chunk=100)  # one slice: the synthetic store is tiny; slicing is tested separately
     users = pl.read_parquet(raw / "users.pq").select(pl.col("user_id").cast(pl.Int64), "region", "socdem_cluster")
     res = run_ladder(store, cfg, "S3", ["A1", "B1", "B2"], ARMS, "val", n_boot=40, users=users, verbose=False)
     return store, cfg, latent, res
@@ -108,3 +108,23 @@ def test_diagnostics_are_emitted(ladder):
     d = res["outcomes"]["B1"]["diagnostics"]
     assert {"act_only_vs_best_heuristic", "single_feature_vs_full_model", "planned_at_M2b"} <= set(d)
     assert 0 < d["single_feature_vs_full_model"]["ratio"] < 2 and isinstance(d["single_feature_vs_full_model"]["warning"], bool)
+
+
+def test_sliced_features_equal_unsliced(synthetic):
+    """Building features per uhash slice must give the same rows and values as one pass (memory does not depend on the tier)."""
+    import shutil
+
+    from csr.modules.adoption.pipeline import feature_path
+
+    store, cfg, *_ = synthetic
+    d = 159
+    whole = {b: pl.read_parquet(feature_path(store, "S3", cfg, b, d, None if b == "act" else "A1") / "*.pq").sort("user_id")
+             for b in ("act", "tgt", "srcsem")}
+    for b in whole:
+        shutil.rmtree(feature_path(store, "S3", cfg, b, d, None if b == "act" else "A1"))
+    run_features(store, cfg, "S3", [d], blocks_only=("act", "tgt", "srcsem"), chunk=20)
+    for b, df in whole.items():
+        p = feature_path(store, "S3", cfg, b, d, None if b == "act" else "A1")
+        assert len(list(p.glob("part-*.pq"))) == 5
+        got = pl.read_parquet(p / "*.pq").sort("user_id")
+        assert got.equals(df), b

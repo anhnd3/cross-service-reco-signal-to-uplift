@@ -57,22 +57,26 @@ class Store:
         return self.processed / tier
 
     @staticmethod
-    def _scan(root: Path, uhash_lt: int, day_lo: int | None, day_hi: int | None) -> pl.LazyFrame:
+    def _scan(root: Path, uhash_lt: int, day_lo: int | None, day_hi: int | None, uhash_lo: int = 0) -> pl.LazyFrame:
         lf = pl.scan_parquet(str(root / "domain=*" / "day=*" / "part.pq"), hive_partitioning=True)
         if day_lo is not None:
             lf = lf.filter(pl.col("day") >= day_lo)
         if day_hi is not None:
             lf = lf.filter(pl.col("day") <= day_hi)  # inclusive
+        if uhash_lo > 0:
+            lf = lf.filter(pl.col("uhash") >= uhash_lo)
         return lf.filter(pl.col("uhash") < uhash_lt) if uhash_lt < 100 else lf
 
-    def events(self, uhash_lt: int = 100, day_lo: int | None = None, day_hi: int | None = None) -> pl.LazyFrame:
-        return self._scan(self.events_dir, uhash_lt, day_lo, day_hi)
+    def events(self, uhash_lt: int = 100, day_lo: int | None = None, day_hi: int | None = None, uhash_lo: int = 0) -> pl.LazyFrame:
+        return self._scan(self.events_dir, uhash_lt, day_lo, day_hi, uhash_lo)
 
-    def halfday(self, uhash_lt: int = 100, day_lo: int | None = None, day_hi: int | None = None) -> pl.LazyFrame:
-        return self._scan(self.hd_dir, uhash_lt, day_lo, day_hi)
+    def halfday(self, uhash_lt: int = 100, day_lo: int | None = None, day_hi: int | None = None, uhash_lo: int = 0) -> pl.LazyFrame:
+        return self._scan(self.hd_dir, uhash_lt, day_lo, day_hi, uhash_lo)
 
-    def entity(self, uhash_lt: int = 100, day_lo: int | None = None, day_hi: int | None = None) -> pl.LazyFrame:
-        return self._scan(self.ent_dir, uhash_lt, day_lo, day_hi)
+    def entity(self, uhash_lt: int = 100, day_lo: int | None = None, day_hi: int | None = None, uhash_lo: int = 0) -> pl.LazyFrame:
+        return self._scan(self.ent_dir, uhash_lt, day_lo, day_hi, uhash_lo)
 
-    def source(self, uhash_lt: int = 100) -> Source:
-        return Source(self.events(uhash_lt), self.halfday(uhash_lt), self.entity(uhash_lt))
+    def source(self, uhash_lt: int = 100, uhash_lo: int = 0) -> Source:
+        """Tables of the users with ``uhash_lo <= uhash < uhash_lt`` (a tier, or one slice of it)."""
+        return Source(self.events(uhash_lt, uhash_lo=uhash_lo), self.halfday(uhash_lt, uhash_lo=uhash_lo),
+                      self.entity(uhash_lt, uhash_lo=uhash_lo))

@@ -294,7 +294,7 @@ def audit(tier: str = "S1", outcome: str = "A1", origin: int = 1220) -> None:
     with timed(f"audit_{tier}", STAGE_LOG):
         _, x, cols = load_arm(s, cfg, tier, outcome, list(cfg.cal.train), "q6_all_tab_trans")
         rep = redundancy_audit(x, cols)
-        frames = {b: pl.read_parquet(feature_path(s, tier, cfg, b, origin, None if b == "act" else outcome)) for b in ("act", "tgt", "srcvol")}
+        frames = {b: pl.read_parquet(feature_path(s, tier, cfg, b, origin, None if b == "act" else outcome) / "*.pq") for b in ("act", "tgt", "srcvol")}
         rep["volume_identity_max_abs_violation"] = volume_identity(frames, cfg.win.feature_days, cfg.vocab.domains, cfg.outcomes[outcome].domain)
     rep.update({"tier": tier, "outcome": outcome, "arm": "q6_all_tab_trans", "rows": len(x)})
     out = ROOT / "artifacts" / "m1c" / f"audit_{tier}_{outcome}.json"
