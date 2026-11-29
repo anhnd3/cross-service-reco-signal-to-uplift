@@ -95,7 +95,16 @@ Non-overlapping sensitivity origins (strict H = 14): 1264, 1278, 1292.
 
 ## 8. Compute
 Track Q uses LightGBM on CPU (20 threads) for consistent results across arms. The GPU (RTX 5070 Ti, VRAM cap 15.5 GB) is for
-Track M (GRU and sequence models), settled at M2b. M1 stages measured 4.4 GB peak RSS at most (limit 28 GB, no swap).
+Track M (GRU and sequence models), settled at M2b. M1a/M1b stages peaked at 4.4 GB RSS. The M1c pipeline (`docs/pipeline/m1c_report.md`) peaks at
+16.1 GB for the full S3 ladder (negative subsampling w = 0.1; limit 28 GB, no swap); S1 interim -> export takes 4.8 min. Tiers are `uhash_v1 < k`
+filters (S1 5, S2 20, S3 100) of all-user tables; features are built per slice of 5 uhash buckets so their memory does not grow with the tier.
 
 ## 9. Open items carried to later milestones
-Feature registry hash (M1c), tuning budget and negative-sampling rate (M2b), MME / delta_min (M3a, from val), replication datasets (M3c).
+Feature registry hash `649ba0f353a1` (M1c, 181 columns for the widest arm; recomputed by `registry_hash`), tuning budget and negative-sampling rate (M2b; w = 0.1 is
+what S3 needs), MME / delta_min (M3a, from val), replication datasets (M3c).
+
+## 10. Limitations added at M1c
+* T-ECD `price` is anonymised (retail [-10, 5.6] with 99% negative values, marketplace [-10, 10]): not an amount of money. Article 1's `value_ref` is an
+  order-preserving proxy flagged `monetary = False`; article 2 must use a unit-free value assumption.
+* The target's own outcome counts are constant 0 for eligible users (eligibility removes prior outcomes); they stay in the column set for stability.
+* F_transition partly repeats volume (`trn__retail_to_retail` = `tgt__n_30d` for A1, rho = 1.0): read E1.6a with this in mind.

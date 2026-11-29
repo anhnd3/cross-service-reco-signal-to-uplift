@@ -17,7 +17,7 @@ Each stage is its own process, so peak RSS is a clean per-stage number (`ru_maxr
 | features_S3 | 507.38 | 3.293 | {"blocks": 154} |
 | run_S1 (ladder + export, 20261129-055105_a1-ladder-s1_0b2dd9d) | 74.6 | 2.412 | seed 17 |
 | run_S2 (ladder + export, 20261129-055222_a1-ladder-s2_0b2dd9d) | 135.2 | 3.951 | seed 17 |
-| run_S3 (ladder + export, 20261129-060511_a1-ladder-s3_0b2dd9d-dirty) | 473.6 | 15.315 | seed 17 |
+| run_S3 (ladder + export, 20261129-061335_a1-ladder-s3_4948004) | 475.8 | 15.37 | seed 17 |
 
 ## Disk
 
@@ -41,6 +41,6 @@ extrapolation to S3 ~35 GB). `run` uses negative subsampling w = 0.1 at S2 and S
 |---|---|---|---|
 | samples | 0.404 | 0.705 | 1.795 |
 | features | 3.124 | 3.163 | 3.293 |
-| run | 2.412 | 3.951 | 15.315 |
+| run | 2.412 | 3.951 | 15.37 |
 
 S1 end to end (interim -> export, all stages above, download excluded): 286 s = 4.8 min (limit 120 min).
