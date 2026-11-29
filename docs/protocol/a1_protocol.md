@@ -1,0 +1,101 @@
+# Article 1 (Signal): protocol closed at M1b
+
+Status: closed 2026-11-29 for G1b. Decisions below used **train and val origins only**; the only
+quantity read beyond day 1263 is retail `view` *volume* (integrity level, no outcome). Source numbers are in
+`docs/dataset_cards/tecd_m1a_profile.md` and `tecd_m1b_profile.md`; the machine-readable form is
+`configs/experiments/a1/_base.yaml`.
+
+## 1. Dataset
+T-ECD Small (dataset sha `79bcf78c...`, 227 days 1082-1308, sha256 manifest `configs/datasets/manifests/tecd_small_full.json`)
+stays the primary dataset. G1a passes for A1, B1 and B2. Full is not needed: Payments is infeasible (below).
+License use: personal non-commercial research, CC BY-NC-SA 4.0; no data or derived tables are published.
+
+## 2. Outcomes
+| ID | Definition | Role |
+| --- | --- | --- |
+| A1 | first observed retail purchase event (`order` in retail) | primary |
+| B1 / B2 | first marketplace / offers `clickout` | secondary, reported separately, called high-intent engagement |
+| A2 | first order in a retail **subcategory** | conditional, deferred until after the primary |
+| A3 | Payments first transaction | **dropped** |
+
+* Retail `order` rows are item lines. All 5.53M rows (52,201 users) are in subdomain `other`; no duplicate (user, ts, item).
+  Consecutive rows of a user are spaced by a median 20 min (78% within 1 h, 18% 1-12 h, 3% beyond 24 h), so a basket is spread over
+  minutes to hours by timestamp jitter, not stamped at one instant. Only 36% of order rows have an earlier view/click/cart of the same
+  item (cart 30%): many purchases have no browsing trail. Hence the name "purchase event", not "adoption".
+* The label is `first qualifying outcome in [t, t+H)`; row counts do not affect it.
+* Embargo g = 12 h exceeds the observed spacing scale (only ~3.6% of consecutive order gaps exceed 12 h). The 48 h embargo is a diagnostic.
+* A3: Full payments for 1082-1308 is 393 GB of events (+338 GB receipts) against the 100 GB limit, and 52% of Small users already pay
+  within 7 days (first-transaction adoption is saturated). Small is an exact row-level subset of Full (identity check passed), so the
+  limitation is the service, not the identifiers. It is reported as a limitation.
+* A2: category has only 21 values (17 with >= 200 positive users, below the 30 required); subcategory has 154, 63 with >= 200. A2 uses subcategory.
+
+## 3. Time conventions
+All windows are half-open. Origin t = 00:00 of day d, information cutoff c = t - g (g = 12 h), history [c-W, c), embargo [c, t),
+outcome [t, t+H). W = 60, B = 60, H = 14, origins every 7 days.
+* **Eligibility at c:** first event < c - B; at least one retail/marketplace/offers event in [c-W, c); no qualifying outcome before c.
+  Reviews are not used for `first_ts` or `active`.
+* **E-dep (primary):** population = all eligible users; users whose first outcome falls in [c, t) stay with y = 0 and `embargo_outcome = 1`.
+  **E-retro (sensitivity):** drop them. Embargo outcomes are 1-3% of positives (A1 val 0.9-1.6%), so the two estimands differ little.
+* **`confirmed`:** a second qualifying outcome at least **24 h** after the first, inside [t, t+H+14d); H_eff = 28 days.
+  It is null when `t + 28 > T_end` and, on val, whenever the window would reach day 1264 (only val origin 1235 qualifies).
+  It is a robustness label and never promotion criterion on this calendar.
+
+## 4. Calendar (drift-aware) and validator
+Every configuration goes through `core.time.split.validate_calendar` (history window, burn-in feasibility, label availability,
+purge `max(prev + H_eff) <= min(next - g)` at inner-train/inner-val, train/val and val/test, gap placement). All calendars below pass.
+
+| Split | Origins | n |
+| --- | --- | --- |
+| Train | 1150, 1157, ..., 1220 | 11 |
+| Inner-train / inner-val | 1150 ... 1199 / 1220 | 8 / 1 |
+| Val | 1235, 1242, 1249 | 3 |
+| Gap (not used, export deferred) | 1256 | 1 |
+| Locked test | 1264, 1271, 1278, 1285, 1292 | 5 |
+
+Why not the M1a calendar (`main_v1`, train 1143-1206, val 1221-1235): retail `view` volume steps up around days 1196-1208 and the
+step sits at the old train/val boundary. Decomposition (views only): users with views per day rise 764 -> 2,929 (3.8x),
+views per user stay ~600-650 (p50 26 -> 29), distinct viewed items per day 37k -> 78k, subdomain mix is unchanged
+(catalog ~90%), and 64% of post-step view rows come from users first seen on or after day 1200. The level persists through
+day 1263 (and later). So the drift is a persistent expansion of the browsing population and catalog, not a change in per-user
+intensity. With `main_v1` the model would train almost entirely before the step and be scored after it, which penalises arms
+that depend on target-domain counts (Q2) and would inflate Q5 - Q2. The drift-aware calendar puts three post-step origins in
+train (1206, 1213, 1220) and all val origins after the step. Val uses strict labels (1249 + 14 = 1263 <= 1263.5).
+Origin 1150 has 52.7% of the last train origin's eligible users, above the 25% rule, so no origin is dropped.
+
+Sensitivity calendars (all validated): `main_v1`; `B30` (same origins, different burn-in); `B90` and `W90` (train 1178-1220);
+`H28` (train 1150-1192, val 1221-1235, test 1264-1278); `g48` (train 1150-1213, val 1235-1242, test unchanged).
+Sensitivity runs reuse the tuned hyperparameters of the main calendar.
+Drift sensitivity: rank-normalise count features within each origin, applied to every arm alike.
+
+## 5. Cohorts (thresholds from pooled train only)
+C-Naive: no event in the target domain in [c-W, c). C-HighIntent: >= p90 of 30-day target clicks among users with any click
+(A1 33, B1 8, B2 11), or any 30-day `added_to_cart` (A1) / `like` (B1, B2). C-Aware: the rest.
+Train+val prevalence for A1: C-Naive 0.19-0.24%, C-Aware 1.7%, C-HighIntent 4.3-4.5%. C-Naive is >97% of eligible users and 78% of
+A1 positives, so most positives have no target-domain history: E1.4 is the most informative analysis after the primary.
+
+## 6. Features and metadata
+* Main blocks (F_act, F_tgt, F_src_volume, F_src_semantic) use only event-derived information. `region`, `socdem_cluster`,
+  `category`, `subcategory`, `brand_id` carry no snapshot time in the dataset card, so they form **F_static** and are sensitivity only.
+  F_act drops region/socdem. Marketplace misses category for 42% of items and offers has no category.
+* Reviews: only 3.7% of A1 positives (train+val) have a review in the history window (< 5%), so reviews are dropped from every block.
+* Catalog join: unmatched event rows are 4.9e-5 (retail), 0 (marketplace, offers); the hard-failure threshold is 1e-3.
+* F_transition and F_emb stay sensitivity. `uhash_v1` defines the S1/S2 subsets.
+* Coverage is reported **per source**, never as one pooled number. A1 positives with history in the 60-day window: offers 98.9%,
+  marketplace 69.3%. T-ECD mainly measures the direction offers/marketplace -> retail.
+
+## 7. G1a numbers on the closed calendar (val, 3 origins)
+| Target | positives per origin | unique positive users | prevalence | embargo/positives |
+| --- | --- | --- | --- | --- |
+| A1 | 3,069 / 3,532 / 3,486 | 6,576 | 0.22-0.25% | 0.9-1.6% |
+| B1 | 6,243 / 6,320 / 5,640 | 11,990 | 0.46-0.48% | 2.0-3.0% |
+| B2 | 16,611 / 21,442 / 21,500 | 38,429 | 1.4-1.6% | 1.9-2.1% |
+
+Repeated positives (a user positive at consecutive origins) are 35% of val positive rows; origins are not independent replicates.
+Non-overlapping sensitivity origins (strict H = 14): 1264, 1278, 1292.
+
+## 8. Compute
+Track Q uses LightGBM on CPU (20 threads) for consistent results across arms. The GPU (RTX 5070 Ti, VRAM cap 15.5 GB) is for
+Track M (GRU and sequence models), settled at M2b. M1 stages measured 4.4 GB peak RSS at most (limit 28 GB, no swap).
+
+## 9. Open items carried to later milestones
+Feature registry hash (M1c), tuning budget and negative-sampling rate (M2b), MME / delta_min (M3a, from val), replication datasets (M3c).

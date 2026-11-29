@@ -1,0 +1,85 @@
+{
+ "drift": {
+  "change_point_day": 1196,
+  "before": {
+   "days": [
+    1180,
+    1195
+   ],
+   "rows_per_day": 454657,
+   "users_per_day": 764,
+   "rows_per_user_mean": 595.1,
+   "rows_per_user_p50": 25.9,
+   "rows_per_user_p90": 924.5,
+   "share_rows_new_users(first view>=1200)": 0.0,
+   "rows_per_old_user": 595.1,
+   "distinct_items_per_day": 37217,
+   "subdomain_share": {
+    "search": 0.0632,
+    "i2i": 0.005,
+    "catalog": 0.9175,
+    "main": 0.0143
+   }
+  },
+  "after": {
+   "days": [
+    1215,
+    1263
+   ],
+   "rows_per_day": 1919314,
+   "users_per_day": 2929,
+   "rows_per_user_mean": 655.2,
+   "rows_per_user_p50": 28.6,
+   "rows_per_user_p90": 1014.7,
+   "share_rows_new_users(first view>=1200)": 0.6394,
+   "rows_per_old_user": 759.2,
+   "distinct_items_per_day": 78019,
+   "subdomain_share": {
+    "search": 0.0793,
+    "i2i": 0.0086,
+    "catalog": 0.8994,
+    "main": 0.0126
+   }
+  },
+  "tail_1264_1308": {
+   "days": [
+    1264,
+    1308
+   ],
+   "rows_per_day": 1686730,
+   "users_per_day": 2700,
+   "rows_per_user_mean": 624.7,
+   "rows_per_user_p50": 28.8,
+   "rows_per_user_p90": 985.3,
+   "share_rows_new_users(first view>=1200)": 0.6892,
+   "rows_per_old_user": 720.9,
+   "distinct_items_per_day": 76845,
+   "subdomain_share": {
+    "search": 0.0827,
+    "i2i": 0.0107,
+    "catalog": 0.8951,
+    "main": 0.0115
+   }
+  }
+ },
+ "order_jitter": {
+  "gap_quantiles_s": {
+   "0.1": 157.009,
+   "0.25": 450.119,
+   "0.5": 1215.427,
+   "0.75": 3061.646,
+   "0.9": 8102.941,
+   "0.99": 780629.285
+  },
+  "gap_share": {
+   "<=1s": 0.0007,
+   "<=1min": 0.0394,
+   "<=1h": 0.7446,
+   "<=12h": 0.1796,
+   "<=24h": 0.0045,
+   ">24h": 0.0312
+  },
+  "orders_by_hour_share_max": 0.0701,
+  "pairs": 5477930
+ }
+}

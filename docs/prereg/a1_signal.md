@@ -16,8 +16,8 @@ test run except to append a dated "Deviations" entry.
 - Dataset / commit sha / manifest: TODO
 - Target level and targets: TODO
 - Label: strict; eligibility label: lenient
-- W = 90d, B = 60d, H = 14d, g = 12h; origins every 7 days
-- Train / val / test origins: TODO (purge check passes in TemporalSplit)
+- W = 60d, B = 60d, H = 14d, g = 12h; origins every 7 days (closed at M1b: docs/protocol/a1_protocol.md)
+- Train / val / test origins: calendar `main` in docs/protocol/a1_protocol.md (passes `validate_calendar`)
 
 ## 3. Features
 - Feature registry hash (F_act, F_tgt, F_src): TODO

@@ -1,15 +1,34 @@
+# Article 1 main configuration, closed at M1b (docs/protocol/a1_protocol.md). Times are day numbers of T-ECD Small.
 dataset: tecd_small
-subset: {hash: uhash_v1, keep_lt: 5}         # 5% dev; keep_lt: 100 for headline runs
-target_level: L1
-targets: [retail, marketplace, offers]
-label: strict
-eligibility_label: lenient
-strict_actions:                               # preliminary (P2, probe 1082-1095): confirm in Q4 at M1
-  retail: [order]                             # only a purchase-like action in retail
-  marketplace: [clickout]                     # no order/transition exists: clickout = redirect to partner
-  offers: [clickout]                          # no transition either; sparse (~0.5% of offer events)
-windows: {W_days: 90, B_days: 60, H_days: 14, embargo_hours: 12}
-origins: {step_days: 7, train: [90, 140], val: [154, 168], test: [182, 196]}  # TODO(P3)
-features: {act: act_plus, tgt: true, src: true, seq: false}
-model: {name: lightgbm, tuning: {n_trials: 50, metric: ap_val, seed: 17}}
+subset: {hash: uhash_v1, keep_lt: 5}         # S1 = 5%; keep_lt: 100 for S3
+outcomes:                                     # first-observed outcome per target; Task A and Task B are never pooled
+  A1: {task: A, domain: retail, action: order, name: first_observed_retail_purchase_event, role: primary}
+  B1: {task: B, domain: marketplace, action: clickout, role: secondary}
+  B2: {task: B, domain: offers, action: clickout, role: secondary}
+  A2: {task: A, domain: retail, action: order, level: subcategory, role: conditional, status: deferred_until_after_primary}
+  # A3 (Payments) dropped at M1a: 393 GB for 1082-1308 and first transaction is saturated (52% of users in 7 days)
+reviews: dropped                              # 4.1% of A1 positives (< 5%): dropped from every block, including F_act
+windows: {W_days: 60, B_days: 60, H_days: 14, g_hours: 12, confirmed: {rule: second_outcome_ge_24h, horizon_days: 28}}
+data_range: {t_start: 1082, t_end: 1309, locked_test_labels_from: 1264}
+calendar: main                                # csr.modules.adoption.calendar_a1.MAIN (drift-aware), validated by validate_calendar
+calendar_origins:
+  train: [1150, 1157, 1164, 1171, 1178, 1185, 1192, 1199, 1206, 1213, 1220]
+  inner_train: [1150, 1157, 1164, 1171, 1178, 1185, 1192, 1199]
+  inner_val: [1220]
+  val: [1235, 1242, 1249]
+  gap: [1256]                                 # not used in Article 1; export deferred (retrospective = true if exported)
+  test: [1264, 1271, 1278, 1285, 1292]
+sensitivity_calendars: [main_v1, B30, B90, W90, H28, g48]
+estimands: {primary: E-dep, sensitivity: E-retro}
+eligibility: {burn_in: "first_ts < c - B", active: ">= 1 event in [c-W, c) (retail, marketplace, offers)", no_prior_outcome: "no qualifying outcome with ts < c"}
+cohorts:                                      # thresholds fixed on pooled train origins (p90 of 30-day clicks among users with >= 1 click)
+  click_threshold: {A1: 33, B1: 8, B2: 11}
+  high_intent_extra: {A1: added_to_cart_30d, B1: like_30d, B2: like_30d}
+blocks:
+  main: [F_act, F_tgt, F_src_volume, F_src_semantic]   # event-derived only
+  sensitivity: [F_static, F_transition, F_emb, rank_normalised_counts]
+  F_static: [region, socdem_cluster, category, subcategory, brand_id]   # snapshot time unknown -> sensitivity only
+model: {name: lightgbm, device: cpu, tuning: {n_trials: 50, metric: ap_val, seed: 17}}   # Track Q stays on CPU; GPU only for Track M
+gpu: {track: M, vram_limit_gb: 15.5}
 eval: {bootstrap: 1000, cluster: user_id, holm_group: ladder, seeds: [17, 23, 42]}
+thresholds: {unmatched_catalog_hard_failure: 1.0e-3, burn_in_origin_min_share_of_last_train: 0.25}

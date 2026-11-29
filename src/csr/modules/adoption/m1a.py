@@ -184,8 +184,13 @@ def _q(s: pl.Series, p: float) -> float | None:
     return None if v is None else round(float(v), 2)
 
 
-def origin_stats(hd, first_ev, outcomes, firsts, d, split, prev_pos):
-    """Eligible population, positives, embargo outcomes etc. for every target at origin day d."""
+def origin_stats(hd, first_ev, outcomes, firsts, d, split, prev_pos, conf_mode="days"):
+    """Eligible population, positives, embargo outcomes etc. for every target at origin day d.
+
+    ``conf_mode``: ``"days"`` = outcomes on >= 2 calendar days in [t, t + H_eff) (M1a);
+    ``"24h"`` = a second outcome >= 24 h after the first one in [t, t + H_eff) (M1b). The confirmed
+    count is ``None`` when the window would reach day 1264 (the locked-test label window).
+    """
     t, c = d * DAY_US, d * DAY_US - DAY_US // 2
     burn = c - cal.B_DAYS * DAY_US
     base = user_window_table(hd, d).join(first_ev, on="user_id", how="inner")
@@ -201,10 +206,17 @@ def origin_stats(hd, first_ev, outcomes, firsts, d, split, prev_pos):
         p = x.filter(pos)
         # confirmed: outcomes on >= 2 different days inside [t, t + H + 14d)
         oc = outcomes[tid].filter((pl.col("ts") >= t) & (pl.col("ts") < t + cal.H_EFF_DAYS * DAY_US))
-        conf = (
-            oc.join(p.select("user_id"), on="user_id", how="semi").group_by("user_id").agg(pl.col("day").n_unique().alias("nd"))
-            .filter(pl.col("nd") >= 2).height
-        )
+        if d + cal.H_EFF_DAYS > cal.DISCOVERY_END:
+            conf = None
+        elif conf_mode == "24h":
+            conf = (
+                oc.join(p.select("user_id", "fo_ts"), on="user_id").filter(pl.col("ts") >= pl.col("fo_ts") + DAY_US)["user_id"].n_unique()
+            )
+        else:
+            conf = (
+                oc.join(p.select("user_id"), on="user_id", how="semi").group_by("user_id").agg(pl.col("day").n_unique().alias("nd"))
+                .filter(pl.col("nd") >= 2).height
+            )
         n_ev_rows = oc.join(p.select("user_id"), on="user_id", how="semi").filter(pl.col("ts") < t + cal.H_DAYS * DAY_US)
         pos_users[tid] = p["user_id"]
         prev = prev_pos.get(tid)

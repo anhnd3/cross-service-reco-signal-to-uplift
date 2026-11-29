@@ -128,5 +128,26 @@ def m1a(
     typer.echo(json.dumps(res["gates"], indent=1))
 
 
+@adoption.command()
+def m1b(
+    halfday_dir: Path = Path("data/interim/m1a/halfday"),
+    out_dir: Path = Path("docs/dataset_cards"),
+) -> None:
+    """M1b: drift diagnosis, order spacing, calendar check, re-profile on the drift-aware calendar."""
+    from csr.modules.adoption import calendar_a1 as cal
+    from csr.modules.adoption.m1a import load_outcomes
+    from csr.modules.adoption.m1b import drift_diagnosis, order_jitter, reprofile
+
+    typer.echo(json.dumps(cal.check_all()))
+    out = ROOT / out_dir
+    drift = drift_diagnosis(TECD_ROOT)
+    weekly = drift.pop("weekly")
+    jit = order_jitter(load_outcomes(TECD_ROOT)["A1"])
+    (out / "tecd_m1b_drift_jitter.json").write_text(json.dumps({"drift": drift, "order_jitter": jit}, indent=1, default=str))
+    weekly.write_csv(out / "tecd_m1b_retail_view_weekly.csv")
+    res = reprofile(TECD_ROOT, ROOT / halfday_dir, out / "tecd_m1b_profile.md", out / "tecd_m1b_profile.json")
+    typer.echo(json.dumps(res["gates"], indent=1))
+
+
 if __name__ == "__main__":
     app()
