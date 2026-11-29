@@ -106,7 +106,8 @@ def run_ladder(store: Store, cfg: A1Config, tier: str, outcomes: list[str], arms
                     table.append({"arm": name, "estimand": f"E-dep|{ch}", "ap_macro": pr_auc(y_ev[m], s[m]),
                                   "per_origin": [{"n": int(m.sum()), "pos": int(y_ev[m].sum())}]})
         res["outcomes"][oid] = {"table": table, "arms": info, "eval_rows": len(y_ev),
-                                "eval_pos": int(y_ev.sum()), "wall_s": round(time.perf_counter() - t0, 1)}
+                                "eval_pos": int(y_ev.sum()), "wall_s": round(time.perf_counter() - t0, 1),
+                                "diagnostics": diagnostics(table, meta_ev, y_ev, diag_x)}
         df = meta_ev.with_columns([pl.Series(f"s_{k}", v) for k, v in scores.items()]).with_columns(
             pl.col("outcome_id").alias("target"), pl.col("y_strict").alias("y"))
         if all(a in scores for a in PRIMARY):

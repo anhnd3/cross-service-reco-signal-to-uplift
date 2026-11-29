@@ -100,3 +100,10 @@ def test_value_ref_uses_only_pre_val_adopters(ladder):
     v = value_ref(store, cfg)
     assert v["target"].to_list() == ["A1", "B1", "B2"] and (v["n_adopters"] > 0).all()
     assert v["median_price_proxy"].null_count() == 0  # synthetic catalogs all carry a price
+
+
+def test_diagnostics_are_emitted(ladder):
+    _, _, _, res = ladder
+    d = res["outcomes"]["B1"]["diagnostics"]
+    assert {"act_only_vs_best_heuristic", "single_feature_vs_full_model", "planned_at_M2b"} <= set(d)
+    assert 0 < d["single_feature_vs_full_model"]["ratio"] < 2 and isinstance(d["single_feature_vs_full_model"]["warning"], bool)
