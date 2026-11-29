@@ -15,7 +15,7 @@ def test_main_calendar_matches_plan_section_16():
     m = cal.MAIN
     assert m.train == tuple(range(1150, 1221, 7)) and m.val == (1235, 1242, 1249) and m.gap == (1256,)
     assert m.test == (1264, 1271, 1278, 1285, 1292)
-    assert m.inner_val == (1220,) and m.inner_train[-1] == 1199 and not m.val_confirmed
+    assert m.inner_val == (1213, 1220) and m.inner_train[-1] == 1192 and not m.val_confirmed
 
 
 @pytest.mark.parametrize(

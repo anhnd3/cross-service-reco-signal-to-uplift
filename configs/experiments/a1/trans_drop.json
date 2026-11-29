@@ -1,0 +1,39 @@
+{
+ "detail": {
+  "A1": {
+   "trn__retail_to_retail": {
+    "of": "tgt__n_30d",
+    "rho": 0.999969
+   }
+  },
+  "B1": {
+   "trn__retail_to_retail": {
+    "of": "srcvol__retail__n_30d",
+    "rho": 0.999971
+   }
+  },
+  "B2": {
+   "trn__retail_to_retail": {
+    "of": "srcvol__retail__n_30d",
+    "rho": 0.999985
+   }
+  }
+ },
+ "drop": {
+  "A1": [
+   "trn__retail_to_retail"
+  ],
+  "B1": [
+   "trn__retail_to_retail"
+  ],
+  "B2": [
+   "trn__retail_to_retail"
+  ]
+ },
+ "rows": {
+  "A1": 644446,
+  "B1": 631700,
+  "B2": 517677
+ },
+ "rule": "|rho| >= 0.999 with a non-transition column of Q5, pooled train origins, tier S1, no negative subsampling"
+}

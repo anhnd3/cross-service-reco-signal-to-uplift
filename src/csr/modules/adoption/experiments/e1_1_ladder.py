@@ -1,9 +1,9 @@
 """E1.1 information ladder of Track Q (plan sections 5.3, 6, 7): Q0 baselines and Q1-Q7 LightGBM arms.
 
 * arms are nested block sets (``features.registry.ARMS``), same training budget and the same eval rows;
-* tuning protocol of the pilot (S1): start parameters, 1 seed, early stop on the AP of the inner-val
-  origin(s) after training on the inner-train origins, then refit on all train origins for the chosen
-  number of rounds. Optuna tuning (50 trials, 20% users) comes at M2b after a clean pilot;
+* pilot protocol: start parameters, 1 seed, early stop on the macro AP of the inner-val origins (100% of users, min 50 rounds)
+  after training on inner-train, then refit on all train origins for the chosen number of rounds. With ``params``
+  (``"<outcome>/<arm>"`` -> Optuna result of ``adoption tune``) the same protocol runs with the tuned parameters;
 * the population is E-dep (users with an outcome in the embargo interval stay with y = 0);
   E-retro (sensitivity) is the same scores restricted to ``embargo_outcome == 0``;
 * only the ``val`` split can be evaluated before the pre-registration is frozen (checked by the CLI).
@@ -54,7 +54,7 @@ def baseline_scores(meta: pl.DataFrame, x: np.ndarray, cols: list[str], train: p
 
 
 def run_ladder(store: Store, cfg: A1Config, tier: str, outcomes: list[str], arms: list[str], eval_split: str = "val",
-               seed: int = 17, neg_w: float = 1.0, n_boot: int = 200, params: dict | None = None,
+               seed: int = 17, neg_w: float = 1.0, n_boot: int = 200, params: dict[str, dict] | None = None,
                users: pl.DataFrame | None = None, verbose: bool = True) -> dict:
     cal = cfg.cal
     ev_origins = list(getattr(cal, eval_split))
@@ -84,13 +84,15 @@ def run_ladder(store: Store, cfg: A1Config, tier: str, outcomes: list[str], arms
             iv = m_tr["origin"].is_in(list(cal.inner_val)).to_numpy()
             # train rows were subsampled at load, except inner-val (full, so that its AP is not biased); subsample it for the refit
             keep = ~iv | lgbm.negative_mask(y_tr, neg_w, seed)
-            fit = lgbm.fit_early_stop(x_tr[it], y_tr[it], x_tr[iv], y_tr[iv], seed, params)
-            b = lgbm.refit(x_tr[keep], y_tr[keep], fit.best_round, seed, params)
+            prm = (params or {}).get(f"{oid}/{arm}")
+            fit = lgbm.fit_early_stop(x_tr[it], y_tr[it], x_tr[iv], y_tr[iv], seed, prm, m_tr["origin"].to_numpy()[iv])
+            b = lgbm.refit(x_tr[keep], y_tr[keep], fit.best_round, seed, prm)
             scores[arm] = lgbm.predict_logit(b, x_ev)
             if arm == "q5_all_tab" or diag_x is None:
                 diag_x = (x_ev, cols)
             imp = sorted(zip(cols, b.feature_importance("gain"), strict=True), key=lambda kv: -kv[1])[:5]
             info[arm] = {"n_features": len(cols), "best_round": fit.best_round, "train_rows": int(keep.sum()),
+                         "inner_val_ap": fit.best_ap, "tuned": prm is not None,
                          "fit_s": round(time.perf_counter() - t1, 1), "top_gain": [(c, round(float(g), 1)) for c, g in imp]}
             if verbose:
                 print(f"  {oid} {arm}: {info[arm]['n_features']} cols, round {fit.best_round}, {info[arm]['fit_s']} s", flush=True)

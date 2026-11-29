@@ -244,12 +244,84 @@ def features(tier: str = "S1", scope: str = "dev", split: str = "train,val") -> 
 
 
 @adoption.command()
+def composition(tier: str = "S3", split_day: int = 1196) -> None:
+    """Eligible population by first appearance (old < split_day <= new) at every origin, test included. Reads no outcome."""
+    from csr.modules.adoption.composition import composition as comp
+    from csr.modules.adoption.config_a1 import a1_config
+
+    cfg = a1_config(A1_CFG)
+    df = comp(_store(), cfg, tier, list(cfg.cal.all), split_day)
+    out = ROOT / "artifacts" / "m2b"
+    out.mkdir(parents=True, exist_ok=True)
+    df.write_csv(out / f"composition_{tier}.csv")
+    typer.echo(df.to_pandas().to_string(index=False) if hasattr(df, "to_pandas") else str(df))
+
+
+@adoption.command()
+def dedup(tier: str = "S1") -> None:
+    """Derive the F_transition columns to drop (plan 18.5) from pooled train rows, write trans_drop.json."""
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.features.dedup import RHO, derive_drop, write_drop
+    from csr.modules.adoption.pipeline import load_arm
+
+    cfg, s = a1_config(A1_CFG), _store()
+    det, rows = {}, {}
+    for oid in cfg.outcomes:
+        _, x, cols = load_arm(s, cfg, tier, oid, list(cfg.cal.train), "q6_all_tab_trans", apply_drop=False)
+        det[oid], rows[oid] = derive_drop(x, cols, RHO), len(x)
+        typer.echo(f"{oid}: {len(x)} rows, drop {json.dumps(det[oid])}")
+    write_drop(det, rows)
+
+
+@adoption.command()
+def tune(
+    tune_tier: str = "S2", val_tier: str = "S3", outcomes: str = "A1,B1,B2",
+    arms: str = "q1_act,q2_act_tgt,q3_act_tgt_ntv,q4_act_tgt_srcvol,q5_all_tab",
+    n_trials: int = 50, neg_w: float = 0.1, seed: int = 17, out: Path = Path("artifacts/m2b/tuned_params.json"),
+) -> None:
+    """Optuna TPE per (outcome, arm): train on inner-train of ``tune_tier`` (20% users, negatives kept with ``neg_w``),
+    objective = macro AP on inner-val of ``val_tier`` (100% of users). Resumable: finished studies are skipped."""
+    import time
+
+    from csr.core.models.tuning import tune as run_tune
+    from csr.core.runs import peak_rss_gb
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.features.registry import registry_hash
+    from csr.modules.adoption.pipeline import load_arm
+
+    cfg, st = a1_config(A1_CFG), _store()
+    out = ROOT / out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    doc = json.loads(out.read_text()) if out.exists() else {"params": {}, "studies": {}}
+    doc["meta"] = {"tune_tier": tune_tier, "val_tier": val_tier, "neg_w": neg_w, "seed": seed, "n_trials": n_trials,
+                   "inner_train": list(cfg.cal.inner_train), "inner_val": list(cfg.cal.inner_val), "calendar": cfg.cal.name,
+                   "registry_hash": registry_hash(cfg.vocab, cfg.win), "config_sha256": cfg.hash}
+    for oid in outcomes.split(","):
+        for arm in arms.split(","):
+            key = f"{oid}/{arm}"
+            if key in doc["params"]:
+                continue
+            t0 = time.perf_counter()
+            m_tr, x_tr, cols = load_arm(st, cfg, tune_tier, oid, list(cfg.cal.inner_train), arm, neg_w, seed)
+            m_va, x_va, _ = load_arm(st, cfg, val_tier, oid, list(cfg.cal.inner_val), arm)
+            res = run_tune(x_tr, m_tr["y_strict"].to_numpy(), x_va, m_va["y_strict"].to_numpy(), m_va["origin"].to_numpy(), n_trials, seed)
+            doc["params"][key] = {**res.params}
+            doc["studies"][key] = {"best_round": res.best_round, "best_ap": res.best_ap, "pilot_ap": res.pilot_ap, "n_features": len(cols),
+                                   "train_rows": len(x_tr), "val_rows": len(x_va), "val_pos": int(m_va["y_strict"].sum()),
+                                   "wall_s": res.wall_s, "peak_rss_gb": peak_rss_gb(), "trials": res.trials}
+            out.write_text(json.dumps(doc, indent=1))
+            typer.echo(f"{key}: pilot {res.pilot_ap:.4f} -> tuned {res.best_ap:.4f} round {res.best_round} ({res.wall_s:.0f} s)")
+            del x_tr, x_va
+
+
+@adoption.command()
 def run(
     tier: str = "S1", outcomes: str = "A1,B1,B2",
     arms: str = "q1_act,q2_act_tgt,q3_act_tgt_ntv,q4_act_tgt_srcvol,q5_all_tab,q6_all_tab_trans,q7_all_tab_emb",  # see e1_1_ladder.yaml
     split: str = "val", n_boot: int = 200, neg_w: float = 1.0, seed: int = 17,
+    params: Path | None = typer.Option(None, help="tuned parameters written by `adoption tune`; default = pilot parameters"),
 ) -> None:
-    """Ladder pilot (Q0 + LightGBM arms) on ``split`` and the export of its scores."""
+    """Ladder (Q0 + LightGBM arms) on ``split`` and the export of its scores."""
     import time
 
     from csr.core.runs import finish_run, record_stage, start_run, write_metrics
@@ -258,16 +330,21 @@ def run(
     from csr.modules.adoption.export import make_preds, value_ref, write_export
     from csr.modules.adoption.features.registry import registry_hash
 
+    from csr.core.runs import file_sha256
+
     sp = _splits(split, "dev")
     cfg, s = a1_config(A1_CFG), _store()
-    run_dir = start_run(ROOT / "artifacts" / "runs", f"a1-ladder-{tier.lower()}", {**cfg.raw, "run": {"tier": tier, "arms": arms, "split": split, "neg_w": neg_w}},
+    tuned = json.loads(params.read_text())["params"] if params else None
+    run_dir = start_run(ROOT / "artifacts" / "runs", f"a1-ladder-{tier.lower()}",
+                        {**cfg.raw, "run": {"tier": tier, "arms": arms, "split": split, "neg_w": neg_w,
+                                            "params": str(params) if params else None, "params_sha256": file_sha256(params) if params else None}},
                         seed=seed, dataset_manifest=ROOT / "configs/datasets/manifests/tecd_small_full.json",
                         registry_hash=registry_hash(cfg.vocab, cfg.win), repo_root=ROOT)
     import polars as pl
 
     users = pl.read_parquet(TECD_ROOT / "users.pq").select(pl.col("user_id").cast(pl.Int64), "region", "socdem_cluster")
     t0 = time.perf_counter()
-    res = run_ladder(s, cfg, tier, outcomes.split(","), arms.split(","), sp[0], seed, neg_w, n_boot, users=users)
+    res = run_ladder(s, cfg, tier, outcomes.split(","), arms.split(","), sp[0], seed, neg_w, n_boot, tuned, users=users)
     record_stage(run_dir, "ladder", time.perf_counter() - t0, tier=tier)
     scored = res.pop("_scored")
     t0 = time.perf_counter()

@@ -37,7 +37,7 @@ def sample_path(store: Store, tier: str, cfg: A1Config, oid: str, day: int) -> P
 
 
 def feature_path(store: Store, tier: str, cfg: A1Config, block: str, day: int, oid: str | None = None) -> Path:
-    reg = R.registry_hash(cfg.vocab, cfg.win)
+    reg = R.storage_hash(cfg.vocab, cfg.win)
     base = store.tier_dir(tier) / "features" / reg
     sub = "shared" if oid is None else f"outcome={oid}"
     return base / sub / block / f"origin={day}"  # a directory of part-<first bucket>.pq slices
@@ -101,7 +101,8 @@ def run_features(store: Store, cfg: A1Config, tier: str, origins: list[int], blo
 
 
 def load_arm(store: Store, cfg: A1Config, tier: str, oid: str, origins: list[int], arm: str,
-             neg_w: float = 1.0, seed: int = 17, full_origins: tuple[int, ...] = ()) -> tuple[pl.DataFrame, np.ndarray, list[str]]:
+             neg_w: float = 1.0, seed: int = 17, full_origins: tuple[int, ...] = (),
+             apply_drop: bool = True) -> tuple[pl.DataFrame, np.ndarray, list[str]]:
     """Join samples with the blocks of ``arm`` for the given origins. Returns (meta, X float32, columns).
 
     ``neg_w < 1`` keeps every positive and each negative with probability ``neg_w`` *before* the features are joined, so
@@ -129,7 +130,8 @@ def load_arm(store: Store, cfg: A1Config, tier: str, oid: str, origins: list[int
         x = s.select(*META)
         for n in names:
             x = x.join(frames[n], on="user_id", how="left")
-        cols = [c for c in x.columns if c not in META]
+        drop = set(R.drop_columns(oid)) if ("trans" in names and apply_drop) else set()
+        cols = [c for c in x.columns if c not in META and c not in drop]
         metas.append(x.select(*META))
         mats.append(x.select(cols).to_numpy(order="c").astype(np.float32, copy=False))
     return pl.concat(metas), np.concatenate(mats), cols

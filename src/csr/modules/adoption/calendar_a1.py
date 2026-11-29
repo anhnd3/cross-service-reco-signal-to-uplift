@@ -44,13 +44,14 @@ MAIN_V1 = DayCalendar(
 )
 MAIN = DayCalendar(
     name="main", train=_range(1150, 1220), val=(1235, 1242, 1249), test=TEST, gap=(1256,),
-    inner_train=_range(1150, 1199), inner_val=(1220,), val_confirmed=False,
+    # M2b amendment (plan 18.1): two inner-val origins make early stopping less noisy; 1192 + 14 = 1206 <= 1213 - 0.5
+    inner_train=_range(1150, 1192), inner_val=(1213, 1220), val_confirmed=False,
 )
 SENSITIVITY = {
     "main_v1": MAIN_V1,
     "B30": replace(MAIN, name="B30", B=30),
-    "B90": replace(MAIN, name="B90", B=90, train=_range(1178, 1220), inner_train=_range(1178, 1199)),
-    "W90": replace(MAIN, name="W90", W=90, train=_range(1178, 1220), inner_train=_range(1178, 1199)),
+    "B90": replace(MAIN, name="B90", B=90, train=_range(1178, 1220), inner_train=_range(1178, 1192)),
+    "W90": replace(MAIN, name="W90", W=90, train=_range(1178, 1220), inner_train=_range(1178, 1192)),
     # H = 28: strict labels look 28 days ahead; val/test shift earlier so that purge holds
     "H28": DayCalendar(name="H28", train=_range(1150, 1192), val=(1221, 1228, 1235), test=(1264, 1271, 1278),
                        inner_train=_range(1150, 1157), inner_val=(1192,), H=28, conf_extra=0),

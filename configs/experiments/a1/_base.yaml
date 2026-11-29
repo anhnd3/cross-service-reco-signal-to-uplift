@@ -13,8 +13,8 @@ data_range: {t_start: 1082, t_end: 1309, locked_test_labels_from: 1264}
 calendar: main                                # csr.modules.adoption.calendar_a1.MAIN (drift-aware), validated by validate_calendar
 calendar_origins:
   train: [1150, 1157, 1164, 1171, 1178, 1185, 1192, 1199, 1206, 1213, 1220]
-  inner_train: [1150, 1157, 1164, 1171, 1178, 1185, 1192, 1199]
-  inner_val: [1220]
+  inner_train: [1150, 1157, 1164, 1171, 1178, 1185, 1192]
+  inner_val: [1213, 1220]
   val: [1235, 1242, 1249]
   gap: [1256]                                 # not used in Article 1; export deferred (retrospective = true if exported)
   test: [1264, 1271, 1278, 1285, 1292]

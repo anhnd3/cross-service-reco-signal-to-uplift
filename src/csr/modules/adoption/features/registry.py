@@ -11,6 +11,7 @@ import json
 
 from csr.core.time.windows import Windows
 from csr.modules.adoption.features import blocks as B
+from csr.modules.adoption.features.dedup import load_drop
 from csr.modules.adoption.vocab import Vocab
 
 SHARED = ("act", "trans")
@@ -37,7 +38,13 @@ def build_blocks(vocab: Vocab, win: Windows) -> dict[str, B.Block]:
     }
 
 
-def registry_hash(vocab: Vocab, win: Windows) -> str:
+def drop_columns(oid: str) -> list[str]:
+    """Transition columns removed for ``oid`` (they repeat volume features, see ``features.dedup``)."""
+    return load_drop().get(oid, [])
+
+
+def storage_hash(vocab: Vocab, win: Windows) -> str:
+    """Hash of the materialised columns: names the feature directory on disk (independent of column drops)."""
     blocks = build_blocks(vocab, win)
     spec = {
         "vocab": vocab.hash(), "windows": list(win.feature_days), "W": win.W_days,
@@ -49,4 +56,10 @@ def registry_hash(vocab: Vocab, win: Windows) -> str:
         "arms": {k: list(v) for k, v in ARMS.items()},
         "layout": "chunked_v2",  # origin=<d>/part-<first uhash bucket>.pq
     }
+    return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def registry_hash(vocab: Vocab, win: Windows) -> str:
+    """Storage hash plus the column drops: stored in every run manifest."""
+    spec = {"storage": storage_hash(vocab, win), "drop": load_drop()}
     return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:12]
