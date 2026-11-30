@@ -1,0 +1,26 @@
+{
+ "license": {
+  "zvuk": "CC BY-NC-SA 4.0",
+  "megamarket": "CC BY-NC-SA 4.0",
+  "sbol": "unknown (not used in v1.0)"
+ },
+ "zips_sha256_file": "data/raw/replication_zips.sha256",
+ "files": {
+  "megamarket/megamarket.parquet": {
+   "bytes": 1649001239,
+   "sha256": "d1a2c38bea21756d6954ec9c3e96ae474e3776a75ab049dc613658e38b0c4cc7"
+  },
+  "sbol/sbolpro_merged_final.pqt": {
+   "bytes": 535007372,
+   "sha256": "f88d94ce999a6d4d32bfc77b8e5449505bf480fa023dcdc36e98e5babd756b75"
+  },
+  "zvuk/zvuk-interactions.parquet": {
+   "bytes": 1817812814,
+   "sha256": "f1d5aabbd5386a875ca87af56650529ce20c74de1f871c9a62bc670d4a8422be"
+  },
+  "zvuk/zvuk-track_artist_embedding.parquet": {
+   "bytes": 845557497,
+   "sha256": "37d3b0839643ad2ebe0e8e4f4fef0816194f5126a5d4d2ec571d360f4ec6a257"
+  }
+ }
+}

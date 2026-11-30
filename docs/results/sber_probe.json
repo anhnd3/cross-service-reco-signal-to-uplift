@@ -1,0 +1,185 @@
+{
+ "scope": "dev",
+ "dev_end": 96,
+ "rows_per_day": {
+  "zvuk": {
+   "min": 1415237,
+   "max": 2681780,
+   "zero_days": []
+  },
+  "megamarket": {
+   "min": 653048,
+   "max": 3104826,
+   "zero_days": []
+  }
+ },
+ "overlap": {
+  "zvuk_users": 382790,
+  "megamarket_users_dev": 2371593,
+  "common_users": 199327,
+  "common_with_order_dev": 188845
+ },
+ "hazard_by_day": [
+  {
+   "day": 0,
+   "first_orders": 7110,
+   "at_risk": 382790,
+   "hazard": 0.018574152929804855
+  },
+  {
+   "day": 7,
+   "first_orders": 4668,
+   "at_risk": 345634,
+   "hazard": 0.01350561576696737
+  },
+  {
+   "day": 14,
+   "first_orders": 3579,
+   "at_risk": 318970,
+   "hazard": 0.011220490955262251
+  },
+  {
+   "day": 21,
+   "first_orders": 2627,
+   "at_risk": 298653,
+   "hazard": 0.008796161431494075
+  },
+  {
+   "day": 28,
+   "first_orders": 2430,
+   "at_risk": 281782,
+   "hazard": 0.008623687815403397
+  },
+  {
+   "day": 35,
+   "first_orders": 2332,
+   "at_risk": 268139,
+   "hazard": 0.00869698178929585
+  },
+  {
+   "day": 42,
+   "first_orders": 1974,
+   "at_risk": 254295,
+   "hazard": 0.007762637881200967
+  },
+  {
+   "day": 49,
+   "first_orders": 1456,
+   "at_risk": 243279,
+   "hazard": 0.005984897997772106
+  },
+  {
+   "day": 56,
+   "first_orders": 2107,
+   "at_risk": 233280,
+   "hazard": 0.009032064471879287
+  },
+  {
+   "day": 63,
+   "first_orders": 1413,
+   "at_risk": 222152,
+   "hazard": 0.006360509921135079
+  },
+  {
+   "day": 70,
+   "first_orders": 461,
+   "at_risk": 213971,
+   "hazard": 0.0021544975721008923
+  },
+  {
+   "day": 77,
+   "first_orders": 760,
+   "at_risk": 209366,
+   "hazard": 0.0036300067823810934
+  },
+  {
+   "day": 84,
+   "first_orders": 687,
+   "at_risk": 203480,
+   "hazard": 0.0033762531944171417
+  },
+  {
+   "day": 91,
+   "first_orders": 722,
+   "at_risk": 197665,
+   "hazard": 0.003652644626008651
+  }
+ ],
+ "funnel": {
+  "orders": 224933,
+  "share_with_earlier_view_or_cart_same_item": 0.8088630836738051,
+  "events_by_type": {
+   "view": 3299741,
+   "cart": 497534,
+   "favorite": 153316,
+   "order": 224933
+  }
+ },
+ "samples": [
+  {
+   "origin": 31,
+   "split": "train",
+   "eligible": 17669,
+   "pos": 696,
+   "embargo": 19,
+   "prevalence": 0.03939102382704171
+  },
+  {
+   "origin": 38,
+   "split": "train",
+   "eligible": 56162,
+   "pos": 2034,
+   "embargo": 55,
+   "prevalence": 0.036216658950892065
+  },
+  {
+   "origin": 45,
+   "split": "train",
+   "eligible": 65174,
+   "pos": 2244,
+   "embargo": 114,
+   "prevalence": 0.03443090803080983
+  },
+  {
+   "origin": 52,
+   "split": "train",
+   "eligible": 69777,
+   "pos": 2504,
+   "embargo": 61,
+   "prevalence": 0.03588575031887298
+  },
+  {
+   "origin": 59,
+   "split": "train",
+   "eligible": 72579,
+   "pos": 2009,
+   "embargo": 84,
+   "prevalence": 0.027680182973036278
+  },
+  {
+   "origin": 74,
+   "split": "val",
+   "eligible": 76328,
+   "pos": 1374,
+   "embargo": 54,
+   "prevalence": 0.018001257729797715
+  },
+  {
+   "origin": 81,
+   "split": "val",
+   "eligible": 77558,
+   "pos": 1545,
+   "embargo": 46,
+   "prevalence": 0.0199205755692514
+  }
+ ],
+ "g_r": {
+  "val_positives": 2919,
+  "per_origin": {
+   "74": 1374,
+   "81": 1545
+  },
+  "pass": true,
+  "overlap_pass": true
+ }
+}
