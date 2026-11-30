@@ -54,7 +54,7 @@ else
   stage q00_pytest "" -- uv run pytest -q -x
   [[ -f $D/q00_pytest.done ]] || { echo "tests red: queue stopped" | tee -a "$D/queue.log"; exit 2; }
 fi
-TESTS=$(tail -1 "$D/q00_pytest.log" 2>/dev/null)
+TESTS=$(grep -E "[0-9]+ passed" "$D/q00_pytest.log" 2>/dev/null | tail -1)
 
 # ---- smoke only: the artifacts the real night already has (tuned q2/q5 parameters, S1 ladder runs for the report)
 if [[ $MODE == smoke ]]; then

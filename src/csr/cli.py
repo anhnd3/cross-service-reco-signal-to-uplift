@@ -459,6 +459,12 @@ def tune(
             del x_tr, x_va
 
 
+def _with_conclusion(name: str) -> str:
+    """Hand-written conclusion (docs/results/<name>_conclusion.md) placed above the generated report; none in preflight mode."""
+    f = ROOT / "docs" / "results" / f"{name}_conclusion.md"
+    return f.read_text() if OUT == ROOT and f.exists() else ""
+
+
 @adoption.command("m2b-report")
 def m2b_report(
     tests: str = "",
@@ -476,7 +482,7 @@ def m2b_report(
     )
     body = OUT / out
     body.parent.mkdir(parents=True, exist_ok=True)
-    body.write_text(render(summ))
+    body.write_text(_with_conclusion("m2b") + render(summ))
     typer.echo(f"wrote {body}")
 
 
@@ -495,7 +501,7 @@ def m2c_report(
     (OUT / "artifacts" / "m2b" / "m2c_summary.json").write_text(json.dumps({"compare": cmpd, "transfer": tr}, indent=1, default=float))
     body = OUT / out
     body.parent.mkdir(parents=True, exist_ok=True)
-    body.write_text(render(cmpd, tr))
+    body.write_text(_with_conclusion("m2c") + render(cmpd, tr))
     typer.echo(f"wrote {body}")
 
 
