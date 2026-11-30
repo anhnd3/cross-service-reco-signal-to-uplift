@@ -127,6 +127,14 @@ def calibration_flags(rows: list[dict]) -> list[dict]:
 
 
 # ---------------------------------------------------------------- seeds (stage 2)
+def ap_by_arm(o: dict) -> dict[str, float]:
+    """Macro AP per arm on the E-dep estimand. New schema: ``effects.ap_all``; runs written before the bootstrap rewrite only have ``table``."""
+    e = o.get("effects") or {}
+    if "ap_all" in e:
+        return e["ap_all"]
+    return {r["arm"]: r["ap_macro"] for r in o["table"] if r["estimand"] == "E-dep"}
+
+
 def seed_summary(runs: dict[tuple, Path], tier: str = "S3", w: float = 0.1) -> dict:
     out = {}
     ms = {
@@ -137,7 +145,7 @@ def seed_summary(runs: dict[tuple, Path], tier: str = "S3", w: float = 0.1) -> d
     for oid in ("A1", "B1", "B2"):
         r, q2, q5 = [], [], []
         for s, m in sorted(ms.items()):
-            ap = m["outcomes"][oid]["effects"]["ap_all"]
+            ap = ap_by_arm(m["outcomes"][oid])
             q2.append(ap["q2_act_tgt"])
             q5.append(ap["q5_all_tab"])
             r.append(ap["q5_all_tab"] / ap["q2_act_tgt"] - 1)
@@ -206,14 +214,14 @@ def time_file(p: Path) -> dict:
 
 
 # ---------------------------------------------------------------- summary
-def build_summary(root: Path, tests: str = "") -> dict:
+def build_summary(root: Path, tests: str = "", tier: str = "S3", w_tier: str = "S2") -> dict:
     runs = official_runs(root)
     key = lambda cal, tier, w, seed: runs.get((cal, tier, w, seed))
-    main_dir = key("main", "S3", 0.1, 17)
+    main_dir = key("main", tier, 0.1, 17)
     cands = [
         d
         for (cal, t, w, s), d in runs.items()
-        if cal == "main" and t == "S3" and w == 0.1 and s == 17
+        if cal == "main" and t == tier and w == 0.1 and s == 17
     ]
     for d in cands:  # prefer the run that carries the E1.5 controls
         if "strata_primary" in json.loads((d / "metrics.json").read_text())["outcomes"]["A1"].get(
@@ -223,7 +231,7 @@ def build_summary(root: Path, tests: str = "") -> dict:
     main = json.loads(main_dir.read_text() if False else (main_dir / "metrics.json").read_text())
     summ: dict = {
         "main_run": main_dir.name,
-        "tier": "S3",
+        "tier": tier,
         "split": "val",
         "mme": MME,
         "n_boot": main["outcomes"]["A1"]["effects"]["n_boot"],
@@ -266,12 +274,12 @@ def build_summary(root: Path, tests: str = "") -> dict:
                 for a, i in o["arms"].items()
             },
         }
-    summ["seeds"] = seed_summary(runs)
+    summ["seeds"] = seed_summary(runs, tier)
     summ["calibration"] = calibration(runs)
     summ["calibration_flags"] = calibration_flags(summ["calibration"])
-    g48 = key("g48", "S2", 0.1, 17)
+    g48 = key("g48", w_tier, 0.1, 17)
     if g48 is not None:
-        w12 = key("main", "S2", 0.1, 17)
+        w12 = key("main", w_tier, 0.1, 17)
         summ["embargo"] = embargo_compare(
             json.loads((w12 / "metrics.json").read_text()),
             json.loads((g48 / "metrics.json").read_text()),
@@ -281,7 +289,7 @@ def build_summary(root: Path, tests: str = "") -> dict:
     w_cmp = {}
     for w in (0.1, 1.0):
         sm = seed_summary(
-            {k: v for k, v in runs.items() if k[1] == "S2" and k[0] == "main"}, "S2", w
+            {k: v for k, v in runs.items() if k[1] == w_tier and k[0] == "main"}, w_tier, w
         )
         w_cmp[str(w)] = {
             oid: {"r": sm[oid]["r"], "r_mean": sm[oid]["r_mean"], "r_sd": sm[oid]["r_sd"]}

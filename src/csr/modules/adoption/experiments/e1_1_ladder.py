@@ -189,7 +189,9 @@ def run_ladder(
             }
             if verbose:
                 print(
-                    f"  {oid} {arm}: {info[arm]['n_features']} cols, round {fit.best_round}, {info[arm]['fit_s']} s",
+                    f"  {oid} {arm}: {info[arm]['n_features']} cols, "
+                    f"{'round ' + str(extra['best_round']) if 'best_round' in extra else 'C ' + str(extra.get('C'))}, "
+                    f"{info[arm]['fit_s']} s",
                     flush=True,
                 )
         # metrics per origin, macro by positives; E-dep (all) and E-retro (embargo_outcome == 0)

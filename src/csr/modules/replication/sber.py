@@ -95,9 +95,13 @@ def _write_days(df: pl.DataFrame, out: Path, chunk: int) -> None:
         part.write_parquet(d / f"part-{chunk:04d}.pq", compression="zstd")
 
 
-def build_interim(paths: Path | Paths, batch_rows: int = 6_000_000) -> dict:
-    """Raw parquet -> hive day partitions with integer microsecond timestamps. Hard failures: ts outside [0, T_END) days."""
+def build_interim(paths: Path | Paths, batch_rows: int = 6_000_000, uhash_lt: int = 100) -> dict:
+    """Raw parquet -> hive day partitions with integer microsecond timestamps. Hard failures: ts outside [0, T_END) days.
+    ``uhash_lt`` < 100 keeps users with uhash_v1 < N in both services (preflight only; the real queue uses 100)."""
+    from csr.core.hashing import uhash_v1
+
     p = paths
+    keep = (lambda df: df.filter(uhash_v1(pl.col("user_id")) < uhash_lt)) if uhash_lt < 100 else (lambda df: df)
     raw_z, raw_m = p.raw / "zvuk", p.raw / "megamarket"
     tracks = pl.read_parquet(
         raw_z / "zvuk-track_artist_embedding.parquet",
@@ -115,6 +119,7 @@ def build_interim(paths: Path | Paths, batch_rows: int = 6_000_000) -> dict:
         assert df["day"].min() >= 0 and df["day"].max() < T_END, (
             "zvuk timestamp outside the 120 days"
         )
+        df = keep(df)
         df = df.join(tracks, on="track_id", how="left").select(
             pl.col("user_id").cast(pl.Int64),
             "ts",
@@ -142,6 +147,7 @@ def build_interim(paths: Path | Paths, batch_rows: int = 6_000_000) -> dict:
         assert set(df["event"].unique().to_list()) <= set(MM_EVENTS), (
             "unknown megamarket event code"
         )
+        df = keep(df)
         df = df.select(
             pl.col("user_id").cast(pl.Int64),
             "ts",

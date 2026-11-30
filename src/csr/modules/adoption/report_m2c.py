@@ -53,10 +53,13 @@ def load_scores(runs: dict[str, Path], models: dict[str, str]) -> pl.DataFrame:
     return base.rename({"origin_day": "origin"})
 
 
-def compare(root: Path, delta_min: float, n_boot: int = 1000, seed: int = 17) -> dict:
-    main = _latest(root, "*a1-ladder-s3*", "strata_primary")
-    lr = _latest(root, "*a1-lr-s3*")
-    cb = _latest(root, "*a1-catboost-s3*")
+def compare(
+    root: Path, delta_min: float, n_boot: int = 1000, seed: int = 17, tier: str = "S3"
+) -> dict:
+    t = tier.lower()
+    main = _latest(root, f"*a1-ladder-{t}*", "strata_primary")
+    lr = _latest(root, f"*a1-lr-{t}*")
+    cb = _latest(root, f"*a1-catboost-{t}*")
     out: dict = {
         "runs": {
             "lightgbm": main.name if main else None,
@@ -109,8 +112,8 @@ def compare(root: Path, delta_min: float, n_boot: int = 1000, seed: int = 17) ->
     return out
 
 
-def transfer(root: Path) -> dict | None:
-    d = _latest(root, "*a1-ladder-s3*", "transfer_add_")
+def transfer(root: Path, tier: str = "S3") -> dict | None:
+    d = _latest(root, f"*a1-ladder-{tier.lower()}*", "transfer_add_")
     if d is None:
         return None
     m = json.loads((d / "metrics.json").read_text())

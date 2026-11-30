@@ -18,6 +18,9 @@ app.add_typer(decision, name="decision")
 replication = typer.Typer(help="E1.8: Zvuk -> MegaMarket replication of the signal question (val only before the pre-registration).")
 app.add_typer(replication, name="replication")
 ROOT = Path(__file__).resolve().parents[2]
+# CSR_SMOKE=<dir>: preflight mode. Everything this CLI *writes* (runs, tuned params, summaries, reports, replication interim/processed)
+# goes under <dir>; data already built (data/raw, data/processed/a1) is only read.
+OUT = Path(os.environ["CSR_SMOKE"]).resolve() if os.environ.get("CSR_SMOKE") else ROOT
 
 
 @app.command()
@@ -134,7 +137,7 @@ def m1b(
 # ---------------------------------------------------------------------------------------------
 # M1c pipeline: download -> interim -> catalog -> halfday -> index -> samples -> features -> run
 # ---------------------------------------------------------------------------------------------
-STAGE_LOG = ROOT / "artifacts" / "m1c" / "stages.jsonl"
+STAGE_LOG = OUT / "artifacts" / "m1c" / "stages.jsonl"
 A1_CFG = Path(
     os.environ.get("CSR_A1_CONFIG") or ROOT / "configs" / "experiments" / "a1" / "e1_1_ladder.yaml"
 )  # CSR_A1_CONFIG: sensitivity configs
@@ -296,7 +299,7 @@ def composition(tier: str = "S3", split_day: int = 1196) -> None:
 
     cfg = a1_config(A1_CFG)
     df = comp(_store(), cfg, tier, list(cfg.cal.all), split_day)
-    out = ROOT / "artifacts" / "m2b"
+    out = OUT / "artifacts" / "m2b"
     out.mkdir(parents=True, exist_ok=True)
     df.write_csv(out / f"composition_{tier}.csv")
     typer.echo(df.to_pandas().to_string(index=False) if hasattr(df, "to_pandas") else str(df))
@@ -348,7 +351,7 @@ def tune(
     from csr.modules.adoption.pipeline import load_arm
 
     cfg, st = a1_config(A1_CFG), _store()
-    out = ROOT / out
+    out = OUT / out
     out.parent.mkdir(parents=True, exist_ok=True)
     doc = json.loads(out.read_text()) if out.exists() else {"params": {}, "studies": {}}
     doc["meta"] = {
@@ -457,28 +460,40 @@ def tune(
 
 
 @adoption.command("m2b-report")
-def m2b_report(tests: str = "", out: Path = Path("docs/results/m2b_report.md")) -> None:
+def m2b_report(
+    tests: str = "",
+    out: Path = Path("docs/results/m2b_report.md"),
+    tier: str = "S3",
+    w_tier: str = "S2",
+) -> None:
     """Stages 1-3, 6: calibration, ladder classification, seeds, diagnostics -> artifacts/m2b/m2b_summary.json and the M2b report body."""
     from csr.modules.adoption.report_m2b import build_summary, render
 
-    summ = build_summary(ROOT, tests)
-    (ROOT / "artifacts" / "m2b" / "m2b_summary.json").write_text(
+    summ = build_summary(OUT, tests, tier, w_tier)
+    (OUT / "artifacts" / "m2b").mkdir(parents=True, exist_ok=True)
+    (OUT / "artifacts" / "m2b" / "m2b_summary.json").write_text(
         json.dumps(summ, indent=1, default=float)
     )
-    body = ROOT / out
+    body = OUT / out
     body.parent.mkdir(parents=True, exist_ok=True)
     body.write_text(render(summ))
     typer.echo(f"wrote {body}")
 
 
 @adoption.command("m2c-report")
-def m2c_report(delta_min: float = 0.064, n_boot: int = 1000, out: Path = Path("docs/results/m2c_report.md")) -> None:
+def m2c_report(
+    delta_min: float = 0.064,
+    n_boot: int = 1000,
+    out: Path = Path("docs/results/m2c_report.md"),
+    tier: str = "S3",
+) -> None:
     """LR / CatBoost vs LightGBM (G2c) and the transfer matrix -> artifacts/m2b/m2c_summary.json and the M2c report body."""
     from csr.modules.adoption.report_m2c import compare, render, transfer
 
-    cmpd, tr = compare(ROOT, delta_min, n_boot), transfer(ROOT)
-    (ROOT / "artifacts" / "m2b" / "m2c_summary.json").write_text(json.dumps({"compare": cmpd, "transfer": tr}, indent=1, default=float))
-    body = ROOT / out
+    cmpd, tr = compare(OUT, delta_min, n_boot, tier=tier), transfer(OUT, tier)
+    (OUT / "artifacts" / "m2b").mkdir(parents=True, exist_ok=True)
+    (OUT / "artifacts" / "m2b" / "m2c_summary.json").write_text(json.dumps({"compare": cmpd, "transfer": tr}, indent=1, default=float))
+    body = OUT / out
     body.parent.mkdir(parents=True, exist_ok=True)
     body.write_text(render(cmpd, tr))
     typer.echo(f"wrote {body}")
@@ -512,7 +527,7 @@ def run(
     cfg, s = a1_config(A1_CFG), _store()
     tuned = json.loads(params.read_text())["params"] if params else None
     run_dir = start_run(
-        ROOT / "artifacts" / "runs",
+        OUT / "artifacts" / "runs",
         f"a1-ladder-{tier.lower()}" if model == "lgbm" else f"a1-{model}-{tier.lower()}",
         {
             **cfg.raw,
@@ -686,7 +701,7 @@ def report(out: Path = Path("docs/pipeline/m1c_resources.md")) -> None:
 def _rpaths():
     from csr.modules.replication.sber import Paths
 
-    return Paths(ROOT / "data" / "raw", ROOT / "data" / "interim" / "sber", ROOT / "data" / "processed" / "sber")
+    return Paths(ROOT / "data" / "raw", OUT / "data" / "interim" / "sber", OUT / "data" / "processed" / "sber")
 
 
 def _rsplit(split: str) -> list[int]:
@@ -709,16 +724,17 @@ def r_manifest() -> None:
     doc = {"license": {"zvuk": "CC BY-NC-SA 4.0", "megamarket": "CC BY-NC-SA 4.0", "sbol": "unknown (not used in v1.0)"},
            "zips_sha256_file": "data/raw/replication_zips.sha256",
            "files": {str(p.relative_to(ROOT / "data" / "raw")): {"bytes": p.stat().st_size, "sha256": file_sha256(p)} for p in files}}
-    out = ROOT / "configs" / "datasets" / "manifests" / "sber_trio.json"
+    out = OUT / "configs" / "datasets" / "manifests" / "sber_trio.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=1))
     typer.echo(f"{len(files)} files hashed -> {out}")
 
 
 @replication.command("interim")
-def r_interim() -> None:
+def r_interim(uhash_lt: int = typer.Option(100, help="keep users with uhash_v1 < N (smoke: 5)")) -> None:
     from csr.modules.replication.sber import build_interim
 
-    typer.echo(json.dumps(build_interim(_rpaths())))
+    typer.echo(json.dumps(build_interim(_rpaths(), uhash_lt=uhash_lt)))
 
 
 @replication.command("index")
@@ -748,8 +764,8 @@ def r_probe(out: Path = Path("docs/results/sber_probe.json")) -> None:
     from csr.modules.replication import experiment as X
 
     res = X.probe(_rpaths())
-    (ROOT / out).parent.mkdir(parents=True, exist_ok=True)
-    (ROOT / out).write_text(json.dumps(res, indent=1, default=float))
+    (OUT / out).parent.mkdir(parents=True, exist_ok=True)
+    (OUT / out).write_text(json.dumps(res, indent=1, default=float))
     typer.echo(json.dumps({k: res[k] for k in ("overlap", "funnel", "g_r") if k in res}, indent=1, default=float))
     if not res.get("g_r", {}).get("pass", False):
         raise typer.Exit(3)  # G-R not met: the queue records the stage as failed and the replication falls back (plan 21.1)
@@ -767,7 +783,7 @@ def r_run(n_trials: int = 50, n_boot: int = 1000, out: Path = Path("artifacts/m2
     """Stage 15 (R-val): Optuna parity (Q1, Q5), 3 seeds, paired bootstrap of r on val."""
     from csr.modules.replication import experiment as X
 
-    res = X.run_val(_rpaths(), (17, 23, 42), n_trials, n_boot, ROOT / out)
+    res = X.run_val(_rpaths(), (17, 23, 42), n_trials, n_boot, OUT / out)
     typer.echo(json.dumps({"primary": res["primary"], "r_by_seed": res["r_by_seed"]}, indent=1, default=float))
 
 
