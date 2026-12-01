@@ -54,10 +54,10 @@ ignore = ["B008", "B023", "BLE001", "PLW1510"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
-# GPU torch: uncomment and match the CUDA version that `nvidia-smi` reports.
-# [tool.uv.sources]
-# torch = [{ index = "pytorch-cu128" }]
-# [[tool.uv.index]]
-# name = "pytorch-cu128"
-# url = "https://download.pytorch.org/whl/cu128"
-# explicit = true
+# GPU torch (RTX 5070 Ti, sm_120 needs the cu128 wheels): `uv sync --extra signal --extra seq`
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128" }]
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
