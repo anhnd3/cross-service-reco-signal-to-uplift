@@ -465,6 +465,23 @@ def _with_conclusion(name: str) -> str:
     return f.read_text() if OUT == ROOT and f.exists() else ""
 
 
+@adoption.command("naive-comparator")
+def naive_comparator(
+    run: str = "20261129-140148_a1-ladder-s3_96808d5",
+    n_boot: int = 1000,
+    out: Path = Path("artifacts/m2b/naive_comparator.json"),
+) -> None:
+    """Plan 25.2.4: Q4 -> Q5 and Q3 -> Q5 inside the naive cohort of T-ECD (val), AP / random AP and AUC; descriptive."""
+    from csr.modules.adoption.report_naive import cohort_comparator, md_table
+
+    d = ROOT / "artifacts" / "runs" / run
+    res = {c or "all": cohort_comparator(d, c, n_boot) for c in ("naive", None)}
+    (OUT / out).parent.mkdir(parents=True, exist_ok=True)
+    (OUT / out).write_text(json.dumps(res, indent=1, default=float))
+    for k, v in res.items():
+        typer.echo(f"## cohort: {k}\n{md_table(v)}\n")
+
+
 @adoption.command("m2b-report")
 def m2b_report(
     tests: str = "",

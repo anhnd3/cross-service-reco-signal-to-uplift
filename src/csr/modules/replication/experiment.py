@@ -289,6 +289,17 @@ def run_val(
         "mean": float(np.mean(rs)),
         "sd": float(np.std(rs, ddof=1)) if len(rs) > 1 else None,
     }
+    from csr.core.eval.descriptive import describe
+
+    orig = m_ev["origin"].to_numpy()
+    res["descriptive"] = {  # seed 17, val rows: AP, AP of a random ranking, ratio, AUC (plan 25.2.4)
+        name: describe(y_ev, v, orig)
+        for name, v in (
+            ("r1", s17["r1_act"]),
+            ("r5", s17["r5_act_sem"]),
+            *[(k, x) for k, x in base.items()],
+        )
+    }
     res["per_origin_val_pos"] = {
         int(o): int(y_ev[m_ev["origin"].to_numpy() == o].sum()) for o in ev
     }
