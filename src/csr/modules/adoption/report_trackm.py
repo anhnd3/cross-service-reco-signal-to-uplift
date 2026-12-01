@@ -61,6 +61,13 @@ def build(d: Path, outcomes: list[str], seed: int, n_boot: int) -> dict:
         }
         res["outcomes"][oid] = out
     res["g2d"] = g2d(res)
+    tp = d / "gru_tuned_params.json"
+    if tp.exists():
+        t = json.loads(tp.read_text())
+        res["tuning"] = {"n_trials": t["n_trials"], "budget_gpu_h": t["budget_gpu_h"], "gpu_hours_total": t["gpu_hours_total"], "device": t["device"], "torch": t["torch"],
+                         "cuda": t["cuda"], "params": t["params"], "best_ap": {o: s["best_value"] for o, s in t["studies"].items()},
+                         "probe_ap": {o: v["inner_val_ap"] for o, v in t["probe"].items()}, "cap_hit": {o: s["cap_hit"] for o, s in t["studies"].items()}, "n_done": {o: s["n_done"] for o, s in t["studies"].items()},
+                         "caps": t.get("caps_gpu_h", {}), "gpu_h": {o: s["gpu_hours"] for o, s in t["studies"].items()}}
     return res
 
 
@@ -108,6 +115,14 @@ def render(res: dict, gpu: list[dict] | None = None) -> str:
     for oid, p in g["per_outcome"].items():
         br = "n/a" if p["best_r"] is None else f"{p['best_r']:+.1%}"
         L.append(f"| {oid} | {p['best_arm']} | {br} | {p['delta_rule']} | {p['sign_rule']} |")
+    t = res.get("tuning")
+    if t:
+        L += ["", f"## GRU tuning (plan 27.3): {t['n_trials']} Optuna TPE trials per outcome, {t['gpu_hours_total']} of {t['budget_gpu_h']} GPU-hours, {t['device']}, torch {t['torch']} / CUDA {t['cuda']}\n",
+              "| Outcome | inner-val AP default (probe) | inner-val AP tuned | trials done | GPU-h used / cap | cap hit | tuned parameters |", "| --- | --- | --- | --- | --- | --- | --- |"]
+        for o, p in t["params"].items():
+            L.append(f"| {o} | {t['probe_ap'][o]:.5f} | {t['best_ap'][o]:.5f} | {t['n_done'][o]} | {t['gpu_h'][o]:.2f} / {t['caps'].get(o, 0):.2f} | {t['cap_hit'][o]} | lr {p['lr']:.2e}, hidden {p['hidden']}, d_cell {p['d_cell']}, dropout {p['dropout']:.2f}, batch {p['batch']} |")
+    if t:
+        L += ["", "Only the arm `gru` was tuned; `gru_tgt` (E1.11) and `gru_shuf` (E1.6b) reuse its parameters. The cross-domain gain of the GRU family and the effect of the order are therefore upper bounds (the target-only and shuffled arms were not tuned for their own inputs). The G2d decision is not affected."]
     seeds = res.get("seed_ap")
     if seeds:
         L += ["", "## GRU AP by seed (val, S4)\n", "| Outcome | variant | " + " | ".join(f"seed {k}" for k in seeds["seeds"]) + " | AP Q6 (seed 17) |", "| --- | --- | " + " | ".join("---" for _ in seeds["seeds"]) + " | --- |"]
@@ -125,11 +140,12 @@ def seed_ap(d: Path, outcomes: list[str]) -> dict | None:
     seeds: set[int] = set()
     for f in sorted(d.glob("gru*_*.json")):
         r = json.loads(f.read_text())
-        if r["outcome"] in outcomes and "ap_val" in r:
+        if r.get("outcome") in outcomes and "ap_val" in r:
             rows.setdefault((r["outcome"], r["tag"]), {})[r["seed"]] = r["ap_val"]
             seeds.add(r["seed"])
     return {"seeds": sorted(seeds), "rows": rows} if len(seeds) > 1 else None
 
 
 def collect_gpu(d: Path) -> list[dict]:
-    return [json.loads(f.read_text()) for f in sorted(d.glob("gru_*.json"))]
+    runs = [json.loads(f.read_text()) for f in sorted(d.glob("gru_*.json"))]
+    return [r for r in runs if "outcome" in r and "gpu_hours" in r]  # gru_tuned_params.json is not a run

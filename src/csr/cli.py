@@ -526,20 +526,25 @@ def trackm_lgbm(tier: str = "S2", outcomes: str = "A1,B1,B2", seed: int = 17, ne
 
 @adoption.command("trackm-gru")
 def trackm_gru(tier: str = "S2", outcomes: str = "A1,B1,B2", seeds: str = "17", variants: str = "gru,gru_tgt,gru_shuf",
-               neg_w: float = 0.1, max_epochs: int = 12, out: Path = TM_DIR) -> None:
+               neg_w: float = 0.1, max_epochs: int = 12, out: Path = TM_DIR, params: Path | None = None,
+               require_cuda: bool = False) -> None:
     """GRU + head (val only). Variants: gru (all domains), gru_tgt (E1.11 target domain only), gru_shuf (E1.6b shuffled order)."""
     from csr.core.models.gru import GRUParams
     from csr.core.runs import finish_run, record_stage
     from csr.modules.adoption.config_a1 import a1_config
-    from csr.modules.adoption.experiments.track_m import SeqSource, run_gru
+    from csr.core.models import gru as G
+    from csr.modules.adoption.experiments.track_m import SeqSource, load_params, run_gru
 
+    if require_cuda:
+        G.require_cuda()
     cfg, s = a1_config(A1_CFG), _store()
     src = SeqSource(s, cfg, tier)
-    p = GRUParams(max_epochs=max_epochs)
     (OUT / out).mkdir(parents=True, exist_ok=True)
     for seed in (int(x) for x in seeds.split(",")):
-        rd = _tm_run("a1-trackm-gru", {"tier": tier, "variants": variants, "neg_w": neg_w, "params": vars(p)}, seed)
+        rd = _tm_run("a1-trackm-gru", {"tier": tier, "variants": variants, "neg_w": neg_w, "params_file": str(params) if params else None,
+                                       "max_epochs": max_epochs}, seed)
         for oid in outcomes.split(","):
+            p = load_params(params, oid) if params else GRUParams(max_epochs=max_epochs)
             for v in variants.split(","):
                 r = run_gru(s, cfg, tier, oid, seed, "target" if v == "gru_tgt" else "all", v == "gru_shuf", neg_w, p, src, OUT / out, v)
                 (OUT / out / f"{v}_{oid}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
@@ -548,17 +553,42 @@ def trackm_gru(tier: str = "S2", outcomes: str = "A1,B1,B2", seeds: str = "17", 
         finish_run(rd)
 
 
+@adoption.command("trackm-gru-tune")
+def trackm_gru_tune(tier: str = "S2", outcomes: str = "A1,B1,B2", budget_h: float = 3.5, n_trials: int = 0, seed: int = 17, neg_w: float = 0.1,
+                    out: Path = TM_DIR / "gru_tuned_params.json") -> None:
+    """GRU tuning (plan 27.3): Optuna TPE per outcome, early stop on the inner-val macro AP, budget in GPU-hours, equal n_trials derived once from a probe."""
+    from csr.core.models import gru as G
+    from csr.core.runs import finish_run, record_stage
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.track_m import SPACE, SeqSource, tune_gru
+
+    G.require_cuda()  # no silent CPU fallback: hours of tuning on the CPU would be useless
+    cfg, s = a1_config(A1_CFG), _store()
+    rd = _tm_run("a1-trackm-gru-tune", {"tier": tier, "space": SPACE, "budget_gpu_h": budget_h, "n_trials_override": n_trials or None, "neg_w": neg_w}, seed)
+    res = tune_gru(s, cfg, tier, outcomes.split(","), budget_h, seed, neg_w, n_trials or None, SeqSource(s, cfg, tier), typer.echo)
+    for oid, st in res["studies"].items():
+        for t in st["trials"]:
+            record_stage(rd, f"tune_{oid}_t{t['n']}", t["gpu_hours"] * 3600, device=t["device"], ap=t["ap"])
+    (OUT / out).parent.mkdir(parents=True, exist_ok=True)
+    (OUT / out).write_text(json.dumps(res, indent=1, default=float))
+    typer.echo(json.dumps({"n_trials": res["n_trials"], "gpu_hours_total": res["gpu_hours_total"], "params": res["params"]}, indent=1, default=float))
+    finish_run(rd)
+
+
 @adoption.command("trackm-hybrid")
 def trackm_hybrid(tier: str = "S2", outcome: str = "A1", seed: int = 17, k_blocks: int = 3, n_boot: int = 1000, neg_w: float = 0.1,
-                  out: Path = TM_DIR) -> None:
+                  out: Path = TM_DIR, params: Path | None = None, require_cuda: bool = False) -> None:
     """E1.12 hybrid: Q6 + GRU representation, temporal cross-fitting vs in-sample control, late fusion weight chosen on val."""
     from csr.core.runs import finish_run
     from csr.modules.adoption.config_a1 import a1_config
-    from csr.modules.adoption.experiments.track_m import SeqSource, run_hybrid
+    from csr.core.models import gru as G
+    from csr.modules.adoption.experiments.track_m import SeqSource, load_params, run_hybrid
 
+    if require_cuda:
+        G.require_cuda()
     cfg, s = a1_config(A1_CFG), _store()
-    rd = _tm_run("a1-trackm-hybrid", {"tier": tier, "k_blocks": k_blocks, "neg_w": neg_w}, seed)
-    r = run_hybrid(s, cfg, tier, outcome, seed, k_blocks, neg_w, n_boot, None, SeqSource(s, cfg, tier), OUT / out)
+    rd = _tm_run("a1-trackm-hybrid", {"tier": tier, "k_blocks": k_blocks, "neg_w": neg_w, "params_file": str(params) if params else None}, seed)
+    r = run_hybrid(s, cfg, tier, outcome, seed, k_blocks, neg_w, n_boot, load_params(params, outcome) if params else None, SeqSource(s, cfg, tier), OUT / out)
     (OUT / out).mkdir(parents=True, exist_ok=True)
     (OUT / out / f"hybrid_{outcome}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
     typer.echo(json.dumps({k: r[k] for k in ("ap", "hybrid_cf_vs_q6", "hybrid_in_vs_q6", "fusion_weight_gru")}, indent=1, default=float))
@@ -576,7 +606,7 @@ def trackm_report(outcomes: str = "A1,B1,B2", seed: int = 17, n_boot: int = 1000
     (OUT / d / f"trackm_summary_s{seed}.json").write_text(json.dumps(res, indent=1, default=float))
     res["seed_ap"] = res_seed
     (OUT / report).parent.mkdir(parents=True, exist_ok=True)
-    txt = _with_conclusion("trackm") + render(res, [g for g in collect_gpu(OUT / d) if g["seed"] == seed])
+    txt = _with_conclusion(report.stem.removesuffix("_report")) + render(res, [g for g in collect_gpu(OUT / d) if g["seed"] == seed])
     (OUT / report).write_text(txt)
     typer.echo(txt)
 

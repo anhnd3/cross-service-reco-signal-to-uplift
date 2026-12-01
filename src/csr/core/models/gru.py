@@ -50,6 +50,12 @@ class GRUAdopt(nn.Module):
         return (logit, e) if emb else logit
 
 
+def require_cuda() -> None:
+    """Tuning and the tuned refits must not fall back to the CPU silently (plan 27.3)."""
+    if not torch.cuda.is_available():
+        raise RuntimeError("torch.cuda.is_available() is False: refusing to run a GPU stage on the CPU")
+
+
 def device() -> torch.device:
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 

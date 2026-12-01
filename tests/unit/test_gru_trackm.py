@@ -50,3 +50,22 @@ def test_g2d_rules():
     assert not g2d(res)["pass"]
     res["outcomes"]["A1"]["gru_cross_domain"] = {"r": -0.01}
     assert g2d(res)["pass"]
+
+
+def test_require_cuda_refuses_the_cpu(monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    with pytest.raises(RuntimeError, match="refusing"):
+        G.require_cuda()
+
+
+def test_load_params_reads_the_outcome(tmp_path):
+    import json
+
+    from csr.modules.adoption.experiments.track_m import load_params
+
+    f = tmp_path / "p.json"
+    f.write_text(json.dumps({"params": {"A1": {"lr": 0.001, "hidden": 64, "d_cell": 16, "dropout": 0.2, "batch": 1024, "patience": 3, "max_epochs": 12}}}))
+    p = load_params(f, "A1")
+    assert (p.hidden, p.d_cell, p.batch, p.patience) == (64, 16, 1024, 3) and load_params(None, "A1") == G.GRUParams()
