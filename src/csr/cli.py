@@ -465,6 +465,32 @@ def _with_conclusion(name: str) -> str:
     return f.read_text() if OUT == ROOT and f.exists() else ""
 
 
+@adoption.command("e15-budget")
+def e15_budget(
+    tier_train: str = "S2",
+    tier_eval: str = "S3",
+    ns: str = "20,50,100",
+    outcomes: str = "A1,B1,B2",
+    n_boot: int = 1000,
+    seed: int = 17,
+    ref_run: str = "20261129-140148_a1-ladder-s3_96808d5",
+    out: Path = Path("artifacts/m2b/e15_budget.json"),
+    report: Path = Path("docs/results/e15_report.md"),
+) -> None:
+    """E1.5 matched event budget (val): last N target events vs N/2 target + N/2 source events, subpopulation with coverage."""
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.e1_5_budget import render, run_budget
+
+    cfg, s = a1_config(A1_CFG), _store()
+    rr = ROOT / "artifacts" / "runs" / ref_run
+    res = run_budget(s, cfg, tier_train, tier_eval, outcomes.split(","), tuple(int(x) for x in ns.split(",")), n_boot, seed, ref_run=rr if rr.exists() else None)
+    (OUT / out).parent.mkdir(parents=True, exist_ok=True)
+    (OUT / out).write_text(json.dumps(res, indent=1, default=float))
+    (OUT / report).parent.mkdir(parents=True, exist_ok=True)
+    (OUT / report).write_text(_with_conclusion("e15") + render(res))
+    typer.echo(render(res))
+
+
 @adoption.command("naive-comparator")
 def naive_comparator(
     run: str = "20261129-140148_a1-ladder-s3_96808d5",

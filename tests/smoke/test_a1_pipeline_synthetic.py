@@ -128,3 +128,17 @@ def test_sliced_features_equal_unsliced(synthetic):
         assert len(list(p.glob("part-*.pq"))) == 5
         got = pl.read_parquet(p / "*.pq").sort("user_id")
         assert got.equals(df), b
+
+
+def test_e15_budget_runs_end_to_end_on_the_synthetic_store(synthetic):
+    """Samples -> windowed events -> two budget arms -> LightGBM -> paired bootstrap, for a budget small enough for the synthetic users."""
+    from csr.modules.adoption.experiments import e1_5_budget as B
+
+    store, cfg, *_ = synthetic
+    run_samples(store, cfg, "S3", origins_for(cfg, "dev"), "dev")
+    res = B.run_budget(store, cfg, "S3", "S3", ["A1", "B2"], ns=(4,), n_boot=20, min_pos=3, verbose=False)
+    for o in ("A1", "B2"):
+        c = res["outcomes"][o]["4"]
+        assert 0 <= c["coverage_rows"] <= 1 and c["n_eval"] > 0
+        assert "skipped" in c or (c["M_vs_T"]["r"] == c["M_vs_T"]["r"] and c["ap_T"] > 0)
+    assert "E1.5 matched event budget" in B.render(res)
