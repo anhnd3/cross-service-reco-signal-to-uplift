@@ -1,0 +1,14 @@
+# Track M Tier 1 conclusion and gate G2d (hand-written, 02/12/2026, val only)
+
+**Gate G2d: not passed**, evaluated once on the tuned run with the unchanged rule (delta_min = 6.4%, or the sign of the E1.11 cross-domain gain differs from LightGBM). The GRU was tuned under the protocol locked in plan 27.3 (Optuna TPE, 33 trials per outcome planned, 3.13 of 3.5 GPU-hours, RTX 5070 Ti), so the comparison with the tuned LightGBM is now at tuning parity. This is a budget decision, not a general claim: within this budget (S4 = 20% of users, one GRU layer, 500 tokens) sequence representations were not shown to add value over the tabular Q6.
+
+* **GRU alone** is not better than LightGBM Q6: A1 -4.7% [-15.7%, +12.1%], B1 -0.3% [-7.0%, +4.9%], B2 -2.5% [-5.0%, -0.2%]. The three seeds agree (A1 AP 0.0254 / 0.0241 / 0.0248 against Q6 0.0267).
+* **Best arm** is the late fusion on A1: +5.2% [-1.6%, +12.8%], below delta_min and with a CI containing 0. The fusion weight was chosen on inner-val {1213, 1220} and kept fixed on val, so this number is not optimistic by selection on val. The cross-fitted hybrid gives +2.3% [-3.1%, +9.2%]; the in-sample control gives -0.1% [-8.4%, +11.5%].
+* **E1.11 (cross-domain gain) has the same sign as LightGBM** in all three outcomes (GRU: A1 +56.1%, B1 +15.7%, B2 +11.6%; LightGBM Q2 -> Q5: +8.9%, +1.4%, +1.5%), so the sign rule does not fire. The GRU numbers are large because the target-only GRU is weak (A1 AP 0.016 against 0.025 for LightGBM Q2) and are upper bounds: only the arm `gru` was tuned and `gru_tgt` / `gru_shuf` reuse its parameters. They are not used as a headline.
+* **Order of events (E1.6b)** helps the GRU: ordered against shuffled +12.9% [+1.1%, +27.7%] on A1, +6.7% on B1 (CI contains 0), +1.4% on B2 (CI contains 0). Same upper-bound caveat.
+* **Tuning gain** on inner-val: A1 0.0231 -> 0.0273, B1 0.0232 -> 0.0240, B2 0.0511 -> 0.0521. A1 hit its cost cap at 27 of 33 trials (the caps are proportional to the probe cost); the best A1 and B1 configurations have hidden = 256, the upper edge of the space, which was not extended after the fact.
+* **Untuned run** (default configuration, fusion weight chosen on val): G2d not passed either (best arm A1 fusion +4.3% [-1.6%, +11.2%]); kept in `trackm_report.md` and in the Deviations of the prereg. The tuned and untuned runs lead to the same decision.
+
+**Decision (plan 7, G2d):** drop M2e (Tier 2); the article states that sequence representations were not shown to add value within this budget. Nothing about Track Q, the primary comparison, the MME, thresholds, seed 17 or `--split val` changed. No test or gap origin was read.
+
+Bonus tail (queue 2, seeds 23 and 42, S3, val): LightGBM Q2 -> Q5 A1 +7.2% / +12.9%, B1 +3.7% / +3.2%, B2 +2.3% / +1.9% (identical to the earlier seed runs); CatBoost A1 +4.9% / +7.3%, B1 +2.9% / +1.5%, B2 +1.3% / +1.8%. The reports of M2b and M2c have not been regenerated with these seeds.
