@@ -569,10 +569,12 @@ def trackm_hybrid(tier: str = "S2", outcome: str = "A1", seed: int = 17, k_block
 def trackm_report(outcomes: str = "A1,B1,B2", seed: int = 17, n_boot: int = 1000, d: Path = TM_DIR,
                   report: Path = Path("docs/results/trackm_report.md")) -> None:
     """Track M Tier 1 table (val) and gate G2d."""
-    from csr.modules.adoption.report_trackm import build, collect_gpu, render
+    from csr.modules.adoption.report_trackm import build, collect_gpu, render, seed_ap
 
     res = build(OUT / d, outcomes.split(","), seed, n_boot)
+    res_seed = seed_ap(OUT / d, outcomes.split(","))
     (OUT / d / f"trackm_summary_s{seed}.json").write_text(json.dumps(res, indent=1, default=float))
+    res["seed_ap"] = res_seed
     (OUT / report).parent.mkdir(parents=True, exist_ok=True)
     txt = _with_conclusion("trackm") + render(res, [g for g in collect_gpu(OUT / d) if g["seed"] == seed])
     (OUT / report).write_text(txt)

@@ -108,11 +108,27 @@ def render(res: dict, gpu: list[dict] | None = None) -> str:
     for oid, p in g["per_outcome"].items():
         br = "n/a" if p["best_r"] is None else f"{p['best_r']:+.1%}"
         L.append(f"| {oid} | {p['best_arm']} | {br} | {p['delta_rule']} | {p['sign_rule']} |")
+    seeds = res.get("seed_ap")
+    if seeds:
+        L += ["", "## GRU AP by seed (val, S4)\n", "| Outcome | variant | " + " | ".join(f"seed {k}" for k in seeds["seeds"]) + " | AP Q6 (seed 17) |", "| --- | --- | " + " | ".join("---" for _ in seeds["seeds"]) + " | --- |"]
+        for (oid, v), row in seeds["rows"].items():
+            L.append(f"| {oid} | {v} | " + " | ".join("n/a" if row.get(k) is None else f"{row[k]:.5f}" for k in seeds["seeds"]) + f" | {res['outcomes'][oid]['ap']['q6_all_tab_trans']:.5f} |" if oid in res["outcomes"] else "")
     if gpu:
         L += ["", "## Cost\n", "| Run | seed | epochs | GPU-hours | peak GPU GB | torch / CUDA |", "| --- | --- | --- | --- | --- | --- |"]
         for r in gpu:
             L.append(f"| {r['outcome']} {r['tag']} | {r['seed']} | {r['best_epoch']} | {r['gpu_hours']} | {r['peak_gpu_gb']} | {r['torch']} / {r['cuda']} |")
     return "\n".join(L) + "\n"
+
+
+def seed_ap(d: Path, outcomes: list[str]) -> dict | None:
+    rows: dict = {}
+    seeds: set[int] = set()
+    for f in sorted(d.glob("gru*_*.json")):
+        r = json.loads(f.read_text())
+        if r["outcome"] in outcomes and "ap_val" in r:
+            rows.setdefault((r["outcome"], r["tag"]), {})[r["seed"]] = r["ap_val"]
+            seeds.add(r["seed"])
+    return {"seeds": sorted(seeds), "rows": rows} if len(seeds) > 1 else None
 
 
 def collect_gpu(d: Path) -> list[dict]:
