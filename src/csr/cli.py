@@ -491,6 +491,94 @@ def e15_budget(
     typer.echo(render(res))
 
 
+def _tm_run(name: str, extra: dict, seed: int):
+    from csr.core.runs import start_run
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.track_m import torch_info
+    from csr.modules.adoption.features.registry import registry_hash
+
+    cfg = a1_config(A1_CFG)
+    return start_run(
+        OUT / "artifacts" / "runs", name, {**cfg.raw, "run": {**extra, "env": torch_info()}}, seed=seed,
+        dataset_manifest=ROOT / "configs/datasets/manifests/tecd_small_full.json", registry_hash=registry_hash(cfg.vocab, cfg.win), repo_root=ROOT,
+    )
+
+
+TM_DIR = Path("artifacts/m2b/trackm")
+
+
+@adoption.command("trackm-lgbm")
+def trackm_lgbm(tier: str = "S2", outcomes: str = "A1,B1,B2", seed: int = 17, neg_w: float = 0.1,
+                arms: str = "q2_act_tgt,q5_all_tab,q6_all_tab_trans", out: Path = TM_DIR) -> None:
+    """LightGBM Q2 / Q5 / Q6 (pilot protocol) on the rows that the GRU is scored on (val only): the reference of gate G2d."""
+    from csr.core.runs import finish_run
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.track_m import run_lgbm_arms
+
+    cfg, s = a1_config(A1_CFG), _store()
+    rd = _tm_run("a1-trackm-lgbm", {"tier": tier, "arms": arms, "neg_w": neg_w}, seed)
+    for oid in outcomes.split(","):
+        r = run_lgbm_arms(s, cfg, tier, oid, tuple(arms.split(",")), seed, neg_w, OUT / out)
+        (OUT / out / f"lgbm_{oid}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
+        typer.echo(f"{oid}: {r['ap_val']}")
+    finish_run(rd)
+
+
+@adoption.command("trackm-gru")
+def trackm_gru(tier: str = "S2", outcomes: str = "A1,B1,B2", seeds: str = "17", variants: str = "gru,gru_tgt,gru_shuf",
+               neg_w: float = 0.1, max_epochs: int = 12, out: Path = TM_DIR) -> None:
+    """GRU + head (val only). Variants: gru (all domains), gru_tgt (E1.11 target domain only), gru_shuf (E1.6b shuffled order)."""
+    from csr.core.models.gru import GRUParams
+    from csr.core.runs import finish_run, record_stage
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.track_m import SeqSource, run_gru
+
+    cfg, s = a1_config(A1_CFG), _store()
+    src = SeqSource(s, cfg, tier)
+    p = GRUParams(max_epochs=max_epochs)
+    (OUT / out).mkdir(parents=True, exist_ok=True)
+    for seed in (int(x) for x in seeds.split(",")):
+        rd = _tm_run("a1-trackm-gru", {"tier": tier, "variants": variants, "neg_w": neg_w, "params": vars(p)}, seed)
+        for oid in outcomes.split(","):
+            for v in variants.split(","):
+                r = run_gru(s, cfg, tier, oid, seed, "target" if v == "gru_tgt" else "all", v == "gru_shuf", neg_w, p, src, OUT / out, v)
+                (OUT / out / f"{v}_{oid}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
+                record_stage(rd, f"{v}_{oid}", r["fit_s"] + r["refit_s"], tier=tier)
+                typer.echo(f"{oid} {v} seed {seed}: AP {r['ap_val']:.5f} epoch {r['best_epoch']} {r['gpu_hours']} GPU-h, {r['peak_gpu_gb']} GB")
+        finish_run(rd)
+
+
+@adoption.command("trackm-hybrid")
+def trackm_hybrid(tier: str = "S2", outcome: str = "A1", seed: int = 17, k_blocks: int = 3, n_boot: int = 1000, neg_w: float = 0.1,
+                  out: Path = TM_DIR) -> None:
+    """E1.12 hybrid: Q6 + GRU representation, temporal cross-fitting vs in-sample control, late fusion weight chosen on val."""
+    from csr.core.runs import finish_run
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.track_m import SeqSource, run_hybrid
+
+    cfg, s = a1_config(A1_CFG), _store()
+    rd = _tm_run("a1-trackm-hybrid", {"tier": tier, "k_blocks": k_blocks, "neg_w": neg_w}, seed)
+    r = run_hybrid(s, cfg, tier, outcome, seed, k_blocks, neg_w, n_boot, None, SeqSource(s, cfg, tier), OUT / out)
+    (OUT / out).mkdir(parents=True, exist_ok=True)
+    (OUT / out / f"hybrid_{outcome}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
+    typer.echo(json.dumps({k: r[k] for k in ("ap", "hybrid_cf_vs_q6", "hybrid_in_vs_q6", "fusion_weight_gru")}, indent=1, default=float))
+    finish_run(rd)
+
+
+@adoption.command("trackm-report")
+def trackm_report(outcomes: str = "A1,B1,B2", seed: int = 17, n_boot: int = 1000, d: Path = TM_DIR,
+                  report: Path = Path("docs/results/trackm_report.md")) -> None:
+    """Track M Tier 1 table (val) and gate G2d."""
+    from csr.modules.adoption.report_trackm import build, collect_gpu, render
+
+    res = build(OUT / d, outcomes.split(","), seed, n_boot)
+    (OUT / d / f"trackm_summary_s{seed}.json").write_text(json.dumps(res, indent=1, default=float))
+    (OUT / report).parent.mkdir(parents=True, exist_ok=True)
+    txt = _with_conclusion("trackm") + render(res, [g for g in collect_gpu(OUT / d) if g["seed"] == seed])
+    (OUT / report).write_text(txt)
+    typer.echo(txt)
+
+
 @adoption.command("naive-comparator")
 def naive_comparator(
     run: str = "20261129-140148_a1-ladder-s3_96808d5",
