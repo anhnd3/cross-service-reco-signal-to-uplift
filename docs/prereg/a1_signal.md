@@ -1,9 +1,9 @@
-# Pre-registration — Article 1 (Signal), DRAFT of 01/12/2026
+# Pre-registration — Article 1 (Signal), DRAFT of 02/12/2026 (revised after plan 28)
 
 **Status: draft for reading. Not frozen, not tagged.** Frozen means: this file committed, then the tag `a1-prereg` on that commit, and only then `--split test` can run (the code refuses test and gap origins before the tag). After the test run only a dated entry under "Deviations" may be appended. Everything marked `FILL AT TAG` is a value that exists only at the moment of the tag.
 
-- Commit sha at registration: FILL AT TAG
-- Date: FILL AT TAG
+- Commit sha at registration: the commit that the tag `a1-prereg` points to (`git rev-list -n 1 a1-prereg`)
+- Date: the date of that tag
 - All numbers below that come from val are discovery results; none of them is a test result. The locked test (origins 1264 to 1292) and the gap origin (1256) have not been read.
 
 ## 1. Primary comparison (H1a)
@@ -31,8 +31,14 @@
 
 On val the A1 gain is concentrated in users with no prior history in the target domain (cohort `naive`: +31.0% [+22.8%, +37.7%], 7,785 of 10,087 positives; non-naive +1.6% [-3.4%, +6.2%]; interaction +29.4 points). B1 and B2 show the same pattern (+9.3% and +16.1% in the naive cohort).
 
-- **K1:** r (Q2 -> Q5) in cohort `naive`, and the interaction naive minus non-naive, for each outcome: Holm family of 6 tests (3 cohort effects, 3 interactions), same bootstrap and same classification rules.
+- **K1:** r (Q2 -> Q5) in cohort `naive`, and the interaction naive minus non-naive, for each outcome: Holm family of 6 tests (3 cohort effects, 3 interactions), same bootstrap. The cohort effects use the classification table of section 1. **An interaction is a difference between two r values in percentage points, so the MME of +5% does not apply to it**: it is read only by its 95% CI against 0 (positive, negative, or not determined), with Holm inside the K1 family.
 - Declared a val discovery: it was found by looking at val cohorts, so it does not carry the headline; the primary stays pooled.
+
+## 2b. Which model scores the test (plan 28.1, decided 02/12/2026)
+
+- The test is scored with **exactly the models that scored val**: trained on origins 1150 to 1220 with the tuned parameters, the seed, the number of rounds and the early-stopping protocol of the val run. **No refit with the val origins** and no tuning with `--split test`. The refit with val is a declared sensitivity (section 3, item 5).
+- **The runs do not store model files** (`artifacts/runs/*` hold the scores only). "The same model" therefore means **retraining identically: same parameters, seed, thread count and device = CPU**. LightGBM and CatBoost are never run on the GPU for the test: their GPU histograms give a different model that was never validated. Track Q, CatBoost, the transfer matrix, the replication and E1.7 run on the CPU. The A3 amendment (bit-identical reruns on the same seed) is the evidence that the retraining reproduces the val model.
+- The test is run with `--params` pointing to the files below; any tuning step is refused with `--split test`.
 
 ## 3. Secondary analyses (reported, never used for the headline)
 
@@ -40,8 +46,10 @@ On val the A1 gain is concentrated in users with no prior history in the target 
 2. **Transfer matrix:** 12 cells (add one source domain / leave one source domain out, per target), Holm within target. Val: no cell with a negative effect.
 3. **Replication Zvuk -> MegaMarket (E1.8).** Population fixed by hard rule: Zvuk users active in the window with no MegaMarket event of any type before the cutoff, no "present in MegaMarket" information anywhere. R1 (volume of the source) -> R5 (+ listening semantics); origins 96 and 103 (day 0 = 2023-01-15, W = B = 30, H = 14, g = 12 h); LightGBM, 50 trials per arm, seed 17 headline, 1,000 replicates; same classification rules. The T-ECD naive-cohort comparator (Q4 -> Q5, descriptive) is reported next to it. Val (origins 74 and 81): r = +1.2% [-4.0%, +6.9%], inconclusive; the models are near random (AUC 0.52).
 4. **E1.5 matched event budget** (subpopulation with coverage reported; N = 20, 50, 100). Val: 8 of 9 cells inconclusive, B2 N = 20 +5.3% [+3.0%, +7.7%], B1 negative in all cells. Descriptive.
-5. **Sensitivities (E1.7):** calendars `main_v1`, B30, B90, W90, H28, g48; E-retro estimand. Reported as robustness of the sign and size, not as new tests.
+5. **Sensitivities (E1.7):** calendars `main_v1`, B30, B90, W90, H28, g48; E-retro estimand; **refit with the val origins** (train 1150 to 1249, same parameters and number of rounds). Reported as robustness of the sign and size, not as new tests.
 6. **Track M, section 5.**
+7. **Test stratified by first appearance (amendment A2).** The locked-test result is also reported separately for users with `first_ts < 1196` and `first_ts >= 1196` (from the `first_event` index; no outcome is used). The second group is 2.1 / 3.4 / 4.6 / 5.6 / 6.6% of the eligible population at the test origins 1264 / 1271 / 1278 / 1285 / 1292 and 0% at every train, val and gap origin (`artifacts/m2b/composition_S3.csv`), so the test contains a group that train and val never contained. Descriptive; no test of its own.
+8. **Extensions X1 to X3: section 8.**
 
 ## 4. Data, label, windows, calendar, features
 
@@ -53,13 +61,13 @@ On val the A1 gain is concentrated in users with no prior history in the target 
 
 ## 5. Track M: protocol locked in advance, run after the tag (addendum)
 
-Track M does not select the model of Track Q and cannot change the primary. If gate G2d is not known when the tag is made, this section is the pre-registered protocol of an addendum that runs on val first and then once on test after the tag.
+Track M does not select the model of Track Q and cannot change the primary. G2d is known at the tag (below). **The tuned GRU and the late fusion on A1 are scored once on the test, for description only** (under 1 GPU-hour); no Tier 2 claim and no claim of any kind is drawn from this test result.
 
 - **Arms:** GRU + adoption head over the F_seq tokens (cell of the fixed vocabulary + age bucket, newest 500 events of the same 60-day history slice, left-padded); E1.6b the same with the order of the cell tokens shuffled; E1.11 target-domain events only versus all domains; E1.12 hybrid: LightGBM Q6 + GRU representation with temporal cross-fitting (3 blocks), the in-sample representation as control, and a late fusion of the standardised logits of LightGBM Q6 and the GRU, whose weight (grid 0 to 1, step 0.1) is **chosen on the inner-val origins {1213, 1220}** with the models fitted on inner-train, and then kept fixed when val and test are scored.
 - **GRU tuning (locked on 01/12/2026 21:00, plan 27.3, written after the untuned result was seen; see Deviations):** Optuna TPE (seed 17) per outcome, objective = macro AP of the inner-val origins; space lr in [3e-4, 3e-3] (log), hidden in {64, 128, 256}, d_cell in {16, 32, 64}, dropout in [0, 0.3], batch in {512, 1024}, patience 3, max 12 epochs; total tuning budget 3.5 GPU-hours, the same number of trials for the 3 outcomes, derived once from a probe trial of the default configuration (x1.25 safety); the stage asserts that CUDA is available. It runs once. Then 3 seeds are refitted, the hybrid on A1 is recomputed and **G2d is evaluated once**, on the tuned run, with the unchanged rule. Both the untuned and the tuned results are reported.
 - **Budget:** subset S4 = the 20% of users of tier S2; 3 seeds (17, 23, 42); at most 4 GPU-hours for the fits and 3.5 GPU-hours for tuning; torch 2.11.0 + cu128 on an RTX 5070 Ti.
 - **Gate G2d (on val):** the GRU or the hybrid has `r >= delta_min = 6.4%` against LightGBM Q6, or the cross-domain gain of the sequence family (E1.11) has a different sign from LightGBM's. Otherwise Tier 2 is dropped and the article states "sequence representations were not shown to add value within this budget" (a budget decision, not a general claim).
-- **Result on val:** untuned run in `docs/results/trackm_report.md`, tuned run and the official G2d in `docs/results/trackm_tuned_report.md` Both ran on 01 to 02/12: **G2d not passed** on the tuned run (best arm late fusion on A1 +5.2% [-1.6%, +12.8%] against delta_min = 6.4%; the sign of E1.11 equals LightGBM's in all outcomes); untuned run also not passed (+4.3%). Tier 2 (M2e) is dropped.
+- **Result on val:** untuned run in `docs/results/trackm_report.md`, tuned run and the official G2d in `docs/results/trackm_tuned_report.md`. Both ran on 01 to 02/12: **G2d not passed** on the tuned run (best arm late fusion on A1 +5.2% [-1.6%, +12.8%] against delta_min = 6.4%; the sign of E1.11 equals LightGBM's in all outcomes); untuned run also not passed (+4.3%). By the budget rule alone Tier 2 would be dropped; Tier 2 is run anyway as extension X1, by the user's decision before the tag (section 8 and Deviations).
 
 ## 6. Expected precision (written before the test, not a design change)
 
@@ -72,7 +80,37 @@ Track M does not select the model of Track Q and cannot change the primary. If g
 - Not part of the claim: the activity-decile analysis, the domain-proximity discussion (too few domain pairs), the CatBoost and LR comparisons beyond robustness.
 - The test runs once, after tag `a1-prereg`.
 
+## 8. Extensions X1 to X3 (declared before the tag; none can change the primary)
+
+The core (sections 1 to 7) is tagged and tested once without waiting for the extensions. The article is released only with the extensions (v1.1). Each extension is run on val first and then once on test.
+
+**X1, new models (Tier 2), protocol locked.** G2d is a budget rule and the GRU that decided it is a weak proxy: trained on S4 (20% of S2, 2,020 positives on A1 val), one layer, best configuration at the upper edge of the search space (hidden 256), tokens made of the vocabulary cell and an age bucket only. X1 is therefore run although G2d did not pass; this is not rescuing a claim, because the primary does not change.
+- Arms (at most 3, the Tier 2 list of the plan): (1) SASRec-style transformer + adoption head; (2) TabM on the Q6 features; (3) hybrid LightGBM Q6 + SASRec representation (temporal cross-fitting, in-sample control) with late fusion whose weight is chosen on inner-val {1213, 1220}. Diagnostic, not an arm: GRU-L (2 layers, hidden 512) to see whether the GRU is limited by capacity.
+- Data: train on tier S2 (5 times S4), score on S3, the same rows as LightGBM Q6.
+- Tuning: Optuna, the number of trials derived once from a probe, caps proportional to the cost; **each E1.11 (target only) and E1.6b (shuffled) arm is tuned on its own**, which removes the upper-bound caveat. At most 8 GPU-hours per model including tuning; 3 seeds; token arrays memory-mapped; the GPU stream is limited to 10 GB of RAM. The tuning runs share the machine with CPU jobs and are flagged `concurrent = true`; the official cost is measured at the last refit, run alone.
+- Reading rule: r against LightGBM Q6, Holm over (arm x outcome); "has value" means `r >= delta_min = 6.4%` **and** a lower bound of the 95% CI above 0. Also reported: r in the naive cohort, E1.11 per family, calibration (ECE, slope), cost (GPU-hours, scoring time).
+
+**X2, where the gain comes from (descriptive, val first, then test).** Grouped importance of LightGBM Q5 (source domain x semantic family x 7/30/60-day window), paired bootstrap, per cohort; TreeSHAP by group per cohort and the SHAP interaction between source semantics and "empty target history"; a model-free bridge table (adoption rate of naive users who touched or did not touch the top source categories, with lift and CI) and its rank correlation with the SHAP ranking; re-ranking analysis (users moved into the top 1% / 5% by Q5 against Q2); recency of source events. These explain the model, not behaviour. Only categories with an event timestamp are used; `category` and `brand` of F_static have no snapshot time and are a sensitivity only.
+
+**X3, other datasets (a separate addendum per dataset, written before its test is read, each with a probe gate).** First candidate: SBOL as the target (CC BY 4.0, `DATA_LICENSES.md`). Before any design the probe must answer what a row is, what `is_sold` means, whether a product can be bought twice and how "first adoption" is defined, and whether the 1,345 features change with `timestamp` (otherwise they are a static snapshot and only a sensitivity). Second candidate: clusters of MegaMarket categories to get several domain pairs (clusters from the co-purchase graph of train only). Nothing about X3 is designed in this document.
+
+## 9. Artifacts locked at the tag
+
+The test uses these files through `--params`; their sha256 is part of the registration. (`FILL AT TAG` entries are computed when the commit is made.)
+
+| File | sha256 |
+| --- | --- |
+| `artifacts/m2b/tuned_params.json` (LightGBM q2, q5 and the arms of the ladder) | `9c028cee4bb637c5d4af5ec32a447e056b2410595d50e461607e6c768528241d` |
+| `artifacts/m2b/tuned_params_m2c.json` (transfer arms) | `3dd129dd7ec7a0e5449e19843f9d93f91ca9adf779e9e7a02b2784e84e72c560` |
+| `artifacts/m2b/tuned_params_cb.json` (CatBoost) | `f4005e84b5b5aecf563b8b8ef9b2d699957295649cfe560b68c088653a0b70b7` |
+| `artifacts/m2b/trackm_tuned/gru_tuned_params.json` (GRU) | `3f20d914d6bc06503375fc24ae39c331b7fa99dbd8573900e92611c59c93c88b` |
+| `artifacts/m2b/sber_val.json` (replication: tuned parameters and the val result) | `1f5ff765033c1f291a0217e02d5e87e7cb6253f001da638e89380006aaa4ed2e` |
+
+Feature registry hash `29c4d79770c3`, vocabulary hash `f88dbbc8647f`, label hashes A1 `1fd898bce1fe`, B1 `19b56612f05d`, B2 `48c971a25030`. Torch 2.11.0 + cu128 for the GRU.
+
 ## Deviations
 (append dated entries only)
+
+- **02/12/2026, Tier 2 (X1) is run although G2d did not pass.** Decision of the user before the tag. Reason: the GRU that decided G2d is a weak proxy for the Tier 2 family (S4 only, one layer, best configuration at the edge of the search space, minimal tokens); X1 trains on S2, tunes each arm separately and is read with its own rule (section 8). It does not rescue a claim: the primary is not changed and no claim is drawn from the GRU test score.
 
 - **01/12/2026, Track M, untuned GRU run.** The first Track M queue (19:56 to 20:52) ran **one default GRU configuration** (hidden 128, d_cell 32, lr 1e-3, dropout 0.1, patience 2, at most 12 epochs) against a LightGBM tuned with 50 trials, which breaks tuning parity (amendment A1); in the same run the late-fusion weight was chosen on val and scored on val, which is optimistic. Result on val, seed 17 (`docs/results/trackm_report.md`): G2d not passed; best arm late fusion on A1 +4.3% [-1.6%, +11.2%]; GRU alone A1 -9.2%, B1 +0.2%, B2 -1.2%; cross-domain gain of the GRU (E1.11) A1 +72.5%, B1 +13.4%, B2 +12.9%, the same sign as LightGBM. Reason for the deviation: the budget of the plan allows tuning and tuning had not been run. The conclusion "sequence representations were not shown to add value" is **not** drawn from this run. It is replaced by the locked tuning protocol of section 5, run once, with the fusion weight chosen on inner-val.
