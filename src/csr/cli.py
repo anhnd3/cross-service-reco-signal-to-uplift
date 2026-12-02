@@ -595,6 +595,134 @@ def trackm_hybrid(tier: str = "S2", outcome: str = "A1", seed: int = 17, k_block
     finish_run(rd)
 
 
+@adoption.command("x1-tune")
+def x1_tune(kind: str = "sasrec", tier: str = "S2", outcomes: str = "A1,B1,B2", variants: str = "all,target,shuffle", budget_h: float = 8.0,
+            n_trials: int = 0, concurrent: bool = True, out: Path = TM_DIR / "x1_params_sasrec.json") -> None:
+    """X1 tuning (prereg section 8): Optuna TPE per (outcome, variant) on the tier-S2 train rows, inner-val early stop, <= budget_h GPU-hours for the model."""
+    from csr.core.models import gru as G
+    from csr.core.runs import finish_run, record_stage
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.x1 import SPACES, tune_seq
+
+    G.require_cuda()
+    cfg, s = a1_config(A1_CFG), _store()
+    rd = _tm_run(f"a1-x1-tune-{kind}", {"tier": tier, "space": SPACES[kind], "budget_gpu_h": budget_h, "concurrent": concurrent, "variants": variants}, 17)
+    studies = [(o, v) for o in outcomes.split(",") for v in variants.split(",")]
+    res = tune_seq(s, cfg, kind, studies, budget_h, 17, n_trials or None, concurrent, tier, typer.echo)
+    for key, st in res["studies"].items():
+        for t in st["trials"]:
+            record_stage(rd, f"tune_{key.replace('/', '_')}_t{t['n']}", t["gpu_hours"] * 3600, device=t["device"], ap=t["ap"], concurrent=concurrent)
+    (OUT / out).parent.mkdir(parents=True, exist_ok=True)
+    (OUT / out).write_text(json.dumps(res, indent=1, default=float))
+    typer.echo(json.dumps({"n_trials": res["n_trials"], "gpu_hours_total": res["gpu_hours_total"]}, indent=1, default=float))
+    finish_run(rd)
+
+
+@adoption.command("x1-run")
+def x1_run(kind: str = "sasrec", tier_train: str = "S2", tier_eval: str = "S3", outcomes: str = "A1,B1,B2", variants: str = "all,target,shuffle", seeds: str = "17,23,42",
+           params: Path | None = None, tag: str = "", concurrent: bool = False, out: Path = TM_DIR / "x1") -> None:
+    """X1 fit on the S2 train rows (tuned parameters of ``x1-tune``), refit, score the S3 val rows; exports the scores (val only)."""
+    from csr.core.models import gru as G
+    from csr.core.runs import finish_run, record_stage
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.x1 import SeqData, params_for, run_seq
+
+    G.require_cuda()
+    cfg, s = a1_config(A1_CFG), _store()
+    (OUT / out).mkdir(parents=True, exist_ok=True)
+    for seed in (int(x) for x in seeds.split(",")):
+        rd = _tm_run(f"a1-x1-{kind}", {"tier_train": tier_train, "tier_eval": tier_eval, "variants": variants, "params_file": str(params) if params else None, "concurrent": concurrent}, seed)
+        for oid in outcomes.split(","):
+            for v in variants.split(","):
+                d = SeqData(s, cfg, oid, v, tier_train, tier_eval, 0.1, seed)
+                r = run_seq(d, params_for(params, kind, oid, v), seed, OUT / out, tag or kind, concurrent)
+                (OUT / out / f"{tag or kind}_{oid}_{v}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
+                record_stage(rd, f"{oid}_{v}", r["fit_s"] + r["refit_s"], ap=r["ap_val"], concurrent=concurrent)
+                typer.echo(f"{kind} {oid} {v} seed {seed}: AP {r['ap_val']:.5f} epoch {r['best_epoch']} {r['gpu_hours']} GPU-h, {r['peak_gpu_gb']} GB, score {r['score_s']} s")
+                del d
+        finish_run(rd)
+
+
+@adoption.command("x1-tab-tune")
+def x1_tab_tune(tier: str = "S2", outcomes: str = "A1,B1,B2", budget_h: float = 8.0, n_trials: int = 0, concurrent: bool = True,
+                out: Path = TM_DIR / "x1_params_tabm.json") -> None:
+    """TabM-mini on the Q6 features: Optuna TPE per outcome, same locked protocol as the sequence models."""
+    from csr.core.models import gru as G
+    from csr.core.runs import finish_run, record_stage
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.x1 import tune_tab
+
+    G.require_cuda()
+    cfg, s = a1_config(A1_CFG), _store()
+    rd = _tm_run("a1-x1-tune-tabm", {"tier": tier, "budget_gpu_h": budget_h, "concurrent": concurrent}, 17)
+    res = tune_tab(s, cfg, outcomes.split(","), budget_h, 17, n_trials or None, concurrent, tier, typer.echo)
+    for key, st in res["studies"].items():
+        for t in st["trials"]:
+            record_stage(rd, f"tune_{key.replace('/', '_')}_t{t['n']}", t["gpu_hours"] * 3600, device=t["device"], ap=t["ap"], concurrent=concurrent)
+    (OUT / out).parent.mkdir(parents=True, exist_ok=True)
+    (OUT / out).write_text(json.dumps(res, indent=1, default=float))
+    typer.echo(json.dumps({"n_trials": res["n_trials"], "gpu_hours_total": res["gpu_hours_total"]}, indent=1, default=float))
+    finish_run(rd)
+
+
+@adoption.command("x1-tab-run")
+def x1_tab_run(tier_train: str = "S2", tier_eval: str = "S3", outcomes: str = "A1,B1,B2", seeds: str = "17,23,42", params: Path | None = None,
+               concurrent: bool = False, out: Path = TM_DIR / "x1") -> None:
+    """TabM-mini: fit on the S2 train rows, refit, score the S3 val rows (val only)."""
+    from csr.core.models import gru as G
+    from csr.core.runs import finish_run, record_stage
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.x1 import TabData, run_tab, tab_params_for
+
+    G.require_cuda()
+    cfg, s = a1_config(A1_CFG), _store()
+    (OUT / out).mkdir(parents=True, exist_ok=True)
+    for seed in (int(x) for x in seeds.split(",")):
+        rd = _tm_run("a1-x1-tabm", {"tier_train": tier_train, "tier_eval": tier_eval, "params_file": str(params) if params else None, "concurrent": concurrent}, seed)
+        for oid in outcomes.split(","):
+            d = TabData(s, cfg, oid, tier_train, tier_eval, 0.1, seed)
+            r = run_tab(d, tab_params_for(params, oid), seed, OUT / out, "tabm", concurrent)
+            (OUT / out / f"tabm_{oid}_all_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
+            record_stage(rd, f"{oid}", r["fit_s"] + r["refit_s"], ap=r["ap_val"], concurrent=concurrent)
+            typer.echo(f"tabm {oid} seed {seed}: AP {r['ap_val']:.5f} epoch {r['best_epoch']} {r['gpu_hours']} GPU-h, {r['peak_gpu_gb']} GB, score {r['score_s']} s")
+            del d
+        finish_run(rd)
+
+
+@adoption.command("x1-hybrid")
+def x1_hybrid(kind: str = "sasrec", tier_train: str = "S2", tier_eval: str = "S3", outcome: str = "A1", seed: int = 17, params: Path | None = None, tag: str = "",
+              lgbm_params: Path | None = None, concurrent: bool = False, out: Path = TM_DIR / "x1") -> None:
+    """X1 arm 3: LightGBM Q6 + sequence representation (cross-fitted, in-sample control, late fusion with the weight from inner-val), trained on S2, scored on S3."""
+    from csr.core.models import gru as G
+    from csr.core.runs import finish_run
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.x1 import params_for, run_hybrid_x1
+
+    G.require_cuda()
+    cfg, s = a1_config(A1_CFG), _store()
+    rd = _tm_run(f"a1-x1-hybrid-{kind}", {"tier_train": tier_train, "tier_eval": tier_eval, "params_file": str(params) if params else None, "concurrent": concurrent}, seed)
+    r = run_hybrid_x1(s, cfg, kind, params_for(params, kind, outcome, "all"), outcome, seed, 3, 0.1, tier_train, tier_eval, OUT / out, tag or f"hybrid_{kind}", concurrent,
+                       (json.loads(lgbm_params.read_text())["params"].get(f"{outcome}/q6_all_tab_trans") if lgbm_params else None))  # no tuned Q6 entry -> pilot, like the ladder
+    (OUT / out).mkdir(parents=True, exist_ok=True)
+    (OUT / out / f"{tag or 'hybrid_' + kind}_{outcome}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
+    typer.echo(json.dumps({k: r[k] for k in ("ap", "fusion_weight_seq", "gpu_hours")}, indent=1, default=float))
+    finish_run(rd)
+
+
+@adoption.command("x1-report")
+def x1_report(outcomes: str = "A1,B1,B2", seed: int = 17, seeds: str = "17,23,42", n_boot: int = 1000, d: Path = TM_DIR / "x1",
+              main_preds: Path = Path("artifacts/runs/20261129-140148_a1-ladder-s3_96808d5/preds.parquet"), report: Path = Path("docs/results/x1_report.md")) -> None:
+    """X1 table (val): arms vs LightGBM Q6 of the main S3 run, Holm, naive cohort, E1.11 per family, calibration, cost."""
+    from csr.modules.adoption.report_x1 import build, render
+
+    res = build(OUT / d, OUT / main_preds, outcomes.split(","), seed, n_boot, [int(x) for x in seeds.split(",")])
+    (OUT / d / f"x1_summary_s{seed}.json").write_text(json.dumps(res, indent=1, default=float))
+    (OUT / report).parent.mkdir(parents=True, exist_ok=True)
+    txt = render(res)
+    (OUT / report).write_text(txt)
+    typer.echo(txt)
+
+
 @adoption.command("trackm-report")
 def trackm_report(outcomes: str = "A1,B1,B2", seed: int = 17, n_boot: int = 1000, d: Path = TM_DIR,
                   report: Path = Path("docs/results/trackm_report.md")) -> None:
