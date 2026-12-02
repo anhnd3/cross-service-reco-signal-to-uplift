@@ -308,6 +308,73 @@ def run_val(
     return res
 
 
+# --------------------------------------------------------------------------------------- tuned parameters and the locked test (prereg 2b)
+def tune_params(paths: S.Paths, n_trials: int = 50, out: Path | None = None) -> dict:
+    """The tuning of ``run_val`` (train origins only, inner-train / inner-val) saved to a file: the run stores its AP and rounds but not its parameters,
+    so the locked test needs this file. Deterministic (seeded TPE, CPU LightGBM): ``tuning`` must equal the one in ``sber_val.json``."""
+    cal = S.calendar()
+    tr = origins(cal, ("train",))
+    res: dict = {"n_trials": n_trials, "inner_train": list(cal.inner_train), "inner_val": list(cal.inner_val), "params": {}, "tuning": {}}
+    for arm in F.ARMS:
+        m_tr, x_tr, cols = load_arm(paths, tr, arm)
+        it = m_tr["origin"].is_in(list(cal.inner_train)).to_numpy()
+        iv = m_tr["origin"].is_in(list(cal.inner_val)).to_numpy()
+        y = m_tr["y_strict"].to_numpy()
+        t = tune(x_tr[it], y[it], x_tr[iv], y[iv], m_tr["origin"].to_numpy()[iv], n_trials, 17)
+        res["params"][arm] = t.params
+        res["tuning"][arm] = {"best_ap": t.best_ap, "pilot_ap": t.pilot_ap, "best_round": t.best_round, "n_trials": t.n_trials, "n_features": len(cols)}
+    if out:
+        out.write_text(json.dumps(res, indent=1, default=float))
+    return res
+
+
+def run_scored(paths: S.Paths, params_file: Path, split: str = "test", seeds: tuple[int, ...] = (17, 23, 42), n_boot: int = 1000, out: Path | None = None) -> dict:
+    """R1 -> R5 on ``split`` with the parameters of ``params_file`` (no tuning): the models are retrained on the train origins exactly as in ``run_val``
+    (early stop on inner-val, refit on all train rows, seed, CPU). ``split='val'`` reproduces the val result and is used as a check."""
+    cal = S.calendar()
+    tr, ev = origins(cal, ("train",)), origins(cal, (split,))
+    params = json.loads(params_file.read_text())["params"]
+    res: dict = {"split": split, "calendar": cal.name, "params_file": str(params_file), "seeds": {}}
+    data = {arm: (*load_arm(paths, tr, arm), *load_arm(paths, ev, arm)) for arm in F.ARMS}
+    m_ev = data["r1_act"][3]
+    y_ev = m_ev["y_strict"].to_numpy()
+    sc_by_seed: dict[int, dict[str, np.ndarray]] = {}
+    for seed in seeds:
+        sc = {}
+        for arm in F.ARMS:
+            m_tr, x_tr, _, _, x_ev, _ = data[arm]
+            y = m_tr["y_strict"].to_numpy()
+            it = m_tr["origin"].is_in(list(cal.inner_train)).to_numpy()
+            iv = m_tr["origin"].is_in(list(cal.inner_val)).to_numpy()
+            fit = lgbm.fit_early_stop(x_tr[it], y[it], x_tr[iv], y[iv], seed, params[arm], m_tr["origin"].to_numpy()[iv])
+            sc[arm] = lgbm.predict_logit(lgbm.refit(x_tr, y, fit.best_round, seed, params[arm]), x_ev)
+            res["seeds"].setdefault(str(seed), {})[arm] = {"best_round": fit.best_round, "inner_val_ap": fit.best_ap}
+        sc_by_seed[seed] = sc
+    ix = {c: i for i, c in enumerate(data["r1_act"][2])}
+    x1 = data["r1_act"][4]
+    base = {"q0_frequency": x1[:, ix["act__n_30d"]].astype(np.float64), "q0_recency": -np.nan_to_num(x1[:, ix["act__recency_h"]], nan=1e9).astype(np.float64)}
+    s0 = sc_by_seed[seeds[0]]
+    df = m_ev.with_columns(pl.col("origin").cast(pl.Int32), pl.Series("s_r1", s0["r1_act"]), pl.Series("s_r5", s0["r5_act_sem"]),
+                           *[pl.Series(f"s_{k}", v) for k, v in base.items()], pl.Series("y", y_ev), pl.lit("R1").alias("target"))
+    cols = ["s_r1", "s_r5", *[f"s_{k}" for k in base]]
+    point, reps = Boot(df, cols).run([("all", c) for c in cols], n_boot, seeds[0])
+    res["primary"] = {**rel_stats(point[0], point[1], reps[:, 0], reps[:, 1]), "comparison": "R1 (Zvuk volume) -> R5 (+ Zvuk semantics)",
+                      "ap": {c: float(p) for c, p in zip(cols, point, strict=True)}, "n": len(y_ev), "pos": int(y_ev.sum())}
+    rs = []
+    for seed in seeds:
+        pp = {arm: Boot(df.with_columns(pl.Series("s_x", sc)), ["s_x"]).run([("all", "s_x")], 0)[0][0] for arm, sc in sc_by_seed[seed].items()}
+        rs.append(pp["r5_act_sem"] / pp["r1_act"] - 1)
+    res["r_by_seed"] = {"seeds": list(seeds), "r": rs, "mean": float(np.mean(rs)), "sd": float(np.std(rs, ddof=1)) if len(rs) > 1 else None}
+    from csr.core.eval.descriptive import describe
+
+    orig = m_ev["origin"].to_numpy()
+    res["descriptive"] = {name: describe(y_ev, v, orig) for name, v in (("r1", s0["r1_act"]), ("r5", s0["r5_act_sem"]), *list(base.items()))}
+    res["per_origin_pos"] = {int(o): int(y_ev[orig == o].sum()) for o in ev}
+    if out:
+        out.write_text(json.dumps(res, indent=1, default=float))
+    return res
+
+
 def timed(fn, *a, **k):
     t0 = time.perf_counter()
     r = fn(*a, **k)

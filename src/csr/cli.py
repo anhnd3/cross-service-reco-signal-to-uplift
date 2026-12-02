@@ -611,6 +611,24 @@ def trackm_report(outcomes: str = "A1,B1,B2", seed: int = 17, n_boot: int = 1000
     typer.echo(txt)
 
 
+@adoption.command("test-report")
+def test_report(out: Path = Path("docs/results/test_report.md"), main_run: str = "", catboost_run: str = "", transfer_run: str = "",
+                seed: int = 17) -> None:
+    """Report of the locked test of the core (needs the runs made with --split test after the tag)."""
+    from csr.modules.adoption.report_test import build, find_run, render
+
+    pick = lambda name, model, arm: (ROOT / "artifacts" / "runs" / name) if name else find_run(OUT, model, arm, "S3", seed)
+    main, cb, tr = pick(main_run, "lgbm", "q6_all_tab_trans"), pick(catboost_run, "catboost", "q5_all_tab"), pick(transfer_run, "lgbm", "t_add_retail")
+    if main is None:
+        raise typer.BadParameter("no run made with --split test found for the main ladder")
+    res = build(OUT, main, cb, tr)
+    (OUT / "artifacts" / "m2b").mkdir(parents=True, exist_ok=True)
+    (OUT / "artifacts" / "m2b" / "test_summary.json").write_text(json.dumps(res, indent=1, default=float))
+    (OUT / out).parent.mkdir(parents=True, exist_ok=True)
+    (OUT / out).write_text(_with_conclusion("test") + render(res))
+    typer.echo(render(res))
+
+
 @adoption.command("naive-comparator")
 def naive_comparator(
     run: str = "20261129-140148_a1-ladder-s3_96808d5",
@@ -682,6 +700,7 @@ def run(
     ),
     model: str = typer.Option("lgbm", help="lgbm | lr | catboost"),
     strata: bool = typer.Option(True, help="activity-decile and source-history strata in the bootstrap"),
+    new_user_day: int = typer.Option(0, help="amendment A2: also report strata old/new users by first_ts < / >= this day (1196); 0 = off"),
 ) -> None:
     """Ladder (Q0 + LightGBM arms) on ``split`` and the export of its scores."""
     import time
@@ -735,6 +754,7 @@ def run(
         users=users,
         model=model,
         strata=strata,
+        new_user_day=new_user_day or None,
     )
     record_stage(run_dir, "ladder", time.perf_counter() - t0, tier=tier)
     scored = res.pop("_scored")
@@ -917,12 +937,12 @@ def r_index(scope: str = "dev") -> None:
 
 
 @replication.command("samples")
-def r_samples(split: str = "train,val") -> None:
+def r_samples(split: str = "train,val", scope: str = typer.Option("dev", help="full: the test origins (needs the tag and `replication index --scope full`)")) -> None:
     from csr.modules.replication import experiment as X
 
     p = _rpaths()
-    st = X.run_samples(p, _rsplit(split))
-    (p.processed / "samples_stats.json").write_text(json.dumps(st, indent=1))
+    st = X.run_samples(p, _rsplit(split), scope)
+    (p.processed / ("samples_stats.json" if scope == "dev" else f"samples_stats_{scope}.json")).write_text(json.dumps(st, indent=1))
     for r in st:
         typer.echo(json.dumps(r))
 
@@ -953,6 +973,26 @@ def r_run(n_trials: int = 50, n_boot: int = 1000, out: Path = Path("artifacts/m2
     from csr.modules.replication import experiment as X
 
     res = X.run_val(_rpaths(), (17, 23, 42), n_trials, n_boot, OUT / out)
+    typer.echo(json.dumps({"primary": res["primary"], "r_by_seed": res["r_by_seed"]}, indent=1, default=float))
+
+
+@replication.command("params")
+def r_params(n_trials: int = 50, out: Path = Path("artifacts/m2b/sber_params.json")) -> None:
+    """Re-derive and save the tuned parameters of R1 / R5 (train origins only; same seed and trials as R-val)."""
+    from csr.modules.replication import experiment as X
+
+    res = X.tune_params(_rpaths(), n_trials, OUT / out)
+    typer.echo(json.dumps(res["tuning"], indent=1, default=float))
+
+
+@replication.command("test")
+def r_test(split: str = "test", params: Path = Path("artifacts/m2b/sber_params.json"), n_boot: int = 1000,
+           out: Path = Path("artifacts/m2b/sber_test.json")) -> None:
+    """R1 -> R5 with the locked parameters. split=test needs the tag a1-prereg; split=val is the reproduction check (no tuning in either)."""
+    from csr.modules.replication import experiment as X
+
+    _rsplit(split)  # refuses test before the tag
+    res = X.run_scored(_rpaths(), params, split, (17, 23, 42), n_boot, OUT / out)
     typer.echo(json.dumps({"primary": res["primary"], "r_by_seed": res["r_by_seed"]}, indent=1, default=float))
 
 

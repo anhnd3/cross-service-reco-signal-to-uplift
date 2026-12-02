@@ -96,7 +96,7 @@ The core (sections 1 to 7) is tagged and tested once without waiting for the ext
 
 ## 9. Artifacts locked at the tag
 
-The test uses these files through `--params`; their sha256 is part of the registration. (`FILL AT TAG` entries are computed when the commit is made.)
+The test uses these files through `--params` (the replication through `--params` of `csr replication test`); their sha256 is part of the registration and is checked by `sha256sum -c docs/prereg/locked_artifacts.sha256` before the test starts. The `artifacts/` directory is not under git, so these hashes, not the files, are what the tag locks; the files are backed up outside the repository.
 
 | File | sha256 |
 | --- | --- |
@@ -104,7 +104,8 @@ The test uses these files through `--params`; their sha256 is part of the regist
 | `artifacts/m2b/tuned_params_m2c.json` (transfer arms) | `3dd129dd7ec7a0e5449e19843f9d93f91ca9adf779e9e7a02b2784e84e72c560` |
 | `artifacts/m2b/tuned_params_cb.json` (CatBoost) | `f4005e84b5b5aecf563b8b8ef9b2d699957295649cfe560b68c088653a0b70b7` |
 | `artifacts/m2b/trackm_tuned/gru_tuned_params.json` (GRU) | `3f20d914d6bc06503375fc24ae39c331b7fa99dbd8573900e92611c59c93c88b` |
-| `artifacts/m2b/sber_val.json` (replication: tuned parameters and the val result) | `1f5ff765033c1f291a0217e02d5e87e7cb6253f001da638e89380006aaa4ed2e` |
+| `artifacts/m2b/sber_params.json` (replication: tuned parameters of R1 and R5, re-derived from the train origins with the seed and trials of R-val; its `tuning` equals the one stored in `sber_val.json`, and `csr replication test --split val` reproduces r = +1.165% bit for bit) | `4f0c09fdb67d7c80e8cc6321e15b24ac3e652c78ccf4afe69e4fc8b04bb5e2fa` |
+| `artifacts/m2b/sber_val.json` (the val result of the replication) | `1f5ff765033c1f291a0217e02d5e87e7cb6253f001da638e89380006aaa4ed2e` |
 
 Feature registry hash `29c4d79770c3`, vocabulary hash `f88dbbc8647f`, label hashes A1 `1fd898bce1fe`, B1 `19b56612f05d`, B2 `48c971a25030`. Torch 2.11.0 + cu128 for the GRU.
 

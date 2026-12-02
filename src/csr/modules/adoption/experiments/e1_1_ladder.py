@@ -25,6 +25,7 @@ from csr.core.models import cboost, lgbm, linear
 from csr.modules.adoption.config_a1 import A1Config
 from csr.modules.adoption.features import registry as R
 from csr.modules.adoption.pipeline import load_arm
+from csr.core.time.windows import DAY_US
 from csr.modules.adoption.store import Store
 
 BASELINES = ("q0_global_pop", "q0_cohort_pop", "q0_frequency", "q0_recency", "q0_target_engagement")
@@ -106,6 +107,7 @@ def run_ladder(
     threads: int = 8,
     model: str = "lgbm",
     strata: bool = True,
+    new_user_day: int | None = None,
 ) -> dict:
     cal = cfg.cal
     ev_origins = list(getattr(cal, eval_split))
@@ -229,9 +231,10 @@ def run_ladder(
         df = meta_ev.with_columns([pl.Series(f"s_{k}", v) for k, v in scores.items()]).with_columns(
             pl.col("outcome_id").alias("target"), pl.col("y_strict").alias("y")
         )
-        res["outcomes"][oid]["effects"] = effects(
-            df, list(scores), n_boot, seed, threads, strata_masks(x_ev2, cols2) if strata else None
-        )
+        sm = strata_masks(x_ev2, cols2) if strata else {}
+        if new_user_day is not None:  # amendment A2: users first seen before / from this day (first_event index, no outcome)
+            sm.update(first_seen_masks(store, meta_ev, new_user_day))
+        res["outcomes"][oid]["effects"] = effects(df, list(scores), n_boot, seed, threads, sm or None)
         scored_all.append(df)
     res["_scored"] = pl.concat(scored_all, how="diagonal_relaxed")
     holm_families(res)
@@ -286,6 +289,14 @@ def strata_masks(x: np.ndarray, cols: list[str]) -> dict[str, np.ndarray]:
     out = {f"dec{d + 1:02d}": dec == d for d in range(len(edges) + 1)}
     out["nosrc"], out["hassrc"] = src == 0, src > 0
     return out
+
+
+def first_seen_masks(store: Store, meta: pl.DataFrame, day: int) -> dict[str, np.ndarray]:
+    """Amendment A2: ``old_users`` (first_ts < day) and ``new_users`` (first_ts >= day), from the first_event index."""
+    fe = pl.read_parquet(store.index_dir / "first_event.parquet", columns=["user_id", "first_ts"])
+    j = meta.select("user_id").join(fe, on="user_id", how="left")
+    new = (j["first_ts"].fill_null(0) >= day * DAY_US).to_numpy()
+    return {"old_users": ~new, "new_users": new}
 
 
 def effects(
