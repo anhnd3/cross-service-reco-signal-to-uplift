@@ -716,6 +716,30 @@ def x1_hybrid(kind: str = "sasrec", tier_train: str = "S2", tier_eval: str = "S3
     finish_run(rd)
 
 
+@adoption.command("x2")
+def x2(split: str = "val", outcomes: str = "A1,B1,B2", n_boot: int = 200, params: Path = Path("artifacts/m2b/tuned_params.json"), main_preds: Path | None = None,
+       report: Path | None = None, seed: int = 17, tier_train: str = "S2", tier_eval: str = "S3") -> None:
+    """X2 (descriptive): grouped permutation importance, TreeSHAP by group, bridge table, re-ranking and recency of Q5 vs Q2; CPU. ``--split test`` only after the tag."""
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments.x2 import run_x2
+    from csr.modules.adoption.report_test import find_run
+    from csr.modules.adoption.report_x2 import render
+
+    _splits(split, "dev")
+    cfg, s = a1_config(A1_CFG), _store()
+    tuned = json.loads((OUT / params).read_text())["params"]
+    if main_preds is None:
+        main_preds = (find_run(OUT, "lgbm", "q5_all_tab") / "preds.parquet") if split == "test" else Path("artifacts/runs/20261129-140148_a1-ladder-s3_96808d5/preds.parquet")
+    res = {}
+    for oid in outcomes.split(","):
+        res[oid] = run_x2(s, cfg, oid, split, tuned.get(f"{oid}/q5_all_tab"), OUT / main_preds if not main_preds.is_absolute() else main_preds, seed, 0.1, n_boot, log=typer.echo, tier_train=tier_train, tier_eval=tier_eval)
+    (OUT / "artifacts" / "m2b" / f"x2_{split}.json").write_text(json.dumps(res, indent=1, default=float))
+    rp = report or Path(f"docs/results/x2_{split}_report.md")
+    (OUT / rp).parent.mkdir(parents=True, exist_ok=True)
+    (OUT / rp).write_text(render(res, split))
+    typer.echo(f"report: {rp}")
+
+
 @adoption.command("e17-report")
 def e17_report(split: str = "val", report: Path = Path("docs/results/e17_report.md")) -> None:
     """E1.7 table: Q2 -> Q5 under the sensitivity calendars, E-retro and the refit with val (reads the runs; nothing is recomputed)."""
