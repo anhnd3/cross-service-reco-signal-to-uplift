@@ -40,7 +40,7 @@ stage() {
   done
   echo "exit $rc, see $D/$name.log: $(grep -E '^[A-Za-z]*(Error|Exception)|Error:' "$D/$name.log" | tail -1)" > "$D/$name.failed"
 }
-G=$D/trackm/gru_tuned_params.json
+G=$D/trackm_tuned/gru_tuned_params.json   # the file whose sha256 is locked at the tag
 stage m01_lgbm_ref_test "" -- uv run csr adoption trackm-lgbm --tier S2 --outcomes A1,B1,B2 --seed 17 --split test --out $T
 stage m02_gru_test "" -- uv run csr adoption trackm-gru --tier S2 --outcomes A1,B1,B2 --seeds 17 --variants gru --params $G --require-cuda --split test --out $T
 stage m03_hybrid_test "m01_lgbm_ref_test" -- uv run csr adoption trackm-hybrid --tier S2 --outcome A1 --seed 17 --n-boot 1000 --params $G --require-cuda --split test --out $T
