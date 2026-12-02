@@ -108,7 +108,11 @@ def run_ladder(
     model: str = "lgbm",
     strata: bool = True,
     new_user_day: int | None = None,
+    refit_val: bool = False,
 ) -> dict:
+    import os
+
+    assert not refit_val or eval_split == "test" or os.environ.get("CSR_SMOKE"), "--refit-val trains on the val origins: only meaningful on the test (smoke excepted)"
     cal = cfg.cal
     ev_origins = list(getattr(cal, eval_split))
     ev_origins = [o for o in ev_origins if cfg.split_of(o) == eval_split]
@@ -163,7 +167,15 @@ def run_ladder(
             extra: dict = {}
             if model == "lgbm":
                 fit = lgbm.fit_early_stop(x_tr[it], y_tr[it], x_tr[iv], y_tr[iv], seed, prm, o_iv)
-                b = lgbm.refit(x_tr[keep], y_tr[keep], fit.best_round, seed, prm)
+                if refit_val:  # E1.7 sensitivity: same parameters and rounds, refit on the train and the val origins (prereg section 3 item 5)
+                    v_o = [o for o in cal.val if cfg.split_of(o) == "val"]
+                    m_a, x_a, _ = load_arm(store, cfg, tier, oid, list(cal.train) + v_o, arm, neg_w, seed, tuple(cal.inner_val))
+                    y_a = m_a["y_strict"].to_numpy()
+                    keep_a = ~m_a["origin"].is_in(list(cal.inner_val)).to_numpy() | lgbm.negative_mask(y_a, neg_w, seed)
+                    b = lgbm.refit(x_a[keep_a], y_a[keep_a], fit.best_round, seed, prm)
+                    del x_a
+                else:
+                    b = lgbm.refit(x_tr[keep], y_tr[keep], fit.best_round, seed, prm)
                 scores[arm] = lgbm.predict_logit(b, x_ev)
                 if arm == "q5_all_tab":
                     scores.update(source_controls(b, x_ev, cols, meta_ev["origin"].to_numpy(), seed))

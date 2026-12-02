@@ -82,8 +82,11 @@ def _samples(store, cfg, tier, oid, origins, neg_w, seed, full_origins) -> pl.Da
     return pl.concat(out)
 
 
+EVAL_SPLIT = "val"  # set to "test" only by the test commands (after the tag); the label code refuses the locked window before it
+
+
 def _origins(cfg: A1Config) -> tuple[list[int], list[int]]:
-    return list(cfg.cal.train), [o for o in cfg.cal.val if cfg.split_of(o) == "val"]
+    return list(cfg.cal.train), [o for o in getattr(cfg.cal, EVAL_SPLIT) if cfg.split_of(o) == EVAL_SPLIT]
 
 
 def prepare(store: Store, cfg: A1Config, tier: str, oid: str, seed: int = 17, scope: str = "all", shuffle: bool = False, neg_w: float = 0.1,

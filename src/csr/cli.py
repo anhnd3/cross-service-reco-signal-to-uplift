@@ -509,14 +509,17 @@ TM_DIR = Path("artifacts/m2b/trackm")
 
 @adoption.command("trackm-lgbm")
 def trackm_lgbm(tier: str = "S2", outcomes: str = "A1,B1,B2", seed: int = 17, neg_w: float = 0.1,
-                arms: str = "q2_act_tgt,q5_all_tab,q6_all_tab_trans", out: Path = TM_DIR) -> None:
-    """LightGBM Q2 / Q5 / Q6 (pilot protocol) on the rows that the GRU is scored on (val only): the reference of gate G2d."""
+                arms: str = "q2_act_tgt,q5_all_tab,q6_all_tab_trans", out: Path = TM_DIR, split: str = "val") -> None:
+    """LightGBM Q2 / Q5 / Q6 (pilot protocol) on the rows that the GRU is scored on (val; ``--split test`` only after the tag): the reference of gate G2d."""
     from csr.core.runs import finish_run
     from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments import track_m
     from csr.modules.adoption.experiments.track_m import run_lgbm_arms
 
+    track_m.EVAL_SPLIT = split
+
     cfg, s = a1_config(A1_CFG), _store()
-    rd = _tm_run("a1-trackm-lgbm", {"tier": tier, "arms": arms, "neg_w": neg_w}, seed)
+    rd = _tm_run("a1-trackm-lgbm", {"tier": tier, "arms": arms, "neg_w": neg_w, "split": split}, seed)
     for oid in outcomes.split(","):
         r = run_lgbm_arms(s, cfg, tier, oid, tuple(arms.split(",")), seed, neg_w, OUT / out)
         (OUT / out / f"lgbm_{oid}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
@@ -527,14 +530,16 @@ def trackm_lgbm(tier: str = "S2", outcomes: str = "A1,B1,B2", seed: int = 17, ne
 @adoption.command("trackm-gru")
 def trackm_gru(tier: str = "S2", outcomes: str = "A1,B1,B2", seeds: str = "17", variants: str = "gru,gru_tgt,gru_shuf",
                neg_w: float = 0.1, max_epochs: int = 12, out: Path = TM_DIR, params: Path | None = None,
-               require_cuda: bool = False) -> None:
-    """GRU + head (val only). Variants: gru (all domains), gru_tgt (E1.11 target domain only), gru_shuf (E1.6b shuffled order)."""
+               require_cuda: bool = False, split: str = "val") -> None:
+    """GRU + head (val; ``--split test`` only after the tag, descriptive). Variants: gru (all domains), gru_tgt (E1.11 target domain only), gru_shuf (E1.6b shuffled order)."""
     from csr.core.models.gru import GRUParams
     from csr.core.runs import finish_run, record_stage
     from csr.modules.adoption.config_a1 import a1_config
     from csr.core.models import gru as G
+    from csr.modules.adoption.experiments import track_m
     from csr.modules.adoption.experiments.track_m import SeqSource, load_params, run_gru
 
+    track_m.EVAL_SPLIT = split
     if require_cuda:
         G.require_cuda()
     cfg, s = a1_config(A1_CFG), _store()
@@ -542,7 +547,7 @@ def trackm_gru(tier: str = "S2", outcomes: str = "A1,B1,B2", seeds: str = "17", 
     (OUT / out).mkdir(parents=True, exist_ok=True)
     for seed in (int(x) for x in seeds.split(",")):
         rd = _tm_run("a1-trackm-gru", {"tier": tier, "variants": variants, "neg_w": neg_w, "params_file": str(params) if params else None,
-                                       "max_epochs": max_epochs}, seed)
+                                       "max_epochs": max_epochs, "split": split}, seed)
         for oid in outcomes.split(","):
             p = load_params(params, oid) if params else GRUParams(max_epochs=max_epochs)
             for v in variants.split(","):
@@ -577,17 +582,19 @@ def trackm_gru_tune(tier: str = "S2", outcomes: str = "A1,B1,B2", budget_h: floa
 
 @adoption.command("trackm-hybrid")
 def trackm_hybrid(tier: str = "S2", outcome: str = "A1", seed: int = 17, k_blocks: int = 3, n_boot: int = 1000, neg_w: float = 0.1,
-                  out: Path = TM_DIR, params: Path | None = None, require_cuda: bool = False) -> None:
+                  out: Path = TM_DIR, params: Path | None = None, require_cuda: bool = False, split: str = "val") -> None:
     """E1.12 hybrid: Q6 + GRU representation, temporal cross-fitting vs in-sample control, late fusion weight chosen on val."""
     from csr.core.runs import finish_run
     from csr.modules.adoption.config_a1 import a1_config
     from csr.core.models import gru as G
+    from csr.modules.adoption.experiments import track_m
     from csr.modules.adoption.experiments.track_m import SeqSource, load_params, run_hybrid
 
+    track_m.EVAL_SPLIT = split
     if require_cuda:
         G.require_cuda()
     cfg, s = a1_config(A1_CFG), _store()
-    rd = _tm_run("a1-trackm-hybrid", {"tier": tier, "k_blocks": k_blocks, "neg_w": neg_w, "params_file": str(params) if params else None}, seed)
+    rd = _tm_run("a1-trackm-hybrid", {"tier": tier, "k_blocks": k_blocks, "neg_w": neg_w, "params_file": str(params) if params else None, "split": split}, seed)
     r = run_hybrid(s, cfg, tier, outcome, seed, k_blocks, neg_w, n_boot, load_params(params, outcome) if params else None, SeqSource(s, cfg, tier), OUT / out)
     (OUT / out).mkdir(parents=True, exist_ok=True)
     (OUT / out / f"hybrid_{outcome}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
@@ -709,6 +716,19 @@ def x1_hybrid(kind: str = "sasrec", tier_train: str = "S2", tier_eval: str = "S3
     finish_run(rd)
 
 
+@adoption.command("e17-report")
+def e17_report(split: str = "val", report: Path = Path("docs/results/e17_report.md")) -> None:
+    """E1.7 table: Q2 -> Q5 under the sensitivity calendars, E-retro and the refit with val (reads the runs; nothing is recomputed)."""
+    from csr.modules.adoption.report_e17 import build, render
+
+    res = build(OUT, split)
+    (OUT / report).parent.mkdir(parents=True, exist_ok=True)
+    txt = render(res)
+    (OUT / report).write_text(txt)
+    (OUT / "artifacts" / "m2b" / f"e17_summary_{split}.json").write_text(json.dumps(res, indent=1, default=float))
+    typer.echo(txt)
+
+
 @adoption.command("x1-report")
 def x1_report(outcomes: str = "A1,B1,B2", seed: int = 17, seeds: str = "17,23,42", n_boot: int = 1000, d: Path = TM_DIR / "x1",
               main_preds: Path = Path("artifacts/runs/20261129-140148_a1-ladder-s3_96808d5/preds.parquet"), report: Path = Path("docs/results/x1_report.md")) -> None:
@@ -725,11 +745,11 @@ def x1_report(outcomes: str = "A1,B1,B2", seed: int = 17, seeds: str = "17,23,42
 
 @adoption.command("trackm-report")
 def trackm_report(outcomes: str = "A1,B1,B2", seed: int = 17, n_boot: int = 1000, d: Path = TM_DIR,
-                  report: Path = Path("docs/results/trackm_report.md")) -> None:
+                  report: Path = Path("docs/results/trackm_report.md"), split: str = "val") -> None:
     """Track M Tier 1 table (val) and gate G2d."""
     from csr.modules.adoption.report_trackm import build, collect_gpu, render, seed_ap
 
-    res = build(OUT / d, outcomes.split(","), seed, n_boot)
+    res = build(OUT / d, outcomes.split(","), seed, n_boot, split)
     res_seed = seed_ap(OUT / d, outcomes.split(","))
     (OUT / d / f"trackm_summary_s{seed}.json").write_text(json.dumps(res, indent=1, default=float))
     res["seed_ap"] = res_seed
@@ -829,6 +849,7 @@ def run(
     model: str = typer.Option("lgbm", help="lgbm | lr | catboost"),
     strata: bool = typer.Option(True, help="activity-decile and source-history strata in the bootstrap"),
     new_user_day: int = typer.Option(0, help="amendment A2: also report strata old/new users by first_ts < / >= this day (1196); 0 = off"),
+    refit_val: bool = typer.Option(False, help="E1.7 sensitivity: same params and rounds, refit on the train and the val origins"),
 ) -> None:
     """Ladder (Q0 + LightGBM arms) on ``split`` and the export of its scores."""
     import time
@@ -855,6 +876,7 @@ def run(
                 "neg_w": neg_w,
                 "params": str(params) if params else None,
                 "params_sha256": file_sha256(params) if params else None,
+                "refit_val": refit_val,
             },
         },
         seed=seed,
@@ -883,6 +905,7 @@ def run(
         model=model,
         strata=strata,
         new_user_day=new_user_day or None,
+        refit_val=refit_val,
     )
     record_stage(run_dir, "ladder", time.perf_counter() - t0, tier=tier)
     scored = res.pop("_scored")

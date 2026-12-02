@@ -1,0 +1,4 @@
+# E1.7 sensitivity calendar B90 (prereg section 3 item 5). Tuned parameters of the main calendar are reused; calendar produced and validated by calendar_a1.
+extends: e1_1_ladder.yaml
+calendar: B90
+windows: {W_days: 60, B_days: 90, H_days: 14, g_hours: 12, confirmed: {rule: second_outcome_ge_24h, horizon_days: 28}}

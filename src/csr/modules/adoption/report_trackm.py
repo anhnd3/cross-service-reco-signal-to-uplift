@@ -33,8 +33,8 @@ def _load(d: Path, oid: str, seed: int) -> pl.DataFrame | None:
     return df.with_columns(pl.lit(oid).alias("target"))
 
 
-def build(d: Path, outcomes: list[str], seed: int, n_boot: int) -> dict:
-    res: dict = {"seed": seed, "n_boot": n_boot, "delta_min": DELTA_MIN, "outcomes": {}}
+def build(d: Path, outcomes: list[str], seed: int, n_boot: int, split: str = "val") -> dict:
+    res: dict = {"split": split, "seed": seed, "n_boot": n_boot, "delta_min": DELTA_MIN, "outcomes": {}}
     for oid in outcomes:
         df = _load(d, oid, seed)
         if df is None:
@@ -99,7 +99,10 @@ def _f(x: dict | None) -> str:
 
 
 def render(res: dict, gpu: list[dict] | None = None) -> str:
-    L = [f"# Track M Tier 1 on val: GRU / hybrid vs LightGBM Q6 (seed {res['seed']}, {res['n_boot']} paired user-cluster replicates)\n"]
+    test = res.get("split") == "test"
+    L = [f"# Track M Tier 1 on {'the LOCKED TEST (descriptive, no gate)' if test else 'val'}: GRU / hybrid vs LightGBM Q6 (seed {res['seed']}, {res['n_boot']} paired user-cluster replicates)\n"]
+    if test:
+        L.append("Prereg section 5: Track M is scored once on the test with the parameters tuned on val; the result is descriptive. Gate G2d was decided on val and is not re-evaluated here.\n")
     L.append("S4 = the 20% subset of users of tier S2. Same samples, labels, calendar and history slice as Track Q. r = AP_arm / AP_Q6 - 1, 95% CI.\n")
     names = {"gru": "GRU", "gru_tgt": "GRU target only", "gru_shuf": "GRU shuffled", "hyb_cf": "LGBM Q6 + GRU repr. (cross-fitted)", "hyb_in": "LGBM Q6 + GRU repr. (in-sample control)", "fusion": "Late fusion"}
     L += ["| Outcome | positives | AP Q6 | " + " | ".join(names.values()) + " |", "| --- | --- | --- | " + " | ".join("---" for _ in names) + " |"]
@@ -109,12 +112,13 @@ def render(res: dict, gpu: list[dict] | None = None) -> str:
     for oid, o in res["outcomes"].items():
         L.append(f"| {oid} | {_f(o['lgbm_cross_domain'])} | {_f(o['gru_cross_domain'])} | {_f(o['gru_order'])} |")
     g = res["g2d"]
-    L += ["", f"## Gate G2d (delta_min = {res['delta_min']:.1%}): **{'passed' if g['pass'] else 'not passed'}**\n"]
-    L += [f"* {w}" for w in g["reasons"]] or ["* no outcome has r >= delta_min for the GRU or a hybrid, and no cross-domain gain with a different sign from LightGBM."]
-    L += ["", "| Outcome | best arm | r | delta rule | sign rule |", "| --- | --- | --- | --- | --- |"]
-    for oid, p in g["per_outcome"].items():
-        br = "n/a" if p["best_r"] is None else f"{p['best_r']:+.1%}"
-        L.append(f"| {oid} | {p['best_arm']} | {br} | {p['delta_rule']} | {p['sign_rule']} |")
+    if not test:
+        L += ["", f"## Gate G2d (delta_min = {res['delta_min']:.1%}): **{'passed' if g['pass'] else 'not passed'}**\n"]
+        L += [f"* {w}" for w in g["reasons"]] or ["* no outcome has r >= delta_min for the GRU or a hybrid, and no cross-domain gain with a different sign from LightGBM."]
+        L += ["", "| Outcome | best arm | r | delta rule | sign rule |", "| --- | --- | --- | --- | --- |"]
+        for oid, p in g["per_outcome"].items():
+            br = "n/a" if p["best_r"] is None else f"{p['best_r']:+.1%}"
+            L.append(f"| {oid} | {p['best_arm']} | {br} | {p['delta_rule']} | {p['sign_rule']} |")
     t = res.get("tuning")
     if t:
         L += ["", f"## GRU tuning (plan 27.3): {t['n_trials']} Optuna TPE trials per outcome, {t['gpu_hours_total']} of {t['budget_gpu_h']} GPU-hours, {t['device']}, torch {t['torch']} / CUDA {t['cuda']}\n",
