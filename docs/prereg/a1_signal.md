@@ -1,6 +1,6 @@
 # Pre-registration — Article 1 (Signal), DRAFT of 02/12/2026 (revised after plan 28)
 
-**Status: draft for reading. Not frozen, not tagged.** Frozen means: this file committed, then the tag `a1-prereg` on that commit, and only then `--split test` can run (the code refuses test and gap origins before the tag). After the test run only a dated entry under "Deviations" may be appended. Everything marked `FILL AT TAG` is a value that exists only at the moment of the tag.
+**Status: frozen at tag `a1-prereg` (2026-12-03).** Frozen means: this file committed, then the tag `a1-prereg` on that commit, and only then `--split test` can run (the code refuses test and gap origins before the tag). After the test run only a dated entry under "Deviations" may be appended. Everything marked `FILL AT TAG` is a value that exists only at the moment of the tag.
 
 - Commit sha at registration: the commit that the tag `a1-prereg` points to (`git rev-list -n 1 a1-prereg`)
 - Date: the date of that tag
