@@ -2,6 +2,7 @@
 # Shared by the lane scripts (sourced, never executed). Plan 31.3 / 32: per-stage markers, a lane-wide failure list, ALERT_<lane>.md, and the GPU re-queue of exit 137.
 # Needs (set by the caller): LANE (cpu|gpu), LIM (summed-RSS limit in GB for run_guarded), cwd = repository root. Optional: D (marker dir, default artifacts/m2b), LOG.
 #   stage NAME "DEP1 DEP2" -- command...   writes $D/NAME.{done,failed,time,log}; a failed stage skips only its dependents
+#   Optional per call: GPU_STAGE=1 (maintain the gpu_stage_active flag outside the gpu lane), NO_RETRY=1 (no automatic second attempt).
 #   lane_start / lane_finish               failure list, ALERT file, finish marker
 : "${LANE:=adhoc}"
 : "${LIM:=26}"
@@ -31,10 +32,10 @@ stage() {
   local rc attempt
   for attempt in 1 2; do
     echo "$(date +%T) start $name (attempt $attempt, limit ${LIM} GB)" | tee -a "$LOG"
-    [[ $LANE == gpu ]] && touch "$D/gpu_stage_active"
+    [[ $LANE == gpu || -n ${GPU_STAGE:-} ]] && touch "$D/gpu_stage_active"
     /usr/bin/time -v -o "$D/$name.time" python3 scripts/run_guarded.py --limit-gb "$LIM" -- "$@" > "$D/$name.log" 2>&1
     rc=$?
-    [[ $LANE == gpu ]] && rm -f "$D/gpu_stage_active"
+    [[ $LANE == gpu || -n ${GPU_STAGE:-} ]] && rm -f "$D/gpu_stage_active"
     if [[ $rc -eq 0 ]]; then touch "$D/$name.done"; echo "$(date +%T) done $name" | tee -a "$LOG"; return 0; fi
     echo "$(date +%T) $name exit $rc" | tee -a "$LOG"
     if [[ $rc -eq 137 && $LANE == gpu && -z ${REQUEUE_PASS:-} ]]; then
@@ -43,7 +44,7 @@ stage() {
       touch "$D/$name.requeue"; _requeue "$name" "$deps" -- "$@"
       lane_fail "$name" "exit 137 at ${LIM} GB, re-queued for the 28 GB pass"; return 0
     fi
-    [[ $rc -eq 137 ]] && break
+    [[ $rc -eq 137 || -n ${NO_RETRY:-} ]] && break   # NO_RETRY=1 (test-split stages in the serial queue): a failed run is never run a second time automatically
   done
   echo "exit $rc, see $D/$name.log: $(grep -E '^[A-Za-z]*(Error|Exception)|Error:' "$D/$name.log" | tail -1)" > "$D/$name.failed"
   lane_fail "$name" "exit $rc: $(cat "$D/$name.failed")"
