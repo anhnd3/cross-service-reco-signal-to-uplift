@@ -182,4 +182,14 @@ def render(res: dict) -> str:
     L += ["", "| run | GPU-h (fit + refit) | scoring s | peak GPU GB | concurrent |", "| --- | --- | --- | --- | --- |"]
     for r in c["runs"]:
         L.append(f"| {r['run']} | {r['gpu_hours']} | {r['score_s']} | {r['peak_gpu_gb']} | {r['concurrent']} |")
+    L += ["", "## Deviations and limitations of X1 (recorded here, not in the prereg file, which was frozen at the tag)\n",
+          "1. **Re-tuning after a loss of the first tuned parameters (03/12/2026).** The execution worktree was deleted by an automatic clean-up on 03/12 before the tuned parameters "
+          "(`x1_params_sasrec.json`, `x1_params_tabm.json`) were committed or backed up. No X1 result on val existed at that time: the four final stages (SASRec, TabM, hybrid, GRU-L) had been "
+          "killed by the 10 GB memory guard while loading the S3 scoring data, so the first tuning was not informed by any X1 score. SASRec and TabM were tuned again under exactly the protocol of "
+          "the implementation record (prereg section 8, commit a6feb09): same search spaces, Optuna TPE with seed 17, trial count derived once from the probe, caps proportional to the probe cost, "
+          "same budgets (SASRec 4.5 GPU-h, TabM 3 GPU-h), no budget was raised. The re-derived parameters can differ from the lost ones (GPU non-determinism), so the numbers of this report "
+          "are those of the second tuning.",
+          "2. **Tuning parity.** SASRec got about 8 trials per study under the cost rule (about 30 minutes per trial), against 50 trials for LightGBM and for TabM. This is a limitation of the "
+          "comparison, not corrected: the budget was not raised after seeing results. The number of trials actually done per study is in the tuning table above.",
+          "3. **Scoring in chunks (code only).** The S3 rows are scored in slices of 400,000 rows (token files reopened per slice) to stay inside the memory guard. Scores do not depend on the slicing."]
     return "\n".join(L) + "\n"
