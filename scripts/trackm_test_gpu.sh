@@ -18,28 +18,8 @@ for i in $(seq 1 720); do
 done
 [[ -f $D/e17_test_main_features.done ]] || { echo "S2 test features missing: trackm test not starting" | tee -a "$LOG"; exit 3; }
 
-stage() {
-  local name=$1 deps=$2; shift 3
-  [[ -f $D/$name.done ]] && return 0
-  for d in $deps; do
-    if [[ -f $D/$d.failed || ! -f $D/$d.done ]]; then
-      echo "skip $name: dependency $d not done" | tee -a "$LOG"; echo "dependency $d" > "$D/$name.failed"; return 0
-    fi
-  done
-  rm -f "$D/$name.failed"
-  local rc
-  for attempt in 1 2; do
-    echo "$(date +%T) start $name (attempt $attempt)" | tee -a "$LOG"
-    touch "$D/gpu_stage_active"
-    /usr/bin/time -v -o "$D/$name.time" python3 scripts/run_guarded.py --limit-gb $LIM -- "$@" > "$D/$name.log" 2>&1
-    rc=$?
-    rm -f "$D/gpu_stage_active"
-    if [[ $rc -eq 0 ]]; then touch "$D/$name.done"; echo "$(date +%T) done $name" | tee -a "$LOG"; return 0; fi
-    echo "$(date +%T) $name exit $rc" | tee -a "$LOG"
-    [[ $rc -eq 137 ]] && break
-  done
-  echo "exit $rc, see $D/$name.log: $(grep -E '^[A-Za-z]*(Error|Exception)|Error:' "$D/$name.log" | tail -1)" > "$D/$name.failed"
-}
+LANE=gpu; LIM=10
+source "$(dirname "$0")/lane_lib.sh"
 G=$D/trackm_tuned/gru_tuned_params.json   # the file whose sha256 is locked at the tag
 stage m01_lgbm_ref_test "" -- uv run csr adoption trackm-lgbm --tier S2 --outcomes A1,B1,B2 --seed 17 --split test --out $T
 stage m02_gru_test "" -- uv run csr adoption trackm-gru --tier S2 --outcomes A1,B1,B2 --seeds 17 --variants gru --params $G --require-cuda --split test --out $T

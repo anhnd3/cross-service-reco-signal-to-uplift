@@ -15,26 +15,8 @@ if [[ $SPLIT == test ]]; then
   sha256sum -c docs/prereg/locked_artifacts.sha256 > "$D/e17_locked_artifacts.log" 2>&1 || { echo "locked artifact hash mismatch: e17 test not starting" | tee -a "$LOG"; exit 2; }
 fi
 
-stage() {
-  local name=$1 deps=$2; shift 3
-  [[ -f $D/$name.done ]] && return 0
-  for d in $deps; do
-    if [[ -f $D/$d.failed || ! -f $D/$d.done ]]; then
-      echo "skip $name: dependency $d not done" | tee -a "$LOG"; echo "dependency $d" > "$D/$name.failed"; return 0
-    fi
-  done
-  rm -f "$D/$name.failed"
-  local rc
-  for attempt in 1 2; do
-    echo "$(date +%T) start $name (attempt $attempt)" | tee -a "$LOG"
-    /usr/bin/time -v -o "$D/$name.time" python3 scripts/run_guarded.py --limit-gb $LIM -- "$@" > "$D/$name.log" 2>&1
-    rc=$?
-    if [[ $rc -eq 0 ]]; then touch "$D/$name.done"; echo "$(date +%T) done $name" | tee -a "$LOG"; return 0; fi
-    echo "$(date +%T) $name exit $rc" | tee -a "$LOG"
-    [[ $rc -eq 137 ]] && break
-  done
-  echo "exit $rc, see $D/$name.log: $(grep -E '^[A-Za-z]*(Error|Exception)|Error:' "$D/$name.log" | tail -1)" > "$D/$name.failed"
-}
+LANE=cpu; LIM=26
+source "$(dirname "$0")/lane_lib.sh"
 
 if [[ $SPLIT == test ]]; then SPL="--split test --scope full"; else SPL="--split train,val"; fi
 RUNARGS="--tier S2 --outcomes A1,B1,B2 --arms q2_act_tgt,q5_all_tab --split $SPLIT --neg-w 0.1 --seed 17 --n-boot 1000 --params $P"

@@ -14,26 +14,8 @@ git tag --list a1-prereg | grep -q a1-prereg || { echo "tag a1-prereg missing: n
 sha256sum -c docs/prereg/locked_artifacts.sha256 > "$D/t00_locked_artifacts.log" 2>&1 || { echo "locked artifact hash mismatch: not starting (see $D/t00_locked_artifacts.log)" | tee -a "$LOG"; exit 2; }
 echo "$(date +%T) tag present, locked artifacts verified" | tee -a "$LOG"
 
-stage() {
-  local name=$1 deps=$2; shift 3
-  [[ -f $D/$name.done ]] && return 0
-  for d in $deps; do
-    if [[ -f $D/$d.failed || ! -f $D/$d.done ]]; then
-      echo "skip $name: dependency $d not done" | tee -a "$LOG"; echo "dependency $d" > "$D/$name.failed"; return 0
-    fi
-  done
-  rm -f "$D/$name.failed"
-  local rc
-  for attempt in 1 2; do
-    echo "$(date +%T) start $name (attempt $attempt)" | tee -a "$LOG"
-    /usr/bin/time -v -o "$D/$name.time" python3 scripts/run_guarded.py --limit-gb $LIM -- "$@" > "$D/$name.log" 2>&1
-    rc=$?
-    if [[ $rc -eq 0 ]]; then touch "$D/$name.done"; echo "$(date +%T) done $name" | tee -a "$LOG"; return 0; fi
-    echo "$(date +%T) $name exit $rc" | tee -a "$LOG"
-    [[ $rc -eq 137 ]] && break
-  done
-  echo "exit $rc, see $D/$name.log: $(grep -E '^[A-Za-z]*(Error|Exception)|Error:' "$D/$name.log" | tail -1)" > "$D/$name.failed"
-}
+LANE=cpu; LIM=26
+source "$(dirname "$0")/lane_lib.sh"
 
 A=q1_act,q2_act_tgt,q3_act_tgt_ntv,q4_act_tgt_srcvol,q5_all_tab,q6_all_tab_trans
 TR=q2_act_tgt,q5_all_tab,t_add_retail,t_add_marketplace,t_add_offers,t_loo_retail,t_loo_marketplace,t_loo_offers

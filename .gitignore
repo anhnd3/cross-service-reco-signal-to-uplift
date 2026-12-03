@@ -15,3 +15,4 @@ third_party/tecd/.cache/
 
 # Plan docs stay local + backed up on D (contain non-public notes, master plan risk S2)
 /docs/plan/
+/ALERT_*.md
