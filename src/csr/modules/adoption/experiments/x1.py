@@ -25,6 +25,8 @@ from csr.modules.adoption.experiments.track_m import SeqSource, _origins, _sampl
 from csr.modules.adoption.store import Store
 
 VARIANTS = ("all", "target", "shuffle")
+BUILD_CHUNK = 250_000  # rows gathered and written at a time when the token files are built
+SCORE_CHUNK = 400_000  # rows scored at a time on the eval tier (S3); each slice reopens the memory maps, so resident memory stays bounded (RSS counts mapped file pages)
 
 
 class Seqs:
@@ -78,24 +80,32 @@ def build_mm(store: Store, cfg: A1Config, tier: str, oid: str, kind: str, neg_w:
         meta = _samples(store, cfg, tier, oid, tr_o, neg_w, seed, iv_o) if kind == "train" else _samples(store, cfg, tier, oid, ev_o, 1.0, seed, ())
         d.mkdir(parents=True, exist_ok=True)
         n, L = meta.height, SQ.MAX_LEN
-        tok = np.lib.format.open_memmap(d / "tok.npy", "w+", np.uint8, (n, L))
-        dt = np.lib.format.open_memmap(d / "dt.npy", "w+", np.uint8, (n, L))
-        ln = np.lib.format.open_memmap(d / "ln.npy", "w+", np.int16, (n,))
+        for name, dtype, shape in (("tok", np.uint8, (n, L)), ("dt", np.uint8, (n, L)), ("ln", np.int16, (n,))):
+            np.lib.format.open_memmap(d / f"{name}.npy", "w+", dtype, shape).flush()  # sparse files, filled chunk by chunk below
         src = SeqSource(store, cfg, tier)
         org, uid = meta["origin"].to_numpy(), meta["user_id"].to_numpy()
         for day in np.unique(org):
             m = np.flatnonzero(org == day)  # contiguous: the samples are concatenated origin by origin
             b = SQ.cached_origin(store, cfg, tier, int(day), src.users(int(day)), SQ.MAX_LEN)
-            t, dd, nn = SQ.gather(b, uid[m])
-            tok[m[0] : m[-1] + 1], dt[m[0] : m[-1] + 1], ln[m[0] : m[-1] + 1] = t.astype(np.uint8), dd.astype(np.uint8), nn
-            del b, t, dd, nn
-        for a in (tok, dt, ln):
-            a.flush()
+            for lo in range(int(m[0]), int(m[-1]) + 1, BUILD_CHUNK):  # peak = the origin's cache (~2 GB at S3) + one chunk, not the whole origin twice
+                hi = min(lo + BUILD_CHUNK, int(m[-1]) + 1)
+                t, dd, nn = SQ.gather(b, uid[lo:hi])
+                for name, a in (("tok", t.astype(np.uint8)), ("dt", dd.astype(np.uint8)), ("ln", nn)):
+                    mm = np.load(d / f"{name}.npy", mmap_mode="r+")  # a fresh mapping per chunk: the written pages leave the resident set when it is closed
+                    mm[lo:hi] = a
+                    mm.flush()
+                    del mm
+                del t, dd, nn
+            del b
         meta.select("user_id", pl.col("origin").cast(pl.Int32), pl.col("y_strict").cast(pl.Int8).alias("y")).write_parquet(d / "meta.parquet")
         (d / "DONE").write_text("ok")
     meta = pl.read_parquet(d / "meta.parquet")
-    return {"meta": meta, "tok": np.load(d / "tok.npy", mmap_mode="r"), "dt": np.load(d / "dt.npy", mmap_mode="r"), "ln": np.load(d / "ln.npy", mmap_mode="r"),
-            "y": meta["y"].to_numpy().astype(np.int8), "org": meta["origin"].to_numpy(), "dir": d}
+    return {"meta": meta, **open_mm(d), "y": meta["y"].to_numpy().astype(np.int8), "org": meta["origin"].to_numpy(), "dir": d}
+
+
+def open_mm(d: Path) -> dict:
+    """Fresh read-only memory maps of one token directory (drop the result to release the mapped pages)."""
+    return {"tok": np.load(d / "tok.npy", mmap_mode="r"), "dt": np.load(d / "dt.npy", mmap_mode="r"), "ln": np.load(d / "ln.npy", mmap_mode="r")}
 
 
 class SeqData:
@@ -107,6 +117,7 @@ class SeqData:
         self.oid, self.variant, self.seed = oid, variant, seed
         keep = SQ.tgt_cells(cfg, cfg.outcomes[oid].domain)
         mk = lambda a: Seqs(a["tok"], a["dt"], a["ln"], seed=seed, keep_cells=keep).view("target" if variant == "target" else "all", variant == "shuffle", keep)
+        self.mk = mk
         self.tr = build_mm(store, cfg, tier_train, oid, "train", neg_w, seed)
         self.x_tr = mk(self.tr)
         self.y, self.org = self.tr["y"], self.tr["org"]
@@ -116,7 +127,19 @@ class SeqData:
         self.n_cells = len(cfg.vocab.cells)
         self.neg_w = neg_w
         self.ev = build_mm(store, cfg, tier_eval, oid, "eval", 1.0, seed) if tier_eval else None
-        self.x_ev = mk(self.ev) if self.ev else None
+        if self.ev:  # the eval token maps are not kept open: ``eval_chunks`` maps one slice at a time
+            for k in ("tok", "dt", "ln"):
+                del self.ev[k]
+
+    def eval_chunks(self, chunk: int | None = None):
+        """Yield ``(lo, hi, view)`` over the eval rows; the maps of the previous slice are closed before the next one is opened."""
+        chunk = chunk or SCORE_CHUNK
+        n = len(self.ev["y"])
+        for lo in range(0, n, chunk):
+            hi = min(lo + chunk, n)
+            a = open_mm(self.ev["dir"])
+            yield lo, hi, self.mk(a).take(np.arange(lo, hi))
+            del a
 
 
 def fit_probe_and_refit(d: SeqData, p: G.GRUParams, seed: int) -> tuple[G.FitGRU, "G.nn.Module", float]:
@@ -131,7 +154,7 @@ def run_seq(d: SeqData, p: G.GRUParams, seed: int, out_dir: Path | None, tag: st
     G.require_cuda()
     fit, model, t_refit = fit_probe_and_refit(d, p, seed)
     t0 = time.perf_counter()
-    logit = G.predict(model, d.x_ev, None, None, batch=512, amp=p.amp)
+    logit = score_seq_chunked(d, model, p, out_dir, f"preds_{tag}_{d.oid}_{d.variant}_s{seed}")
     t_score = time.perf_counter() - t0
     y_ev, o_ev = d.ev["y"], d.ev["org"]
     res = {"outcome": d.oid, "variant": d.variant, "tag": tag, "seed": seed, "kind": p.kind, "params": asdict(p), "n_train_rows": int(len(d.y)),
@@ -139,10 +162,40 @@ def run_seq(d: SeqData, p: G.GRUParams, seed: int, out_dir: Path | None, tag: st
            "ap_val": float(lgbm.macro_ap(y_ev, logit, o_ev)), "fit_s": round(fit.train_s, 1), "refit_s": round(t_refit, 1), "score_s": round(t_score, 1),
            "gpu_hours": round((fit.train_s + t_refit) / 3600, 4), "peak_gpu_gb": round(fit.peak_gpu_gb, 2), "concurrent": concurrent, **torch_info()}
     if out_dir is not None:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        pl.DataFrame({"user_id": d.ev["meta"]["user_id"], "origin": d.ev["meta"]["origin"], "y": y_ev, "logit": logit.astype(np.float64)}).write_parquet(
-            out_dir / f"preds_{tag}_{d.oid}_{d.variant}_s{seed}.parquet")
+        assemble_parts(out_dir, f"preds_{tag}_{d.oid}_{d.variant}_s{seed}")
     return res
+
+
+def score_seq_chunked(d: SeqData, model, p: G.GRUParams, out_dir: Path | None, stem: str) -> np.ndarray:
+    """Logits of all eval rows, one slice at a time; every slice is also written as ``<out>/.parts/<stem>/part-<k>.parquet`` (assembled by ``assemble_parts``)."""
+    logits = []
+    for k, (lo, hi, x) in enumerate(d.eval_chunks()):
+        lg = G.predict(model, x, None, None, batch=512, amp=p.amp).astype(np.float64)
+        logits.append(lg)
+        if out_dir is not None:
+            write_part(out_dir, stem, k, pl.DataFrame({"user_id": d.ev["meta"]["user_id"].slice(lo, hi - lo), "origin": d.ev["meta"]["origin"].slice(lo, hi - lo),
+                                                       "y": d.ev["y"][lo:hi], "logit": lg}))
+        del x
+    return np.concatenate(logits)
+
+
+def write_part(out_dir: Path, stem: str, k: int, df: pl.DataFrame) -> None:
+    pd_ = out_dir / ".parts" / stem
+    pd_.mkdir(parents=True, exist_ok=True)
+    df.write_parquet(pd_ / f"part-{k:04d}.parquet")
+
+
+def assemble_parts(out_dir: Path, stem: str) -> Path:
+    """Chunk files -> the final ``<stem>.parquet`` (a few columns, tens of MB); the chunk directory is removed."""
+    import shutil
+
+    pd_ = out_dir / ".parts" / stem
+    files = sorted(pd_.glob("part-*.parquet"))
+    assert files, f"no chunks written for {stem}"
+    path = out_dir / f"{stem}.parquet"
+    pl.concat([pl.read_parquet(f) for f in files]).write_parquet(path)
+    shutil.rmtree(pd_)
+    return path
 
 
 # ---------------------------------------------------------------- tuning (plan 27.3 generalised)
@@ -313,9 +366,16 @@ def run_tab(d: TabData, p, seed: int, out_dir: Path | None, tag: str = "tabm", c
     model, t_refit = TM.refit(d.x, d.y, keep, fit.best_epoch, seed, p)
     t0 = time.perf_counter()
     metas, logits = [], []
+    k = 0
     for m, x in d.eval_chunks():
-        metas.append(m.select("user_id", pl.col("origin").cast(pl.Int32), pl.col("y_strict").cast(pl.Int8).alias("y")))
-        logits.append(TM.predict(model, x).astype(np.float64))
+        for lo in range(0, m.height, SCORE_CHUNK):  # origin by origin, then slice by slice
+            part = m.slice(lo, SCORE_CHUNK).select("user_id", pl.col("origin").cast(pl.Int32), pl.col("y_strict").cast(pl.Int8).alias("y"))
+            lg = TM.predict(model, x[lo : lo + SCORE_CHUNK]).astype(np.float64)
+            metas.append(part)
+            logits.append(lg)
+            if out_dir is not None:
+                write_part(out_dir, f"preds_{tag}_{d.oid}_all_s{seed}", k, part.with_columns(pl.Series("logit", lg)))
+            k += 1
     t_score = time.perf_counter() - t0
     meta, logit = pl.concat(metas), np.concatenate(logits)
     y_ev, o_ev = meta["y"].to_numpy(), meta["origin"].to_numpy()
@@ -324,8 +384,7 @@ def run_tab(d: TabData, p, seed: int, out_dir: Path | None, tag: str = "tabm", c
            "fit_s": round(fit.train_s, 1), "refit_s": round(t_refit, 1), "score_s": round(t_score, 1), "gpu_hours": round((fit.train_s + t_refit) / 3600, 4),
            "peak_gpu_gb": round(fit.peak_gpu_gb, 2), "concurrent": concurrent, **torch_info()}
     if out_dir is not None:
-        out_dir.mkdir(parents=True, exist_ok=True)
-        meta.with_columns(pl.Series("logit", logit)).write_parquet(out_dir / f"preds_{tag}_{d.oid}_all_s{seed}.parquet")
+        assemble_parts(out_dir, f"preds_{tag}_{d.oid}_all_s{seed}")
     return res
 
 
@@ -393,24 +452,38 @@ def run_hybrid_x1(store: Store, cfg: A1Config, kind: str, p: G.GRUParams, oid: s
     grid = np.linspace(0, 1, 11)
     aps_iv = [lgbm.macro_ap(y[iv], (1 - w) * z(base_iv) + w * z(gru_iv), org[iv]) for w in grid]
     w_best = float(grid[int(np.argmax(aps_iv))])
-    # score S3 val, one origin at a time
-    out: dict[str, list] = {"user_id": [], "origin": [], "y": [], "s_q6s2": [], "s_seq": [], "s_hyb_cf": [], "s_hyb_in": []}
-    pos = 0
+    # score S3 val, one origin at a time and one slice of SCORE_CHUNK rows at a time (features of an S3 origin ~2 GB, hstack copies and token maps are per slice)
+    stem = f"preds_{tag}_{oid}_s{seed}"
+    pos, k = 0, 0
+    parts_dir = (out_dir or Path(".")) / ".parts" / stem
+    if parts_dir.exists():
+        import shutil
+
+        shutil.rmtree(parts_dir)
+    mem: list[pl.DataFrame] = []  # the scores are a handful of float columns (~250 MB at S3); the chunk files are what a killed run leaves behind
     for day in ev_o:
         m_ev, x_ev, _ = load_arm(store, cfg, tier_eval, oid, [day], HYBRID_ARM)
-        rows = np.arange(pos, pos + m_ev.height)
-        assert (m_ev["user_id"].to_numpy() == d.ev["meta"]["user_id"].to_numpy()[rows]).all(), "eval rows differ"
-        lg, e = G.predict(full, d.x_ev.take(rows), None, None, emb=True, amp=p.amp)
-        out["user_id"].append(m_ev["user_id"].to_numpy())
-        out["origin"].append(np.full(m_ev.height, day, np.int32))
-        out["y"].append(m_ev["y_strict"].to_numpy().astype(np.int8))
-        out["s_q6s2"].append(lgbm.predict_logit(b0, x_ev))
-        out["s_seq"].append(lg.astype(np.float64))
-        out["s_hyb_cf"].append(lgbm.predict_logit(b1, np.hstack([x_ev, e, lg[:, None]])))
-        out["s_hyb_in"].append(lgbm.predict_logit(b2, np.hstack([x_ev, e, lg[:, None]])))
+        uid_all = d.ev["meta"]["user_id"].to_numpy()
+        assert (m_ev["user_id"].to_numpy() == uid_all[pos : pos + m_ev.height]).all(), "eval rows differ"
+        for lo in range(0, m_ev.height, SCORE_CHUNK):
+            hi = min(lo + SCORE_CHUNK, m_ev.height)
+            a = open_mm(d.ev["dir"])
+            lg, e = G.predict(full, d.mk(a).take(np.arange(pos + lo, pos + hi)), None, None, emb=True, amp=p.amp)
+            del a
+            xs = x_ev[lo:hi]
+            part = pl.DataFrame({
+                "user_id": m_ev["user_id"].to_numpy()[lo:hi], "origin": np.full(hi - lo, day, np.int32), "y": m_ev["y_strict"].to_numpy()[lo:hi].astype(np.int8),
+                "s_q6s2": lgbm.predict_logit(b0, xs), "s_seq": lg.astype(np.float64),
+                "s_hyb_cf": lgbm.predict_logit(b1, np.hstack([xs, e, lg[:, None]])), "s_hyb_in": lgbm.predict_logit(b2, np.hstack([xs, e, lg[:, None]]))})
+            mem.append(part)
+            if out_dir is not None:
+                write_part(out_dir, stem, k, part)
+            k += 1
+            del e, xs
         pos += m_ev.height
-        del x_ev, e
-    df = pl.DataFrame({k: np.concatenate(v) for k, v in out.items()})
+        del x_ev
+    df = pl.concat(mem)
+    del mem
     fusion = (1 - w_best) * z(df["s_q6s2"].to_numpy()) + w_best * z(df["s_seq"].to_numpy())
     df = df.with_columns(pl.Series("s_fusion", fusion))
     res = {"outcome": oid, "kind": kind, "tag": tag, "seed": seed, "params": asdict(p), "k_blocks": k_blocks, "fusion_weight_seq": w_best, "fusion_weight_chosen_on": "inner_val",
@@ -419,5 +492,8 @@ def run_hybrid_x1(store: Store, cfg: A1Config, kind: str, p: G.GRUParams, oid: s
            "seq_s": round(t_gru, 1), "gpu_hours": round(t_gru / 3600, 4), "concurrent": concurrent, "n_eval_rows": df.height, "lgbm_params": lgbm_params, **torch_info()}
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
-        df.write_parquet(out_dir / f"preds_{tag}_{oid}_s{seed}.parquet")
+        df.write_parquet(out_dir / f"{stem}.parquet")  # with the fusion column; the chunk files are the raw scores
+        import shutil
+
+        shutil.rmtree(out_dir / ".parts" / stem, ignore_errors=True)
     return res

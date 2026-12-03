@@ -93,9 +93,27 @@ def build_origin(store: Store, cfg: A1Config, tier: str, day: int, users: pl.Dat
             parts.append(pack(tokenize(ev, ctx.c, cells), max_len))
     if not parts:
         return SeqBatch(np.empty(0, np.int64), np.empty((0, max_len), np.int16), np.empty((0, max_len), np.int8), np.empty(0, np.int16))
-    b = SeqBatch(*[np.concatenate([getattr(p, f) for p in parts]) for f in ("user_id", "tok", "dt", "length")])
-    o = np.argsort(b.user_id, kind="stable")
-    return SeqBatch(b.user_id[o], b.tok[o], b.dt[o], b.length[o])
+    return merge_sorted(parts, max_len)
+
+
+def merge_sorted(parts: list[SeqBatch], max_len: int) -> SeqBatch:
+    """Concatenate batches and order the rows by user_id (stable), identical to ``np.concatenate`` + ``argsort`` of the rows but with a bounded peak: the output is
+    allocated once and every part is released as soon as it is copied (the concatenate-then-reorder version holds three copies of an S3 origin, ~8 GB)."""
+    uid = np.concatenate([p.user_id for p in parts])
+    order = np.argsort(uid, kind="stable")
+    rank = np.empty(len(order), np.int64)
+    rank[order] = np.arange(len(order))
+    tok = np.empty((len(uid), max_len), np.int16)
+    dt = np.empty((len(uid), max_len), np.int8)
+    ln = np.empty(len(uid), np.int16)
+    off = 0
+    while parts:
+        q = parts.pop(0)
+        r = rank[off : off + len(q.user_id)]
+        tok[r], dt[r], ln[r] = q.tok, q.dt, q.length
+        off += len(q.user_id)
+        del q
+    return SeqBatch(uid[order], tok, dt, ln)
 
 
 def cached_origin(store: Store, cfg: A1Config, tier: str, day: int, users: pl.DataFrame, max_len: int = MAX_LEN) -> SeqBatch:
