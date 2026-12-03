@@ -37,9 +37,15 @@ def render(res: dict[str, dict], split: str) -> str:
         if "bridge_spearman" in r:
             s = r["bridge_spearman"]
             L.append(f"\nSpearman correlation between the lift ranking and the SHAP ranking over {s['n']} families: {s['rho']:+.2f} (p = {s['p']:.3f}).")
-        L += ["", "### Recency: naive users by the shortest window with a source event (reference: no source event in 60 days)\n", "| last source event within | n | rate | rate of the reference | lift [95% CI] |", "| --- | --- | --- | --- | --- |"]
+        ref = r.get("recency_reference")
+        L += ["", "### Recency: naive users by the shortest window with a source event (reference: last source event within 60 days, i.e. 30 to 60 days before the origin)\n",
+              "| last source event within | n | rate | rate of the reference | lift vs reference [95% CI] |", "| --- | --- | --- | --- | --- |"]
+        if ref:
+            L.append(f"| {ref['last_source_event_within_days']} d (reference) | {ref['n']:,} | {ref['rate']:.4f} | {ref['rate']:.4f} | 1.00 |")
         for b in r["recency"]:
             L.append(f"| {b['last_source_event_within_days']} d | {b['n1']:,} | {b['rate1']:.4f} | {b['rate0']:.4f} | {b['lift']:.2f} [{b['lo']:.2f}, {b['hi']:.2f}] |")
+        if ref:
+            L.append(f"\nNaive users with no source event in 60 days: {ref['n_no_source_event_60d']:,} users, {ref['pos_no_source_event_60d']} adopters (not used as a reference: a lift against zero adopters is undefined).")
         if r.get("rerank"):
             L += ["", "### Re-ranking: users in the top p% by Q5 and not by Q2 (moved in) vs in the top by Q2 and not by Q5 (moved out), tier S3\n",
                   "| top | cohort | overlap of the two top sets | moved in n | rate moved in | moved out n | rate moved out | ratio [95% CI] |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]

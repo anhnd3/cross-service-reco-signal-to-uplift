@@ -188,10 +188,13 @@ def run_x2(store: Store, cfg: A1Config, oid: str, split: str, params: dict | Non
         ii = [i for i, ww in src_cols if ww == w]
         rec = np.where((x[:, ii] > 0).any(1), o, rec)
     res["recency"] = []
-    base_grp = nv & (rec == 99)
-    for o in (1, 7, 30, 60):
+    # reference = the "<= 60 days" group (last source event 30 to 60 days before the origin): the "no source event in 60 days" group has no adopters (a lift against it is undefined)
+    base_grp = nv & (rec == 60)
+    res["recency_reference"] = {"last_source_event_within_days": 60, "n": int(base_grp.sum()), "pos": int((base_grp * y).sum()), "rate": float((base_grp * y).sum() / max(base_grp.sum(), 1)),
+                                "n_no_source_event_60d": int((nv & (rec == 99)).sum()), "pos_no_source_event_60d": int(((nv & (rec == 99)) * y).sum())}
+    for o in (1, 7, 30):
         gmask = nv & (rec == o)
-        if gmask.sum() >= 200:
+        if gmask.sum() >= 200 and base_grp.sum() >= 200:
             res["recency"].append({"last_source_event_within_days": o, **rate_ratio(inv, len(users), gmask, base_grp, y, n_boot, seed)})
     del x
 

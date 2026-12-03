@@ -24,3 +24,17 @@ def test_rate_ratio_and_user_clusters():
     y = (rng.random(n) < np.where(g1, 0.2, 0.05)).astype(np.int8)
     r = x2.rate_ratio(inv, inv.max() + 1, g1, ~g1, y, 100, 17)
     assert 2.5 < r["lift"] < 6 and r["lo"] < r["lift"] < r["hi"] and r["n1"] == g1.sum()
+
+
+def test_recency_table_uses_the_60_day_group_as_reference():
+    from csr.modules.adoption import report_x2
+
+    ci = {"r": -0.1, "r_lo": -0.2, "r_hi": 0.0}
+    m = ("all", "naive", "aware", "highintent")
+    sh = {"groups": {k: {"g": {"mean_abs": 0.1}} for k in m}, "source_shap_naive_minus_nonnaive": {"diff": 0.0, "lo": -0.1, "hi": 0.1, "note": "x"},
+          "families": {"naive": {"offers/view": {"mean_abs": 0.1, "mean": 0.0}}}}
+    res = {"A1": {"rows": 10, "positives": 2, "rounds": 5, "perm_importance": {k: {"g": ci} for k in m}, "shap": sh, "bridge": [],
+                  "recency_reference": {"last_source_event_within_days": 60, "n": 5000, "pos": 5, "rate": 0.001, "n_no_source_event_60d": 90000, "pos_no_source_event_60d": 0},
+                  "recency": [{"last_source_event_within_days": 1, "n1": 300, "rate1": 0.004, "rate0": 0.001, "lift": 4.0, "lo": 2.0, "hi": 7.0}]}}
+    txt = report_x2.render(res, "val")
+    assert "60 d (reference)" in txt and "4.00 [2.00, 7.00]" in txt and "0 adopters" in txt and "nan" not in txt.lower()
