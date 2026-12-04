@@ -23,8 +23,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-signal = ["optuna", "catboost", "kaggle", "lifelines"]
-seq = ["torch"]
+signal = ["optuna", "catboost", "kaggle", "lifelines", "xgboost", "pytabkit"]
+seq = ["torch", "tabicl"]
 cause = ["econml", "scikit-uplift"]
 allocate = ["ortools", "SALib"]
 track = ["mlflow"]

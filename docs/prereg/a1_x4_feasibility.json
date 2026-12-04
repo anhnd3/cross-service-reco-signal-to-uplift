@@ -1,0 +1,335 @@
+{
+ "note": "Synthetic data only (165 float columns, ~15% NaN, 0.5% positives); no metric computed. Raw output of scripts/x4_probe.py on 2026-12-04, RTX 5070 Ti 16 GB, torch 2.11.0+cu128, xgboost 3.4.1, pytabkit 1.8.0, tabicl 2.2.1.",
+ "xgb": {
+  "probe": "xgb",
+  "synthetic": true,
+  "n_feat": 165,
+  "pos_rate": 0.005,
+  "n_train": 1000000,
+  "no_metric_computed": true,
+  "xgboost": "3.4.1",
+  "build_cuda": [
+   13,
+   3
+  ],
+  "quantile_dmatrix_1M": {
+   "sec": 4.62,
+   "vram_peak_mib_over_baseline": 222.0,
+   "gpu_util_mean_pct": 0.1,
+   "gpu_util_max_pct": 1.0,
+   "host_peak_rss_gb": 1.84
+  },
+  "binary_logistic_1M_200r_depth8": {
+   "sec": 4.9,
+   "vram_peak_mib_over_baseline": 690.0,
+   "gpu_util_mean_pct": 81.6,
+   "gpu_util_max_pct": 92.0,
+   "host_peak_rss_gb": 1.94,
+   "rounds": 200,
+   "sec_per_round": 0.024
+  },
+  "predict_300k": {
+   "sec": 0.57,
+   "vram_peak_mib_over_baseline": 328.0,
+   "gpu_util_mean_pct": 21.5,
+   "gpu_util_max_pct": 43.0,
+   "host_peak_rss_gb": 2.25,
+   "rows_per_sec": 522407
+  },
+  "booster_device": "cuda:0",
+  "rank_map_group_origin_1M_100r": {
+   "sec": 11.47,
+   "vram_peak_mib_over_baseline": 460.0,
+   "gpu_util_mean_pct": 95.3,
+   "gpu_util_max_pct": 99.0,
+   "host_peak_rss_gb": 2.69,
+   "rounds": 100,
+   "sec_per_round": 0.115
+  },
+  "focal_custom_obj_1M_100r": {
+   "sec": 3.17,
+   "vram_peak_mib_over_baseline": 632.0,
+   "gpu_util_mean_pct": 64.6,
+   "gpu_util_max_pct": 96.0,
+   "host_peak_rss_gb": 3.54,
+   "rounds": 100,
+   "sec_per_round": 0.032
+  },
+  "per_cohort_333k_200r": {
+   "sec": 2.01,
+   "vram_peak_mib_over_baseline": 408.0,
+   "gpu_util_mean_pct": 70.6,
+   "gpu_util_max_pct": 84.0,
+   "host_peak_rss_gb": 3.54,
+   "rounds": 200,
+   "sec_per_round": 0.01
+  }
+ },
+ "kmeans": {
+  "probe": "kmeans",
+  "synthetic": true,
+  "n_feat": 165,
+  "pos_rate": 0.005,
+  "n_train": 1000000,
+  "no_metric_computed": true,
+  "kmeans_torch_k64_20it_1M": {
+   "sec": 3.97,
+   "vram_peak_mib_over_baseline": 650.0,
+   "gpu_util_mean_pct": 6.4,
+   "gpu_util_max_pct": 68.0,
+   "host_peak_rss_gb": 2.52,
+   "torch_peak_alloc_mib": 1922
+  }
+ },
+ "realmlp": {
+  "probe": "realmlp",
+  "synthetic": true,
+  "n_feat": 165,
+  "pos_rate": 0.005,
+  "n_train": 1000000,
+  "no_metric_computed": true,
+  "pytabkit": "1.8.0",
+  "realmlp_input_cols": 330,
+  "realmlp_td_s_fit_1M_1ep_bs1024": {
+   "sec": 20.65,
+   "vram_peak_mib_over_baseline": 7320.0,
+   "gpu_util_mean_pct": 4.5,
+   "gpu_util_max_pct": 79.0,
+   "host_peak_rss_gb": 7.05,
+   "sec_per_epoch_incl_setup": 20.7
+  },
+  "realmlp_td_s_fit_1M_10ep_bs1024": {
+   "sec": 38.77,
+   "vram_peak_mib_over_baseline": 8042.0,
+   "gpu_util_mean_pct": 12.6,
+   "gpu_util_max_pct": 66.0,
+   "host_peak_rss_gb": 7.73,
+   "sec_per_epoch_incl_setup": 3.9
+  },
+  "realmlp_td_s_fit_1M_30ep_bs1024": {
+   "sec": 81.98,
+   "vram_peak_mib_over_baseline": 4324.0,
+   "gpu_util_mean_pct": 16.7,
+   "gpu_util_max_pct": 100.0,
+   "host_peak_rss_gb": 7.74,
+   "sec_per_epoch_incl_setup": 2.7
+  },
+  "realmlp_predict_200k": {
+   "sec": 0.55,
+   "vram_peak_mib_over_baseline": 0.0,
+   "gpu_util_mean_pct": 4.5,
+   "gpu_util_max_pct": 9.0,
+   "host_peak_rss_gb": 7.74,
+   "rows_per_sec": 360373
+  },
+  "torch_peak_alloc_mib": 8040,
+  "device_param": "cuda"
+ },
+ "tabicl_no_cache_chunk5000_ctx25k_50k": {
+  "probe": "tabicl",
+  "synthetic": true,
+  "n_feat": 165,
+  "pos_rate": 0.005,
+  "n_train": 1000000,
+  "no_metric_computed": true,
+  "tabicl": "2.2.1",
+  "settings": {
+   "n_estimators": 4,
+   "batch_size": 1,
+   "kv_cache": "none",
+   "query_chunk": 5000,
+   "n_query": 10000
+  },
+  "ctx_25000": {
+   "fit": {
+    "sec": 3.52,
+    "vram_peak_mib_over_baseline": 342.0,
+    "gpu_util_mean_pct": 0.0,
+    "gpu_util_max_pct": 0.0,
+    "host_peak_rss_gb": 1.04
+   },
+   "predict": {
+    "sec": 13.55,
+    "vram_peak_mib_over_baseline": 13138.0,
+    "gpu_util_mean_pct": 74.8,
+    "gpu_util_max_pct": 100.0,
+    "host_peak_rss_gb": 1.76,
+    "rows_per_sec": 738.1
+   },
+   "torch_peak_alloc_mib": 10111,
+   "ok": true
+  },
+  "ctx_50000": {
+   "fit": {
+    "sec": 5.93,
+    "vram_peak_mib_over_baseline": 0.0,
+    "gpu_util_mean_pct": 0.3,
+    "gpu_util_max_pct": 5.0,
+    "host_peak_rss_gb": 1.87
+   },
+   "predict": {
+    "sec": 22.9,
+    "vram_peak_mib_over_baseline": 15544.0,
+    "gpu_util_mean_pct": 92.6,
+    "gpu_util_max_pct": 100.0,
+    "host_peak_rss_gb": 2.04,
+    "rows_per_sec": 436.6
+   },
+   "torch_peak_alloc_mib": 12259,
+   "ok": true
+  }
+ },
+ "tabicl_no_cache_chunk1000_ctx75k": {
+  "probe": "tabicl",
+  "synthetic": true,
+  "n_feat": 165,
+  "pos_rate": 0.005,
+  "n_train": 1000000,
+  "no_metric_computed": true,
+  "tabicl": "2.2.1",
+  "settings": {
+   "n_estimators": 4,
+   "batch_size": 1,
+   "kv_cache": "none",
+   "query_chunk": 1000,
+   "n_query": 4000
+  },
+  "ctx_75000": {
+   "fit": {
+    "sec": 8.78,
+    "vram_peak_mib_over_baseline": 342.0,
+    "gpu_util_mean_pct": 0.0,
+    "gpu_util_max_pct": 0.0,
+    "host_peak_rss_gb": 1.4
+   },
+   "predict": {
+    "sec": 89.3,
+    "vram_peak_mib_over_baseline": 15624.0,
+    "gpu_util_mean_pct": 90.9,
+    "gpu_util_max_pct": 100.0,
+    "host_peak_rss_gb": 2.07,
+    "rows_per_sec": 44.8
+   },
+   "torch_peak_alloc_mib": 14060,
+   "ok": true
+  }
+ },
+ "tabicl_kv_chunk5000_ctx10k_25k_50k": {
+  "probe": "tabicl",
+  "synthetic": true,
+  "n_feat": 165,
+  "pos_rate": 0.005,
+  "n_train": 1000000,
+  "no_metric_computed": true,
+  "tabicl": "2.2.1",
+  "settings": {
+   "n_estimators": 4,
+   "batch_size": 1,
+   "kv_cache": "kv",
+   "query_chunk": 5000,
+   "n_query": 20000
+  },
+  "ctx_10000": {
+   "fit": {
+    "sec": 5.07,
+    "vram_peak_mib_over_baseline": 8560.0,
+    "gpu_util_mean_pct": 31.4,
+    "gpu_util_max_pct": 95.0,
+    "host_peak_rss_gb": 1.6
+   },
+   "predict": {
+    "sec": 3.76,
+    "vram_peak_mib_over_baseline": 3326.0,
+    "gpu_util_mean_pct": 69.9,
+    "gpu_util_max_pct": 84.0,
+    "host_peak_rss_gb": 1.61,
+    "rows_per_sec": 5312.4
+   },
+   "torch_peak_alloc_mib": 6368,
+   "ok": true
+  },
+  "ctx_25000": {
+   "fit": {
+    "sec": 8.81,
+    "vram_peak_mib_over_baseline": 10332.0,
+    "gpu_util_mean_pct": 45.1,
+    "gpu_util_max_pct": 100.0,
+    "host_peak_rss_gb": 1.81
+   },
+   "predict": {
+    "sec": 4.38,
+    "vram_peak_mib_over_baseline": 2566.0,
+    "gpu_util_mean_pct": 78.9,
+    "gpu_util_max_pct": 87.0,
+    "host_peak_rss_gb": 1.81,
+    "rows_per_sec": 4565.8
+   },
+   "torch_peak_alloc_mib": 10519,
+   "ok": true
+  },
+  "ctx_50000": {
+   "fit": {
+    "sec": 16.39,
+    "vram_peak_mib_over_baseline": 11488.0,
+    "gpu_util_mean_pct": 59.6,
+    "gpu_util_max_pct": 100.0,
+    "host_peak_rss_gb": 2.02
+   },
+   "predict": {
+    "sec": 4.74,
+    "vram_peak_mib_over_baseline": 1134.0,
+    "gpu_util_mean_pct": 75.5,
+    "gpu_util_max_pct": 88.0,
+    "host_peak_rss_gb": 2.02,
+    "rows_per_sec": 4218.0
+   },
+   "torch_peak_alloc_mib": 13443,
+   "ok": true
+  }
+ },
+ "tabicl_kv_chunk5000_ctx75k": {
+  "probe": "tabicl",
+  "synthetic": true,
+  "n_feat": 165,
+  "pos_rate": 0.005,
+  "n_train": 1000000,
+  "no_metric_computed": true,
+  "tabicl": "2.2.1",
+  "settings": {
+   "n_estimators": 4,
+   "batch_size": 1,
+   "kv_cache": "kv",
+   "query_chunk": 5000,
+   "n_query": 20000
+  },
+  "ctx_75000": {
+   "fit": {
+    "sec": 33.03,
+    "vram_peak_mib_over_baseline": 15932.0,
+    "gpu_util_mean_pct": 51.9,
+    "gpu_util_max_pct": 100.0,
+    "host_peak_rss_gb": 13.34
+   },
+   "predict": {
+    "sec": 5.57,
+    "vram_peak_mib_over_baseline": 0.0,
+    "gpu_util_mean_pct": 83.5,
+    "gpu_util_max_pct": 99.0,
+    "host_peak_rss_gb": 13.34,
+    "rows_per_sec": 3588.2
+   },
+   "torch_peak_alloc_mib": 14763,
+   "ok": true
+  }
+ },
+ "tabicl_no_cache_chunk5000_ctx10k_unchunked_50k_query": {
+  "host_peak_rss_gb": 23.28,
+  "rows_per_sec": 2371,
+  "vram_peak_mib": 9640,
+  "note": "one predict call of 50k rows: host RSS 23 GB (offload of embeddings to CPU) -> chunking required"
+ },
+ "tabicl_failures": {
+  "ctx_100k_no_cache": "host RSS above 14 GB limit (killed by run_guarded; an earlier run reached 46 GB before the guard fired)",
+  "ctx_100k_kv_cache": "host RSS above 20 GB limit (killed)"
+ }
+}
