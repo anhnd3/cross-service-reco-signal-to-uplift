@@ -2,7 +2,7 @@
 # Shared by the lane scripts (sourced, never executed). Plan 31.3 / 32: per-stage markers, a lane-wide failure list, ALERT_<lane>.md, and the GPU re-queue of exit 137.
 # Needs (set by the caller): LANE (cpu|gpu), LIM (summed-RSS limit in GB for run_guarded), cwd = repository root. Optional: D (marker dir, default artifacts/m2b), LOG.
 #   stage NAME "DEP1 DEP2" -- command...   writes $D/NAME.{done,failed,time,log}; a failed stage skips only its dependents
-#   Optional per call: GPU_STAGE=1 (maintain the gpu_stage_active flag outside the gpu lane), NO_RETRY=1 (no automatic second attempt).
+#   Optional per call: GPU_STAGE=1 (maintain the gpu_stage_active flag outside the gpu lane), NO_RETRY=1 (no automatic second attempt), GUARD_POLL=<s> (run_guarded poll interval, default 0.5).
 #   lane_start / lane_finish               failure list, ALERT file, finish marker
 : "${LANE:=adhoc}"
 : "${LIM:=26}"
@@ -33,7 +33,7 @@ stage() {
   for attempt in 1 2; do
     echo "$(date +%T) start $name (attempt $attempt, limit ${LIM} GB)" | tee -a "$LOG"
     [[ $LANE == gpu || -n ${GPU_STAGE:-} ]] && touch "$D/gpu_stage_active"
-    /usr/bin/time -v -o "$D/$name.time" python3 scripts/run_guarded.py --limit-gb "$LIM" -- "$@" > "$D/$name.log" 2>&1
+    /usr/bin/time -v -o "$D/$name.time" python3 scripts/run_guarded.py --limit-gb "$LIM" --poll "${GUARD_POLL:-0.5}" -- "$@" > "$D/$name.log" 2>&1
     rc=$?
     [[ $LANE == gpu || -n ${GPU_STAGE:-} ]] && rm -f "$D/gpu_stage_active"
     if [[ $rc -eq 0 ]]; then touch "$D/$name.done"; echo "$(date +%T) done $name" | tee -a "$LOG"; return 0; fi
