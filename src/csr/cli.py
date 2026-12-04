@@ -1171,5 +1171,9 @@ def r_test(split: str = "test", params: Path = Path("artifacts/m2b/sber_params.j
     typer.echo(json.dumps({"primary": res["primary"], "r_by_seed": res["r_by_seed"]}, indent=1, default=float))
 
 
+from csr.modules.adoption.cli_x4 import register as _register_x4
+
+_register_x4(adoption)
+
 if __name__ == "__main__":
     app()
