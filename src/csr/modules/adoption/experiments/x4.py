@@ -436,6 +436,9 @@ def run_arm(store: Store, cfg: A1Config, arm: str, params_json: Path, out_dir: P
     results = []
     for oid in outcomes:
         for fs in fsets:
+            if all((out_dir / "runs" / f"{arm}_{fs}_{oid}_s{sd}.json").exists() for sd in seeds) and (out_dir / "iv" / f"{arm}_{fs}_{oid}.parquet").exists():
+                log(f"{arm} {oid} {fs}: already done, skipped")  # a restarted stage resumes at the first unfinished cell
+                continue
             p = params[f"{oid}/{fs}"]["best_params"]
             d17 = ArmData(store, cfg, oid, fs, tier_train, tier_eval, NEG_W, 17)
             L = LEARNERS[arm](d17)
@@ -712,6 +715,9 @@ def run_variant(store: Store, cfg: A1Config, variant: str, xgb_params_json: Path
     base_all = json.loads(xgb_params_json.read_text())["studies"]
     results = []
     for oid in outcomes:
+        if all((out_dir / "runs" / f"xgbvar_{variant}_q5_{oid}_s{sd}.json").exists() for sd in seeds):
+            log(f"xgbvar {variant} {oid}: already done, skipped")
+            continue
         base = base_all[f"{oid}/q5"]["best_params"]
         d17 = ArmData(store, cfg, oid, "q5", tier_train, tier_eval, NEG_W, 17)
         t0, tried, spent = time.perf_counter(), [], 0.0
