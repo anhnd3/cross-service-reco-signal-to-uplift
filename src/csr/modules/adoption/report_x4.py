@@ -275,14 +275,14 @@ def render(res: dict, out_dir: Path) -> str:
             m = o["r_minus_lgbm"][a]
             ph = f"{o['r'][a]['p_holm']:.3f}" if "p_holm" in o["r"][a] else "(alternative, not in family)"
             L.append(f"| {oid} | {LABEL[a]} | {o['ap'][a + '_q2']:.5f} | {o['ap'][a + '_q5']:.5f} | {_f(o['r'][a])} | {ph} | {m['diff_pp']:+.2f} [{m['lo_pp']:+.2f}, {m['hi_pp']:+.2f}] | {_f(o['r_naive'][a])} |")
-    L += ["", "## Reading 2: c_L = AP_Q5(L) / AP_Q5(LGBM) - 1\n", f"Holm family: {res['holm_family_size']['c']} tests (arm and variant x outcome, those that ran). \"Better than LightGBM\" needs c_L >= {DELTA_MIN:.1%} and CI lower bound > 0.\n",
+    L += ["", "p is floored at 1/1000 before Holm (1000 replicates); 0.009 = floor x 9 (the family size), so a Holm p of 0.009 means \"at the floor\", not an estimated value.", "", "## Reading 2: c_L = AP_Q5(L) / AP_Q5(LGBM) - 1\n", f"Holm family: {res['holm_family_size']['c']} tests (arm and variant x outcome, those that ran). \"Better than LightGBM\" needs c_L >= {DELTA_MIN:.1%} and CI lower bound > 0.\n",
           "| Outcome | arm | AP Q5 | c_L [95% CI] | p Holm | better than LGBM | c_L naive cohort |", "| --- | --- | --- | --- | --- | --- | --- |"]
     for oid, o in res["outcomes"].items():
         for a in res["arms_c"]:
             v = o["c"][a]
             ph = f"{v['p_holm']:.3f}" if "p_holm" in v else "(alternative, not in family)"
             L.append(f"| {oid} | {LABEL[a]} | {o['ap'][a + '_q5']:.5f} | {_f(v)} | {ph} | {'yes' if v.get('better_than_lgbm') else 'no'} | {_f(o['c_naive'][a])} |")
-    L += ["", "## Calibration (val, Q5 scores)\n", "| Outcome | arm | ECE (10 equal-mass bins) | slope of y on the logit |", "| --- | --- | --- | --- |"]
+    L += ["", "p is floored at 1/1000 before Holm (1000 replicates); 0.009 = floor x 9 (the family size), so a Holm p of 0.009 means \"at the floor\", not an estimated value.", "", "## Calibration (val, Q5 scores)\n", "| Outcome | arm | ECE (10 equal-mass bins) | slope of y on the logit |", "| --- | --- | --- | --- |"]
     for oid, o in res["outcomes"].items():
         for a, c in o["calibration"].items():
             L.append(f"| {oid} | {a} | {c['ece']:.5f} | {c['slope']:.3f} |")
@@ -308,7 +308,8 @@ def render(res: dict, out_dir: Path) -> str:
     cap = out_dir / "tabicl_cap.json"
     if cap.exists():
         L += ["", f"TabICLv2 cap: {json.loads(cap.read_text())}."]
-    L += ["", "| run | GPU-h (fit + refit) | scoring rows/s | VRAM peak MiB | mean GPU util % | device |", "| --- | --- | --- | --- | --- | --- |"]
+    L += ["", "Scoring rows/s, VRAM peak and mean GPU util are measured once per cell (arm x feature set x outcome): the three seeds are fitted and scored together in one monitored block, so these three columns are shared by seeds 17/23/42 of a cell (rows/s counts rows scored across the three seeds). GPU-h (fit + refit) is per seed.", "",
+          "| run | GPU-h (fit + refit), per seed | scoring rows/s, per cell, shared by seeds | VRAM peak MiB, per cell, shared by seeds | mean GPU util %, per cell, shared by seeds | device |", "| --- | --- | --- | --- | --- | --- |"]
     for r in runs:
         L.append(f"| {r['arm']} {r['fs']} {r['outcome']} s{r['seed']} | {r['gpu_hours']} | {r.get('rows_per_s')} | {r.get('vram_peak_mib')} | {r.get('gpu_util_mean_pct')} | {r.get('device')} |")
     L += ["", "## Scorer proposed for article 2\n"]
@@ -320,7 +321,11 @@ def render(res: dict, out_dir: Path) -> str:
             L.append(f"Rule: the arm with the largest c_L on A1 that is better than LightGBM (c_L >= {DELTA_MIN:.1%}, CI lower bound > 0). Proposed: **{LABEL[best]}** (c_L {_f(a1['c'][best])} on A1).")
         else:
             L.append("Rule: the arm with the largest c_L on A1 that is better than LightGBM (c_L >= 6.4%, CI lower bound > 0). No arm qualifies: **LightGBM Q5 stays the scorer of article 2**.")
-    L += ["", "## Not run and deferred\n", "- Section 8 (gap origin 1256): **deferred**, not dropped (it needs a CPU LightGBM retraining that the user postponed; amendment 1, a). Origin 1256 and the test origins were not read.",
+    L += ["", "## Review notes\n",
+          "- (a) The ensemble weights were chosen on the same inner-val origins {1213, 1220} on which the members were tuned. This favours the member that fits inner-val best (on A1 the TabM weight is 1.0 although XGBoost is better on val). Descriptive only; no conclusion depends on it.",
+          "- (b) On A1 the z-score ensemble equals TabM, so the Holm families count that test twice (conservative).",
+          "- (c) TabM seed spread on A1 Q5 is about 5% (see the AP by seed table); seed 17 is the headline, per the prereg.",
+          "- (d) Section 8 (gap origin 1256) is deferred, so X4 has no confirmatory holdout.", "", "## Not run and deferred\n", "- Section 8 (gap origin 1256): **deferred**, not dropped (it needs a CPU LightGBM retraining that the user postponed; amendment 1, a). Origin 1256 and the test origins were not read.",
           "- Arms skipped by the futility rule or the early-stop rule are listed in the futility section above; they are removed from the Holm families.",
           "- Ensemble members exclude LightGBM and CatBoost (no inner-val predictions exist); the GBDT class in the ensemble is XGBoost-GPU.", ""]
     return "\n".join(L)
