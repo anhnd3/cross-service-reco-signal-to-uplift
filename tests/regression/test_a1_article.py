@@ -23,7 +23,7 @@ SOURCES = [
     "a1_v1.0.md", "test_report.md", "trackm_test_report.md", "trackm_tuned_report.md", "e17_test_report.md",
     "e17_val_report.md", "x2_val_report.md", "x4_val_report.md", "m2c_report.md", "m2b_report.md", "e15_report.md",
     "e15_conclusion.md", "e1_8_replication_val.md", "m2b_conclusion.md", "m2c_conclusion.md", "trackm_tuned_conclusion.md",
-    "trackm_report.md",
+    "trackm_report.md", "x1_val_report.md", "x1_test_report.md",
 ]
 CORPUS = "\n".join((ROOT / "docs" / "results" / n).read_text() for n in SOURCES)
 CORPUS += "\n" + "\n".join(p.read_text() for p in (ROOT / "docs" / "prereg").glob("*.md"))
