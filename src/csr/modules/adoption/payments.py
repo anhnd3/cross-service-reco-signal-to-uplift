@@ -33,6 +33,7 @@ PAY_WINDOWS = (7, 30, 60)
 TOPK = 20
 TOPK_BEFORE_DAY = 1150  # the top brands are counted on payments with ts < c of the first train origin (1150 - 12 h)
 VERSION = "pay_v1"
+VARIANT_VERSION = {"P": VERSION, "P_noretail": "pay_v1_noretail"}  # amendment 1: P_noretail = block P on the payments without retail-catalogue brands
 MIN_FREE_GB = 100.0
 
 
@@ -179,11 +180,17 @@ def check_coverage(out_dir: Path, lo: int = PAY_DAY_LO, hi: int = PAY_DAY_HI) ->
 
 
 # ------------------------------------------------------------------------------------------------ top brands (point in time)
-def select_topk(out_dir: Path, win, k: int = TOPK, before_day: int = TOPK_BEFORE_DAY, lo: int = PAY_DAY_LO) -> list[int]:
-    """The ``k`` most frequent non-null ``brand_id`` among Small-user payments with ts < c of the first train origin (``before_day`` - g); ties by the smaller id."""
+def not_in(exclude) -> pl.Expr:
+    """True for rows whose brand is NOT in ``exclude`` (a null brand is kept)."""
+    return pl.lit(True) if not len(exclude) else ~pl.col("brand_id").is_in(list(exclude)).fill_null(False)
+
+
+def select_topk(out_dir: Path, win, k: int = TOPK, before_day: int = TOPK_BEFORE_DAY, lo: int = PAY_DAY_LO, exclude=()) -> list[int]:
+    """The ``k`` most frequent non-null ``brand_id`` among Small-user payments with ts < c of the first train origin (``before_day`` - g); ties by the smaller id.
+    ``exclude``: brands removed first (P_noretail: the retail-catalogue brands)."""
     c = win.cutoff_us(before_day)
     files = [str(day_file(out_dir, d)) for d in range(lo, before_day)]
-    top = (pl.scan_parquet(files).filter((pl.col("ts") < c) & pl.col("brand_id").is_not_null()).group_by("brand_id").agg(pl.len().alias("n"))
+    top = (pl.scan_parquet(files).filter((pl.col("ts") < c) & pl.col("brand_id").is_not_null() & not_in(exclude)).group_by("brand_id").agg(pl.len().alias("n"))
            .sort(["n", "brand_id"], descending=[True, False]).head(k).collect(engine="streaming"))
     return [int(b) for b in top["brand_id"].to_list()]
 
@@ -238,21 +245,22 @@ def pay_block(ev: pl.DataFrame, users: pl.DataFrame, ctx: Ctx, topk: list[int]) 
     return out.select("user_id", *[pl.col(x).cast(pl.Float32) for x in cols])
 
 
-def spec(win, topk: list[int]) -> dict:
-    return {"version": VERSION, "windows": [k for k in PAY_WINDOWS if k <= win.W_days], "W": win.W_days, "g_hours": win.embargo_hours, "topk": topk, "columns": columns(tuple(k for k in PAY_WINDOWS if k <= win.W_days), topk),
+def spec(win, topk: list[int], variant: str = "P", exclude_sha: str | None = None) -> dict:
+    extra = {} if variant == "P" else {"variant": variant, "exclude_brands": "retail", "exclude_sha256": exclude_sha}
+    return {**extra, "version": VARIANT_VERSION[variant], "windows": [k for k in PAY_WINDOWS if k <= win.W_days], "W": win.W_days, "g_hours": win.embargo_hours, "topk": topk, "columns": columns(tuple(k for k in PAY_WINDOWS if k <= win.W_days), topk),
             "zero_filled": list(ZERO_FILLED)}
 
 
-def pay_dir(store, tier: str, reg: str) -> Path:
-    return store.tier_dir(tier) / "features" / reg / "shared" / VERSION
+def pay_dir(store, tier: str, reg: str, variant: str = "P") -> Path:
+    return store.tier_dir(tier) / "features" / reg / "shared" / VARIANT_VERSION[variant]
 
 
-def pay_feature_path(store, tier: str, reg: str, day: int) -> Path:
-    return pay_dir(store, tier, reg) / f"origin={day}"
+def pay_feature_path(store, tier: str, reg: str, day: int, variant: str = "P") -> Path:
+    return pay_dir(store, tier, reg, variant) / f"origin={day}"
 
 
-def read_window_rows(pay_root: Path, ctx: Ctx, lo_b: int, hi_b: int) -> pl.DataFrame:
-    """Payment rows of the users with uhash in [lo_b, hi_b) and ts in [c - W, c). Missing day files are a hard error."""
+def read_window_rows(pay_root: Path, ctx: Ctx, lo_b: int, hi_b: int, exclude=()) -> pl.DataFrame:
+    """Payment rows of the users with uhash in [lo_b, hi_b) and ts in [c - W, c), without the rows whose brand is in ``exclude``. Missing day files are a hard error."""
     lo, hi = ctx.bounds()
     d_lo, d_hi = lo // DAY_US, (hi - 1) // DAY_US
     files = [day_file(pay_root, d) for d in range(d_lo, d_hi + 1)]
@@ -260,11 +268,12 @@ def read_window_rows(pay_root: Path, ctx: Ctx, lo_b: int, hi_b: int) -> pl.DataF
     if miss:
         raise FileNotFoundError(f"origin {ctx.day}: payment day files missing: {miss[:3]}")
     lf = pl.scan_parquet([str(f) for f in files]).filter((pl.col("uhash") >= lo_b) & (pl.col("uhash") < hi_b))
-    ev = window_events(lf, ctx)
+    ev = window_events(lf, ctx).filter(not_in(exclude))
     return ev.collect(engine="streaming")
 
 
-def run_pay_features(store, cfg, tier: str, origins: list[int], pay_root: Path, topk: list[int], chunk: int = 5, log: Callable[[str], None] = lambda s: None) -> list[dict]:
+def run_pay_features(store, cfg, tier: str, origins: list[int], pay_root: Path, topk: list[int], chunk: int = 5, log: Callable[[str], None] = lambda s: None, variant: str = "P",
+                     exclude=(), exclude_sha: str | None = None) -> list[dict]:
     """Per origin and slice of ``chunk`` uhash buckets (as ``pipeline.run_features``): block P for the union of the users of the samples of all outcomes. Resumable per (origin, slice)."""
     from csr.modules.adoption.features import registry as R
     from csr.modules.adoption.pipeline import sample_path
@@ -272,8 +281,9 @@ def run_pay_features(store, cfg, tier: str, origins: list[int], pay_root: Path, 
 
     reg = R.storage_hash(cfg.vocab, cfg.win)
     lt = TIERS[tier]
-    sp = spec(cfg.win, topk)
-    base = pay_dir(store, tier, reg)
+    assert (variant == "P") == (not len(exclude)), "P takes no excluded brands, P_noretail needs the retail list"
+    sp = spec(cfg.win, topk, variant, exclude_sha)
+    base = pay_dir(store, tier, reg, variant)
     base.mkdir(parents=True, exist_ok=True)
     meta = base / "spec.json"
     if meta.exists():
@@ -286,12 +296,12 @@ def run_pay_features(store, cfg, tier: str, origins: list[int], pay_root: Path, 
         us = pl.concat([pl.read_parquet(sample_path(store, tier, cfg, oid, d), columns=["user_id"]) for oid in cfg.outcomes]).unique("user_id").with_columns(uhash_v1(pl.col("user_id")).alias("_h"))
         rows = 0
         for lo in range(0, lt, chunk):
-            dst = pay_feature_path(store, tier, reg, d) / f"part-{lo:03d}.pq"
+            dst = pay_feature_path(store, tier, reg, d, variant) / f"part-{lo:03d}.pq"
             if dst.exists():
                 continue
             hi = min(lo + chunk, lt)
             u = us.filter((pl.col("_h") >= lo) & (pl.col("_h") < hi)).select("user_id").sort("user_id")
-            ev = read_window_rows(pay_root, ctx, lo, hi)
+            ev = read_window_rows(pay_root, ctx, lo, hi, exclude)
             df = pay_block(ev, u, ctx, topk)
             dst.parent.mkdir(parents=True, exist_ok=True)
             tmp = dst.with_suffix(".tmp")
@@ -299,17 +309,17 @@ def run_pay_features(store, cfg, tier: str, origins: list[int], pay_root: Path, 
             tmp.rename(dst)
             rows += df.height
         stats.append({"origin": d, "tier": tier, "rows_written": rows})
-        log(f"pay features {tier} origin {d}: {rows} rows written")
+        log(f"pay features {variant} {tier} origin {d}: {rows} rows written")
     return stats
 
 
-def load_pay(store, cfg, tier: str, origins: list[int]) -> pl.DataFrame:
-    """Block P of the given origins: ``user_id``, ``origin`` and the P columns."""
+def load_pay(store, cfg, tier: str, origins: list[int], variant: str = "P", columns: list[str] | None = None) -> pl.DataFrame:
+    """Block P (or P_noretail) of the given origins: ``user_id``, ``origin`` and the P columns (``columns``: a subset, ``user_id`` included)."""
     from csr.modules.adoption.features import registry as R
 
     reg = R.storage_hash(cfg.vocab, cfg.win)
     parts = []
     for d in origins:
-        p = pay_feature_path(store, tier, reg, d)
-        parts.append(pl.read_parquet(p / "*.pq").with_columns(pl.lit(d, dtype=pl.Int64).alias("origin")))
+        p = pay_feature_path(store, tier, reg, d, variant)
+        parts.append(pl.read_parquet(p / "*.pq", columns=columns).with_columns(pl.lit(d, dtype=pl.Int64).alias("origin")))
     return pl.concat(parts)

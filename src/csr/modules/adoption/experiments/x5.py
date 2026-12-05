@@ -1,16 +1,15 @@
-"""X5 (docs/prereg/a1_x5_payments.md): payments as a source domain. XGBoost-GPU Q5 against Q5 + P, same tuning protocol, GPU only.
+"""X5 (docs/prereg/a1_x5_payments.md): payments as a source domain. XGBoost-GPU Q5 against Q5 + P (and, amendment 1, Q5 + P_noretail), same tuning protocol, GPU only.
 
-Arms (feature sets): ``q5`` = Q5 of the core, ``q5p`` = Q5 + the payments block P (``csr.modules.adoption.payments``), ``q2`` = Q2 (descriptive reference only: the tuned X4
+Arms (feature sets): ``q5`` = Q5 of the core, ``q5p`` = Q5 + the payments block P (``csr.modules.adoption.payments``), ``q5pn`` = Q5 + block P_noretail (no retail-catalogue brands; registered sensitivity or primary arm), ``q2`` = Q2 (descriptive reference only: the tuned X4
 XGBoost Q2 parameters, no tuning here). Protocol of X4 section 3 and 4: Optuna TPE seed 17, objective macro AP of the inner-val origins {1213, 1220}, models fitted on
 inner-train (1150..1192) of the S2 train table (negatives kept with w = 0.1), trial 0 = the tuned X4 XGBoost Q5 configuration of the outcome, 50 trials or 0.5 GPU-h per
 study; final fits seeds 17 / 23 / 42, refit on all train origins, **boosters are saved** so that the test scores exactly the models that scored val. The split guard
-refuses ``test`` unless the tag ``a1-x5-prereg`` exists and the val report is committed.
+refuses ``test`` unless the tags ``a1-x5-prereg`` and ``a1-x5-amend1`` exist and the val report is committed.
 """
 
 from __future__ import annotations
 
 import json
-import subprocess
 import time
 from pathlib import Path
 
@@ -26,54 +25,36 @@ from csr.modules.adoption.experiments.track_m import torch_info
 from csr.modules.adoption.payments import load_pay
 from csr.modules.adoption.pipeline import load_arm
 from csr.modules.adoption.store import Store
+from csr.modules.adoption.x5_guards import BLOCKS, DIAG_REPORT, TAG, TAG2, VAL_REPORT, X5_OUT, diag_guard, split_guard  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[5]
-TAG = "a1-x5-prereg"
-VAL_REPORT = "docs/results/x5_val_report.md"
 OUTCOMES = ("A1", "B1", "B2")
 SEEDS = (17, 23, 42)
-FSET = {"q2": "q2_act_tgt", "q5": "q5_all_tab", "q5p": "q5_all_tab"}  # q5p = q5 columns + block P
+FSET = {"q2": "q2_act_tgt", "q5": "q5_all_tab", "q5p": "q5_all_tab", "q5pn": "q5_all_tab"}  # q5p = q5 columns + block P, q5pn = q5 columns + block P_noretail
+VARIANT = {"q5p": "P", "q5pn": "P_noretail"}
+FSETS = ("q5", "q5p", "q5pn", "q2")
 X4_PARAMS = Path("artifacts/x4/params/xgb.json")
 SMOKE = False
 
 
-def _git(root: Path, *args: str) -> str:
-    return subprocess.check_output(["git", "-C", str(root), *args], text=True, stderr=subprocess.DEVNULL).strip()
-
-
-def split_guard(split: str, root: Path | None = None) -> None:
-    """``val`` needs the tag a1-x5-prereg; ``test`` additionally needs the val report committed (tracked, unchanged since its last commit)."""
-    root = root or ROOT
-    if split not in ("val", "test"):
-        raise PermissionError(f"X5 reads val and test only, not '{split}'")
-    try:
-        tags = _git(root, "tag", "--list", TAG).split()
-    except Exception as e:
-        raise PermissionError(f"cannot read git tags: {e}") from e
-    if TAG not in tags:
-        raise PermissionError(f"X5 needs the registration tag {TAG} before any result is produced")
-    if split == "test":
-        try:
-            committed = _git(root, "log", "-1", "--format=%H", "--", VAL_REPORT)
-            dirty = _git(root, "status", "--porcelain", "--", VAL_REPORT)
-        except Exception as e:
-            raise PermissionError(f"cannot check the val report: {e}") from e
-        if not committed or dirty:
-            raise PermissionError(f"the test needs {VAL_REPORT} committed and unchanged (registered order: val report, then test)")
-
-
 # ------------------------------------------------------------------------------------------------ data
 def load_rows(store: Store, cfg: A1Config, tier: str, oid: str, fs: str, origins: list[int], neg_w: float = 1.0, seed: int = 17, full_origins: tuple[int, ...] = ()):
-    """(meta, X float32, columns) of a feature set; ``q5p`` appends the P columns joined on (user_id, origin) (every sample user has a P row: asserted)."""
+    """(meta, X float32, columns, has_pay, has_pay_nr) of a feature set; ``q5p`` appends the P columns and ``q5pn`` the P_noretail columns, joined on (user_id, origin) (every sample user has a
+    row in both blocks: asserted). ``has_pay`` / ``has_pay_nr`` are the flags of the two blocks, returned for every feature set so that all arms carry the same row flags."""
     meta, x, cols = load_arm(store, cfg, tier, oid, origins, FSET[fs], neg_w, seed, full_origins)
-    pay = load_pay(store, cfg, tier, origins)
-    pcols = [c for c in pay.columns if c not in ("user_id", "origin")]
-    j = meta.select("user_id", pl.col("origin").cast(pl.Int64)).join(pay, on=["user_id", "origin"], how="left", maintain_order="left")
-    assert j.height == meta.height and j["pay__has_pay"].null_count() == 0, "a sample user has no payments-block row: the block P is incomplete for this tier and origin set"
-    if fs == "q5p":
-        x = np.concatenate([x, j.select(pcols).to_numpy(order="c").astype(np.float32)], axis=1)
-        cols = [*cols, *pcols]
-    return meta, x, cols, j["pay__has_pay"].to_numpy().astype(np.int8)
+    key = meta.select("user_id", pl.col("origin").cast(pl.Int64))
+    got = {}
+    for variant in ("P", "P_noretail"):
+        want = VARIANT.get(fs) == variant
+        pay = load_pay(store, cfg, tier, origins, variant, None if want else ["user_id", "pay__has_pay"])
+        j = key.join(pay, on=["user_id", "origin"], how="left", maintain_order="left")
+        assert j.height == meta.height and j["pay__has_pay"].null_count() == 0, f"a sample user has no payments-block row: the block {variant} is incomplete for this tier and origin set"
+        got[variant] = j
+        if want:
+            pcols = [c for c in pay.columns if c not in ("user_id", "origin")]
+            x = np.concatenate([x, j.select(pcols).to_numpy(order="c").astype(np.float32)], axis=1)
+            cols = [*cols, *pcols]
+    return meta, x, cols, got["P"]["pay__has_pay"].to_numpy().astype(np.int8), got["P_noretail"]["pay__has_pay"].to_numpy().astype(np.int8)
 
 
 class PArmData(x4.ArmData):
@@ -89,7 +70,7 @@ class PArmData(x4.ArmData):
             return
         tr_o = list(cfg.cal.train)
         assert not set(tr_o) & (set(cfg.cal.test) | set(cfg.cal.gap)), "training origins must precede val and test"
-        self.meta, self.x, self.cols, _ = load_rows(store, cfg, tier_train, oid, fs, tr_o, neg_w, seed, self.iv_o)
+        self.meta, self.x, self.cols, _, _ = load_rows(store, cfg, tier_train, oid, fs, tr_o, neg_w, seed, self.iv_o)
         self.y = self.meta["y_strict"].to_numpy().astype(np.int8)
         self.org = self.meta["origin"].to_numpy()
         self.it = np.flatnonzero(np.isin(self.org, list(cfg.cal.inner_train)))
@@ -98,16 +79,16 @@ class PArmData(x4.ArmData):
         self.cohort = self.meta["cohort"].to_numpy()
 
     def eval_chunks(self):
-        """(meta of one origin: user_id, origin, y, cohort, has_pay; x float32), origin by origin."""
+        """(meta of one origin: user_id, origin, y, cohort, has_pay, has_pay_nr; x float32), origin by origin."""
         for d in self.ev_o:
-            m, x, _, has = load_rows(self.store, self.cfg, self.tier_eval, self.oid, self.fs, [d])
-            yield m.select("user_id", pl.col("origin").cast(pl.Int32), pl.col("y_strict").cast(pl.Int8).alias("y"), "cohort").with_columns(pl.Series("has_pay", has)), x
+            m, x, _, has, has_nr = load_rows(self.store, self.cfg, self.tier_eval, self.oid, self.fs, [d])
+            yield m.select("user_id", pl.col("origin").cast(pl.Int32), pl.col("y_strict").cast(pl.Int8).alias("y"), "cohort").with_columns(pl.Series("has_pay", has), pl.Series("has_pay_nr", has_nr)), x
             del x
 
 
 def write_preds(path: Path, meta: pl.DataFrame, logit: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    meta.select("user_id", "origin", "y", "cohort", "has_pay").with_columns(pl.Series("logit", np.asarray(logit, np.float64))).write_parquet(path)
+    meta.select("user_id", "origin", "y", "cohort", "has_pay", "has_pay_nr").with_columns(pl.Series("logit", np.asarray(logit, np.float64))).write_parquet(path)
 
 
 # ------------------------------------------------------------------------------------------------ tuning
@@ -117,7 +98,7 @@ def x4_best(oid: str, fs: str, path: Path = X4_PARAMS) -> dict:
 
 def tune_x5(store: Store, cfg: A1Config, studies: list[tuple[str, str]], out_json: Path, max_trials: int = x4.MAX_TRIALS, cap_h: float = x4.CAP_GPU_H, tier: str = "S2",
             x4_params: Path = X4_PARAMS, log=x4.say) -> dict:
-    """One Optuna study per (outcome, feature set in {q5, q5p}); the same protocol and the same trial 0 (the X4 tuned Q5 configuration of the outcome) for both arms; restartable."""
+    """One Optuna study per (outcome, feature set in {q5, q5p, q5pn}); the same protocol and the same trial 0 (the X4 tuned Q5 configuration of the outcome) for both arms; restartable."""
     require_cuda()
     split_guard("val")
     res = json.loads(out_json.read_text()) if out_json.exists() else {"arm": "xgb", "protocol": "TPE seed 17; objective macro AP of inner-val {1213,1220}; trial 0 = X4 tuned XGBoost Q5 of the outcome",
@@ -182,7 +163,7 @@ def params_for(fs: str, oid: str, x5_params: Path, x4_params: Path = X4_PARAMS) 
     return json.loads(x5_params.read_text())["studies"][f"{oid}/{fs}"]["best_params"]
 
 
-def run_x5(store: Store, cfg: A1Config, x5_params: Path, out: Path, outcomes=OUTCOMES, fsets=("q5", "q5p", "q2"), seeds=SEEDS, tier_train: str = "S2", tier_eval: str = "S3",
+def run_x5(store: Store, cfg: A1Config, x5_params: Path, out: Path, outcomes=OUTCOMES, fsets=FSETS, seeds=SEEDS, tier_train: str = "S2", tier_eval: str = "S3",
            x4_params: Path = X4_PARAMS, log=x4.say) -> list[dict]:
     """Val: for every (outcome, feature set, seed) fit on inner-train (early stopping on inner-val), refit on all train origins, save the booster, then score the S3 val rows."""
     require_cuda()
@@ -229,7 +210,7 @@ def run_x5(store: Store, cfg: A1Config, x5_params: Path, out: Path, outcomes=OUT
     return results
 
 
-def run_test(store: Store, cfg: A1Config, out: Path, outcomes=OUTCOMES, fsets=("q5", "q5p", "q2"), seeds=SEEDS, tier_eval: str = "S3", log=x4.say) -> list[dict]:
+def run_test(store: Store, cfg: A1Config, out: Path, outcomes=OUTCOMES, fsets=FSETS, seeds=SEEDS, tier_eval: str = "S3", log=x4.say) -> list[dict]:
     """Test: loads the boosters that scored val (no retraining, no tuning) and scores the S3 test rows once. A cell with all its test scores is skipped (a restart never rescored one)."""
     require_cuda()
     split_guard("test")

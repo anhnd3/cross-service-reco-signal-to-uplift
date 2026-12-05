@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# X5 queue (docs/prereg/a1_x5_payments.md, tag a1-x5-prereg): payments as a source domain. Serial, detached, resumable.
+# X5 queue (docs/prereg/a1_x5_payments.md, tag a1-x5-prereg; docs/prereg/a1_x5_amendment_1.md, tag a1-x5-amend1): payments as a source domain. Serial, detached, resumable.
 #   setsid nohup bash scripts/queue_x5.sh > artifacts/x5/queue_x5.stdout 2>&1 < /dev/null &
 # WAITS (poll every 5 min) until artifacts/x1/queue_x1.finished exists, i.e. until the X1 GPU queue is over; X1 failures do not matter (the queues are independent).
 #   Fallbacks, noted in queue_x5.notes: the X1 pid file names a dead process and no marker appeared for 30 min -> X1 is treated as ended; no X1 pid file for 72 h -> go.
-# Order: gates -> s1 download + filter to the Small users (CPU 4 threads, nice 19, >= 100 GB free disk checked before each day) -> s2 top brands -> s3 block P train (S2) -> s4 block P val (S3)
-#   -> GPU: s5 tune (q5, q5p x 3 outcomes) -> s6 final fits (boosters saved) -> s7 val report -> s8 COMMIT of the val report -> s9 block P test (S3) -> s10 test scoring (once, saved boosters)
-#   -> s11 test report -> GPU-idle check -> queue_x5.finished.
+# Order: gates -> s1 download + filter to the Small users (CPU 4 threads, nice 19, >= 100 GB free disk checked before each day)
+#   -> amendment 1, BEFORE any feature or tuning: s1b retail-brand leakage diagnostic (train origins, CPU) -> s1c decision (writes artifacts/x5/primary_block.txt = P or P_noretail and docs/results/x5_leak_diagnostic.md;
+#      P if the diagnostic failed) -> s1d COMMIT of the diagnostic report (every later command refuses to run unless it is committed)
+#   -> s2 top brands (P and P_noretail) -> s3 / s3n block P / P_noretail train (S2) -> s4 / s4n block P / P_noretail val (S3)
+#   -> GPU: s5 tune (q5, q5p, q5pn x 3 outcomes) -> s6 final fits (boosters saved) -> s7 val report (both blocks, primary labelled) -> s8 COMMIT of the val report -> s9 / s9n blocks P / P_noretail test (S3)
+#   -> s10 test scoring (once, saved boosters) -> s11 test report -> GPU-idle check -> queue_x5.finished.
 # The test stages start only after the val report is committed (the code refuses otherwise). Compute rule: GPU only; XGBoost cuda; no LightGBM. CPU steps: 6 threads (download 4), nice 19.
 # Memory: every stage under run_guarded (summed RSS, no swap). Exit 137 on a GPU stage -> one retry with 28 GB (the stage resumes at its first unfinished cell). A failure skips only its dependents.
 # ALERT_x5.md is (re)written when a stage fails or is skipped and at the end. Restart = rerun the same command: stages with a .done marker are skipped, ingest resumes at the first missing day.
@@ -20,11 +23,12 @@ X1_DONE=artifacts/x1/queue_x1.finished
 X1_PID=artifacts/x1/queue_x1.pid
 POLL=300
 COMMIT_CMD=(bash scripts/x5_commit_val.sh)
+COMMIT_DIAG_CMD=(bash scripts/x5_commit_diag.sh)
 CLI="python -m csr.modules.adoption.cli_x5"
 if [[ -n ${QUEUE_MOCK_DIR:-} ]]; then
   D=$QUEUE_MOCK_DIR/x5; ALERT_OUT=$QUEUE_MOCK_DIR/ALERT_x5.md; POLL=1
   X1_DONE=$QUEUE_MOCK_DIR/x1_done; X1_PID=$QUEUE_MOCK_DIR/x1.pid
-  COMMIT_CMD=(echo mock-commit)
+  COMMIT_CMD=(echo mock-commit); COMMIT_DIAG_CMD=(echo mock-commit-diag)
   mkdir -p "$QUEUE_MOCK_DIR/bin" "$D"
   cat > "$QUEUE_MOCK_DIR/bin/uv" <<'MOCK'
 #!/usr/bin/env bash
@@ -83,9 +87,11 @@ gstage() {
 }
 
 # ---- gates (before waiting: a missing registration must not wait for X1)
-git tag --list a1-x5-prereg | grep -q a1-x5-prereg || { lane_fail gate "tag a1-x5-prereg missing: queue not started"; write_alert "queue not started: tag a1-x5-prereg missing"; touch "$D/queue_x5.finished"; exit 2; }
+for tg in a1-x5-prereg a1-x5-amend1; do
+  git tag --list "$tg" | grep -qx "$tg" || { lane_fail gate "tag $tg missing: queue not started"; write_alert "queue not started: tag $tg missing"; touch "$D/queue_x5.finished"; exit 2; }
+done
 sha256sum -c docs/prereg/locked_artifacts.sha256 > "$D/queue_x5_locked_artifacts_start.log" 2>&1 || { lane_fail gate "locked artifact hash mismatch"; write_alert "queue not started: locked artifact hash mismatch"; touch "$D/queue_x5.finished"; exit 2; }
-echo "$(date +%T) prereg tag present, locked artifacts verified; thread caps 6 (download 4), nice 19" | tee -a "$LOG"
+echo "$(date +%T) prereg tags (a1-x5-prereg, a1-x5-amend1) present, locked artifacts verified; thread caps 6 (download 4), nice 19" | tee -a "$LOG"
 
 # ---- wait for the X1 queue
 waited=0; dead=0
@@ -102,21 +108,30 @@ nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null | tee
 
 # ======================= s1: download + filter (serial, CPU 4 threads, resumable; >= 100 GB free disk before each day) =======================
 POLARS_MAX_THREADS=4 OMP_NUM_THREADS=4 LIM=10 NO_RETRY= stage x5_s1_ingest "" -- uv run $CLI ingest
-# s2: top brands (point in time); s3, s4: block P for the train origins (tier S2) and the val origins (tier S3)
-LIM=8 stage x5_s2_topk "x5_s1_ingest" -- uv run $CLI topk
-LIM=20 stage x5_s3_feat_train "x5_s2_topk" -- uv run $CLI features --split train
-LIM=20 stage x5_s4_feat_val "x5_s2_topk" -- uv run $CLI features --split val
-for s in x5_s1_ingest x5_s2_topk x5_s3_feat_train x5_s4_feat_val; do [[ -f $D/$s.done ]] || { write_alert "stage $s failed or was skipped: X5 cannot continue to the GPU stages"; break; }; done
+# ---- amendment 1 (before ANY feature build or tuning): leakage diagnostic at the train origins (CPU, no model), the decision, and the commit of its report
+POLARS_MAX_THREADS=4 OMP_NUM_THREADS=4 LIM=10 stage x5_s1b_leak_diag "x5_s1_ingest" -- uv run $CLI leak-diag
+LIM=4 stage x5_s1c_decide "x5_s1_ingest" -- uv run $CLI decide --reason-file "$D/x5_s1b_leak_diag.failed"
+[[ -f $D/x5_s1c_decide.done && ! -f $D/x5_s1b_leak_diag.done ]] && echo "leakage diagnostic not computed: P stays primary (amendment 1 section 4, fallback), P_noretail is the sensitivity arm; see docs/results/x5_leak_diagnostic.md" >> "$NOTES"
+LIM=2 stage x5_s1d_commit_diag "x5_s1c_decide" -- "${COMMIT_DIAG_CMD[@]}"
+[[ -f $D/primary_block.txt ]] && echo "primary block: $(cat "$D/primary_block.txt")" | tee -a "$LOG"
+# s2: top brands (point in time; P and P_noretail); s3, s4: blocks P and P_noretail for the train origins (tier S2) and the val origins (tier S3)
+LIM=8 stage x5_s2_topk "x5_s1_ingest x5_s1d_commit_diag" -- uv run $CLI topk
+LIM=20 stage x5_s3_feat_train "x5_s2_topk" -- uv run $CLI features --split train --block P
+LIM=20 stage x5_s3n_feat_train_nr "x5_s2_topk" -- uv run $CLI features --split train --block P_noretail
+LIM=20 stage x5_s4_feat_val "x5_s2_topk" -- uv run $CLI features --split val --block P
+LIM=20 stage x5_s4n_feat_val_nr "x5_s2_topk" -- uv run $CLI features --split val --block P_noretail
+for s in x5_s1_ingest x5_s1c_decide x5_s1d_commit_diag x5_s2_topk x5_s3_feat_train x5_s3n_feat_train_nr x5_s4_feat_val x5_s4n_feat_val_nr; do [[ -f $D/$s.done ]] || { write_alert "stage $s failed or was skipped: X5 cannot continue to the GPU stages"; break; }; done
 
 # ======================= GPU: s5 tune, s6 final fits, s7 val report =======================
-gstage x5_s5_tune 16 "x5_s3_feat_train x5_s4_feat_val" -- uv run $CLI tune
+gstage x5_s5_tune 16 "x5_s3_feat_train x5_s3n_feat_train_nr x5_s4_feat_val x5_s4n_feat_val_nr" -- uv run $CLI tune
 gstage x5_s6_run 20 "x5_s5_tune" -- uv run $CLI run
 gstage x5_s7_report_val 12 "x5_s6_run" -- uv run $CLI report
 
 # ======================= s8: commit the val report (the test guard needs it committed), then the test =======================
 LIM=2 stage x5_s8_commit_val "x5_s7_report_val" -- "${COMMIT_CMD[@]}"
-LIM=20 stage x5_s9_feat_test "x5_s8_commit_val" -- uv run $CLI features --split test
-NO_RETRY=1 gstage x5_s10_test 20 "x5_s8_commit_val x5_s9_feat_test" -- uv run $CLI test
+LIM=20 stage x5_s9_feat_test "x5_s8_commit_val" -- uv run $CLI features --split test --block P
+LIM=20 stage x5_s9n_feat_test_nr "x5_s8_commit_val" -- uv run $CLI features --split test --block P_noretail
+NO_RETRY=1 gstage x5_s10_test 20 "x5_s8_commit_val x5_s9_feat_test x5_s9n_feat_test_nr" -- uv run $CLI test
 NO_RETRY=1 gstage x5_s11_test_report 12 "x5_s10_test" -- uv run $CLI test-report
 
 # ======================= end =======================
