@@ -1,0 +1,493 @@
+{
+ "days": [
+  1082,
+  1088
+ ],
+ "small_users": 3500000,
+ "per_day": [
+  {
+   "day": 1082,
+   "rows": 5476162,
+   "users": 1149998,
+   "share_of_small_users": 0.3286,
+   "rows_per_active_user": {
+    "mean": 4.762,
+    "0.001": 1.0,
+    "0.01": 1.0,
+    "0.05": 1.0,
+    "0.25": 2.0,
+    "0.5": 3.0,
+    "0.75": 6.0,
+    "0.95": 13.0,
+    "0.99": 22.0,
+    "0.999": 41.0
+   },
+   "neg_share": 0.8544,
+   "pos_share": 0.1456,
+   "zero_share": 0.0,
+   "null_brand_share": 0.4832,
+   "null_price": 11,
+   "nan_price": 0,
+   "inf_price": 0,
+   "distinct_hash_per_user_mean": 4.694,
+   "hash_per_row": 0.9857
+  },
+  {
+   "day": 1083,
+   "rows": 5564970,
+   "users": 1159056,
+   "share_of_small_users": 0.3312,
+   "rows_per_active_user": {
+    "mean": 4.801,
+    "0.001": 1.0,
+    "0.01": 1.0,
+    "0.05": 1.0,
+    "0.25": 2.0,
+    "0.5": 3.0,
+    "0.75": 6.0,
+    "0.95": 14.0,
+    "0.99": 22.0,
+    "0.999": 41.0
+   },
+   "neg_share": 0.8522,
+   "pos_share": 0.1478,
+   "zero_share": 0.0,
+   "null_brand_share": 0.4866,
+   "null_price": 5,
+   "nan_price": 0,
+   "inf_price": 0,
+   "distinct_hash_per_user_mean": 4.733,
+   "hash_per_row": 0.9858
+  },
+  {
+   "day": 1084,
+   "rows": 6158570,
+   "users": 1194066,
+   "share_of_small_users": 0.3412,
+   "rows_per_active_user": {
+    "mean": 5.158,
+    "0.001": 1.0,
+    "0.01": 1.0,
+    "0.05": 1.0,
+    "0.25": 2.0,
+    "0.5": 4.0,
+    "0.75": 7.0,
+    "0.95": 15.0,
+    "0.99": 23.0,
+    "0.999": 43.0
+   },
+   "neg_share": 0.8287,
+   "pos_share": 0.1713,
+   "zero_share": 0.0,
+   "null_brand_share": 0.4905,
+   "null_price": 5,
+   "nan_price": 0,
+   "inf_price": 0,
+   "distinct_hash_per_user_mean": 5.088,
+   "hash_per_row": 0.9864
+  },
+  {
+   "day": 1085,
+   "rows": 5514903,
+   "users": 1127609,
+   "share_of_small_users": 0.3222,
+   "rows_per_active_user": {
+    "mean": 4.891,
+    "0.001": 1.0,
+    "0.01": 1.0,
+    "0.05": 1.0,
+    "0.25": 2.0,
+    "0.5": 3.0,
+    "0.75": 6.0,
+    "0.95": 14.0,
+    "0.99": 22.0,
+    "0.999": 42.0
+   },
+   "neg_share": 0.8584,
+   "pos_share": 0.1416,
+   "zero_share": 0.0,
+   "null_brand_share": 0.4783,
+   "null_price": 8,
+   "nan_price": 0,
+   "inf_price": 0,
+   "distinct_hash_per_user_mean": 4.824,
+   "hash_per_row": 0.9863
+  },
+  {
+   "day": 1086,
+   "rows": 4984134,
+   "users": 1084431,
+   "share_of_small_users": 0.3098,
+   "rows_per_active_user": {
+    "mean": 4.596,
+    "0.001": 1.0,
+    "0.01": 1.0,
+    "0.05": 1.0,
+    "0.25": 2.0,
+    "0.5": 3.0,
+    "0.75": 6.0,
+    "0.95": 13.0,
+    "0.99": 21.0,
+    "0.999": 40.0
+   },
+   "neg_share": 0.8631,
+   "pos_share": 0.1369,
+   "zero_share": 0.0,
+   "null_brand_share": 0.4814,
+   "null_price": 14,
+   "nan_price": 0,
+   "inf_price": 0,
+   "distinct_hash_per_user_mean": 4.53,
+   "hash_per_row": 0.9857
+  },
+  {
+   "day": 1087,
+   "rows": 5620064,
+   "users": 1158917,
+   "share_of_small_users": 0.3311,
+   "rows_per_active_user": {
+    "mean": 4.849,
+    "0.001": 1.0,
+    "0.01": 1.0,
+    "0.05": 1.0,
+    "0.25": 2.0,
+    "0.5": 3.0,
+    "0.75": 6.0,
+    "0.95": 14.0,
+    "0.99": 22.0,
+    "0.999": 41.0
+   },
+   "neg_share": 0.8485,
+   "pos_share": 0.1515,
+   "zero_share": 0.0,
+   "null_brand_share": 0.4895,
+   "null_price": 12,
+   "nan_price": 0,
+   "inf_price": 0,
+   "distinct_hash_per_user_mean": 4.781,
+   "hash_per_row": 0.9858
+  },
+  {
+   "day": 1088,
+   "rows": 5699100,
+   "users": 1162938,
+   "share_of_small_users": 0.3323,
+   "rows_per_active_user": {
+    "mean": 4.901,
+    "0.001": 1.0,
+    "0.01": 1.0,
+    "0.05": 1.0,
+    "0.25": 2.0,
+    "0.5": 3.0,
+    "0.75": 6.0,
+    "0.95": 14.0,
+    "0.99": 22.0,
+    "0.999": 42.0
+   },
+   "neg_share": 0.8469,
+   "pos_share": 0.1531,
+   "zero_share": 0.0,
+   "null_brand_share": 0.487,
+   "null_price": 10,
+   "nan_price": 0,
+   "inf_price": 0,
+   "distinct_hash_per_user_mean": 4.832,
+   "hash_per_row": 0.9859
+  }
+ ],
+ "rows_small_users_total": 39017903,
+ "users_with_payment_in_7_days": 1810228,
+ "share_of_small_users_with_payment_7d": 0.5172,
+ "price_sample_all": {
+  "n": 2800000,
+  "mean": -2.4820590426704574,
+  "std": 2.63672498316078,
+  "min": -10.0,
+  "max": 10.0,
+  "0.001": -10.0,
+  "0.01": -7.952172,
+  "0.05": -6.318277,
+  "0.25": -4.370296,
+  "0.5": -2.584143,
+  "0.75": -0.950877,
+  "0.95": 2.224457,
+  "0.99": 5.147759,
+  "0.999": 7.526672
+ },
+ "price_negative_sample": {
+  "share": 0.8506,
+  "quantiles": {
+   "0.001": -10.0,
+   "0.01": -8.139999,
+   "0.05": -6.44651,
+   "0.25": -4.608325,
+   "0.5": -3.05054,
+   "0.75": -1.683987,
+   "0.95": -0.474817,
+   "0.99": -0.127087,
+   "0.999": -0.014438
+  }
+ },
+ "price_positive_sample": {
+  "share": 0.1494,
+  "quantiles": {
+   "0.001": 0.001369,
+   "0.01": 0.0255,
+   "0.05": 0.147548,
+   "0.25": 0.57422,
+   "0.5": 1.472616,
+   "0.75": 2.718835,
+   "0.95": 5.578823,
+   "0.99": 7.430164,
+   "0.999": 8.395367
+  }
+ },
+ "abs_price_quantiles": {
+  "0.001": 0.007964,
+  "0.01": 0.093633,
+  "0.05": 0.337785,
+  "0.25": 1.510361,
+  "0.5": 2.792735,
+  "0.75": 4.480456,
+  "0.95": 6.431414,
+  "0.99": 8.040466,
+  "0.999": 10.0
+ },
+ "price_distinct_in_sample": 2779470,
+ "rows_per_user_per_day_pooled": {
+  "mean": 4.8547754359049975,
+  "0.001": 1.0,
+  "0.01": 1.0,
+  "0.05": 1.0,
+  "0.25": 2.0,
+  "0.5": 3.0,
+  "0.75": 6.0,
+  "0.95": 14.0,
+  "0.99": 22.0,
+  "0.999": 41.0
+ },
+ "brand": {
+  "distinct_brands": 96541,
+  "brands_in_small_brands_pq": 21840,
+  "top1_top10_top100_top1000_share_of_nonnull_rows": [
+   0.0995,
+   0.4172,
+   0.7309,
+   0.9169
+  ],
+  "distinct_brands_per_user_day_mean": 2.832,
+  "distinct_brands_per_user_day_q": {
+   "0.001": 1.0,
+   "0.01": 1.0,
+   "0.05": 1.0,
+   "0.25": 1.0,
+   "0.5": 2.0,
+   "0.75": 4.0,
+   "0.95": 7.0,
+   "0.99": 9.0,
+   "0.999": 12.0
+  }
+ },
+ "transactions": {
+  "rows": 39017903,
+  "hashes": 38469657,
+  "hashes_mixed_sign": 134760,
+  "hashes_multi_user": 531849,
+  "dup_rows": 0,
+  "hash_len": 16,
+  "rows_per_hash": [
+   [
+    [
+     1,
+     5321769
+    ],
+    [
+     2,
+     73641
+    ],
+    [
+     3,
+     2313
+    ],
+    [
+     4,
+     43
+    ]
+   ],
+   [
+    [
+     1,
+     5408698
+    ],
+    [
+     2,
+     74742
+    ],
+    [
+     3,
+     2192
+    ],
+    [
+     4,
+     53
+    ]
+   ],
+   [
+    [
+     1,
+     5994052
+    ],
+    [
+     2,
+     78520
+    ],
+    [
+     3,
+     2421
+    ],
+    [
+     4,
+     50
+    ],
+    [
+     5,
+     3
+    ]
+   ],
+   [
+    [
+     1,
+     5365673
+    ],
+    [
+     2,
+     71303
+    ],
+    [
+     3,
+     2154
+    ],
+    [
+     4,
+     38
+    ],
+    [
+     5,
+     2
+    ]
+   ],
+   [
+    [
+     1,
+     4843665
+    ],
+    [
+     2,
+     67135
+    ],
+    [
+     3,
+     2001
+    ],
+    [
+     4,
+     49
+    ]
+   ],
+   [
+    [
+     1,
+     5463007
+    ],
+    [
+     2,
+     75069
+    ],
+    [
+     3,
+     2239
+    ],
+    [
+     4,
+     48
+    ],
+    [
+     5,
+     2
+    ]
+   ],
+   [
+    [
+     1,
+     5540944
+    ],
+    [
+     2,
+     75397
+    ],
+    [
+     3,
+     2376
+    ],
+    [
+     4,
+     56
+    ],
+    [
+     5,
+     2
+    ]
+   ]
+  ]
+ },
+ "price_clipping": {
+  "share_at_minus10": 0.006073699040156002,
+  "share_at_plus10": 1.127687461830022e-05
+ },
+ "brand_overlap_with_small_item_catalogs": {
+  "retail": 0.1228,
+  "marketplace": 0.0429,
+  "offers": 0.4372
+ },
+ "timestamp": {
+  "unit": "us",
+  "all_inside_own_day": true,
+  "resolution_checks": {
+   "1082": {
+    "share_ts_multiple_of_1s": 0.0,
+    "share_ts_multiple_of_1ms": 0.001,
+    "distinct_ts_share": 0.983
+   },
+   "1083": {
+    "share_ts_multiple_of_1s": 0.0,
+    "share_ts_multiple_of_1ms": 0.001,
+    "distinct_ts_share": 0.9831
+   },
+   "1084": {
+    "share_ts_multiple_of_1s": 0.0,
+    "share_ts_multiple_of_1ms": 0.001,
+    "distinct_ts_share": 0.9841
+   },
+   "1085": {
+    "share_ts_multiple_of_1s": 0.0,
+    "share_ts_multiple_of_1ms": 0.001,
+    "distinct_ts_share": 0.9835
+   },
+   "1086": {
+    "share_ts_multiple_of_1s": 0.0,
+    "share_ts_multiple_of_1ms": 0.001,
+    "distinct_ts_share": 0.9828
+   },
+   "1087": {
+    "share_ts_multiple_of_1s": 0.0,
+    "share_ts_multiple_of_1ms": 0.001,
+    "distinct_ts_share": 0.9832
+   },
+   "1088": {
+    "share_ts_multiple_of_1s": 0.0,
+    "share_ts_multiple_of_1ms": 0.001,
+    "distinct_ts_share": 0.9834
+   }
+  }
+ }
+}
