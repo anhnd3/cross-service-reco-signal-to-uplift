@@ -64,3 +64,40 @@ Every model was retrained identically on the CPU with the parameters locked at t
 | A1 | 0.01716 | 0.02342 | 0.02346 | 0.02325 | 0.02587 | 0.02545 |
 | B1 | 0.01559 | 0.02197 | 0.02193 | 0.02206 | 0.02255 | 0.02252 |
 | B2 | 0.03449 | 0.03987 | 0.04026 | 0.04020 | 0.04067 | 0.04074 |
+
+## Replication Zvuk -> MegaMarket on the locked test (prereg section 3, item 3)
+
+Added after the first version of this report (plan 34.3.1). Source of every number below: the JSON printed in `artifacts/m2b/t10_rep_test.log` (stage `t10_rep_test`, `csr replication test --split test --params artifacts/m2b/sber_params.json`; the same content is in `artifacts/m2b/sber_test.json`). Design as in the prereg: population fixed by the hard rule (Zvuk users active in the window with no MegaMarket event of any type before the cutoff), test origins 96 and 103, W = B = 30, H = 14, g = 12 h, comparison R1 (Zvuk volume) -> R5 (+ Zvuk listening semantics), LightGBM, seed 17 headline, 1,000 paired user-cluster replicates, same classification rules as the core. One outcome (first MegaMarket order), so there is no Holm family.
+
+| Item | Value |
+| --- | --- |
+| Comparison | R1 (Zvuk volume) -> R5 (+ Zvuk semantics) |
+| n / positives | 156,793 / 3,342 |
+| AP R1 / R5 | 0.02305 / 0.02395 |
+| AP of the Q0 baselines (frequency / recency) | 0.02195 / 0.02256 |
+| **r = AP_R5 / AP_R1 - 1** | **+3.9%**, 95% CI [-2.7%, +10.6%], 90% CI [-1.8%, +9.4%], p = 0.28 |
+| Delta AP (R5 - R1) | +0.00091, 95% CI [-0.00064, +0.00240] |
+| r by seed (17 / 23 / 42) | +3.9% / +5.5% / +6.6% (mean +5.3%, SD 1.3 points); descriptive, the log holds no CI for seeds 23 and 42 |
+
+**Verdict by the prereg rule: inconclusive.** The 95% CI contains 0, so no direction is established, and the 90% CI [-1.8%, +9.4%] is not inside (-5%, +5%), so practical equivalence is not shown either (a CI that contains 0 does not mean equivalence). The replication neither confirms nor refutes the cross-domain gain in this pair; the val result of the same design was also inconclusive (+1.2% [-4.0%, +6.9%], `e1_8_replication_val.md`).
+
+## T-ECD naive-cohort comparator Q4 -> Q5 on the locked test (prereg section 3, item 3; descriptive)
+
+The replication population has no event in the target service before the cutoff, which corresponds to the T-ECD cohort `naive`. The comparable step is therefore Q4 -> Q5 (source semantics added on top of source volume) inside the naive cohort of the main test run `20261203-144104_a1-ladder-s3_90717d3` (the t04 run that completed serially; the aborted directories under `artifacts/runs/_aborted_20261203/` are not used). No model was trained and the test split was not re-run: the scores are the stored `preds.parquet` of that run (models `lightgbm_act_tgt_srcvol` = Q4 and `lightgbm` = Q5), computed with `csr adoption naive-comparator --run 20261203-144104_a1-ladder-s3_90717d3`, CPU paired user-cluster bootstrap, 1,000 replicates, seed 17 (the same code as the val comparator of `e1_8_replication_val.md`; result file `artifacts/m2b/naive_comparator_test.json`, not under git). Check: Q2 -> Q5 inside the naive cohort gives the point estimates of the K1 table above (A1 +40.1%, B1 +6.5%, B2 +11.8%); the CIs differ slightly because the bootstrap resamples only the naive users. On all rows the same code reproduces the primary Q2 -> Q5 (A1 +10.5% [+6.4%, +15.2%]).
+
+| Outcome | naive rows | naive positives | Q4 -> Q5 r [95% CI] | 90% CI | reading (prereg classification) | Q3 -> Q5 r [95% CI] | Q2 -> Q5 r [95% CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | 7,123,628 | 10,419 | +37.9% [+32.8%, +44.1%] | [+33.8%, +43.1%] | effect >= MME established | +40.6% [+35.3%, +47.3%] | +40.1% [+34.5%, +46.6%] |
+| B1 | 3,070,633 | 6,498 | +6.0% [-1.4%, +17.1%] | [-0.1%, +14.8%] | inconclusive | +7.9% [-2.3%, +17.7%] | +6.5% [-3.4%, +18.1%] |
+| B2 | 935,298 | 3,226 | +12.5% [-0.8%, +24.3%] | [+2.1%, +22.2%] | inconclusive | +12.8% [-1.8%, +23.1%] | +11.8% [-6.4%, +24.2%] |
+
+| Outcome | Arm | AP (naive cohort) | AP of a random ranking | AP / random | AUC |
+| --- | --- | --- | --- | --- | --- |
+| A1 | Q4 | 0.0059 | 0.0015 | 3.91 | 0.768 |
+| A1 | Q5 | 0.0082 | 0.0015 | 5.40 | 0.791 |
+| B1 | Q4 | 0.0063 | 0.0022 | 2.92 | 0.676 |
+| B1 | Q5 | 0.0067 | 0.0022 | 3.09 | 0.679 |
+| B2 | Q4 | 0.0056 | 0.0035 | 1.62 | 0.581 |
+| B2 | Q5 | 0.0063 | 0.0035 | 1.82 | 0.612 |
+
+Reading next to the replication (descriptive, no test of the difference): in T-ECD the step Q4 -> Q5 is large in the naive cohort for A1 (+37.9% [+32.8%, +44.1%]) and not determined for B1 and B2 (CIs contain 0). The Zvuk -> MegaMarket step R1 -> R5 is +3.9% [-2.7%, +10.6%], inconclusive. The two numbers come from different data, outcomes, windows (W = B = 60 versus 30) and populations, and the replication models are close to random (see the prereg: AUC 0.52 on val), so the replication does not reproduce the A1 naive-cohort size, and it also does not contradict it.
