@@ -131,3 +131,19 @@ Official cost = the final fit + refit of each run, one job at a time on the GPU 
 3. **Late fusion weight.** The weight (grid 0 to 1, step 0.1) is chosen on inner-val {1213, 1220} with the inner-train models; no LightGBM Q6 fit exists on those origins and none was made, so the base of that choice is the XGBoost-GPU Q6 inner-train model, and the chosen weight is applied to the standardised logits of the existing LightGBM Q6 predictions and of SASRec.
 4. **Tuning parity.** SASRec is tuned with the number of trials its cost rule allows (table above), against 50 for XGBoost and TabM in X4; this is a limitation of the comparison, not corrected: the budget was not raised after seeing results.
 5. **Scoring in chunks and GPU bootstrap (code only).** The S3 rows are scored in slices of 400,000 rows to stay inside the memory guard; scores do not depend on the slicing. The bootstrap is the GPU reimplementation validated in `artifacts/x4/gate_boot.json` (same point estimates, CI endpoints within 10% of the CPU CI width); its replicates differ from the numpy ones by Monte-Carlo error.
+
+## Addendum 06/12/2026: TabM seed 42 for B1 and B2
+
+The two cells that the killed stage `x1_t3_tabm` never scored (see the Deviations entry of 06/12/2026 in `docs/prereg/a1_signal.md`, item 3) were scored once on 06/12/2026 (local time, UTC+7; command started 02:29:09, B1 written 02:31:30, B2 written 02:33:13), after the run-id fix (commit `0150e86`). Command: the same `csr adoption x1-tab-run --tier-train S2 --tier-eval S3 --outcomes A1,B1,B2 --split test --out artifacts/m2b/trackm/x1_test` as stage `x1_t3_tabm` of `scripts/queue_x1.sh`, with `--seeds 42` (the seeds 17 and 23 cells all exist) and the unchanged tuned parameters `artifacts/m2b/trackm/x1_params_tabm.json` (sha256 `cea00eab...c676bb`, unchanged), alone on the GPU, `run_guarded` limit 28 GB, nice 19, exit 0, summed-RSS peak 10.19 GB. The A1 seed-42 cell already existed and was skipped ("already done"). The sha256 of all 53 files of `artifacts/m2b/trackm/x1_test/` was recorded before and after: none of the 53 files that existed changed (the seven earlier TabM cells included); the four new files are `tabm_{B1,B2}_all_s42.json` and `preds_tabm_{B1,B2}_all_s42.parquet`. No scored cell was read again or replaced, and nothing in the table of this report above was regenerated.
+
+AP by seed (test, S3), TabM on Q6 features, all domains; the seed 17 and 23 values are those of the table "AP by seed" above:
+
+| run | seed 17 | seed 23 | seed 42 |
+| --- | --- | --- | --- |
+| A1 / tabm / all | 0.02325 | 0.02258 | 0.02341 |
+| B1 / tabm / all | 0.02057 | 0.02055 | **0.02034** |
+| B2 / tabm / all | 0.04022 | 0.03983 | **0.03996** |
+
+For orientation only: against the single LightGBM Q6 of the core test run (AP 0.02252 for B1, 0.04074 for B2; seed 17), the point ratios AP_tabm / AP_Q6 - 1 are B1 -8.7%, -8.7% and -9.7% and B2 -1.3%, -2.2% and -1.9% for seeds 17, 23 and 42. These are arithmetic from the reported APs, not bootstrap estimates: no CI was computed for seeds 23 and 42 (the report's bootstrap is seed 17 only), so no reading is stated from them. The seed-42 cells are in the range of the seed 17 and 23 cells and do not change the picture of the table above (TabM below LightGBM Q6 on B1 and B2).
+
+Cost of the two cells: B1 0.0155 GPU-h (fit 35.1 s, refit 20.8 s, scoring 70.5 s), B2 0.0111 GPU-h (fit 24.7 s, refit 15.4 s, scoring 54.4 s), 1.49 GB of GPU memory each, `concurrent` false.
