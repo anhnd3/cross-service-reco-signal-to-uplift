@@ -93,3 +93,5 @@ No LightGBM or CatBoost; no receipts; no sequence model on payments tokens (an o
 (append dated entries only)
 
 - **05/12/2026, measurement note (no design change).** After the tag, `ingest_day` was run once on the local day 1083 (M1a probe file, outside the registered range 1089 to 1291, output to a scratch directory, nothing kept in `data/`): 69,961,665 raw rows -> 5,564,970 Small rows (equal to the schema probe), 1.16 M users, 64 MB on disk, 2.5 s, peak RSS 1.10 GB. The disk estimate of section 3 (15 to 25 GB for the whole table) is therefore about **13 GB** (203 x 64 MB); the download size and time estimates are unchanged. No metric, label or origin was touched.
+
+- **05/12/2026, amendment 1** (`docs/prereg/a1_x5_amendment_1.md`, tag `a1-x5-amend1`): retail-brand leakage diagnostic, the decision rule for the primary block and the P_noretail sensitivity arm, registered before any X5 result.
