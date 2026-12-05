@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # X5 queue (docs/prereg/a1_x5_payments.md, tag a1-x5-prereg; docs/prereg/a1_x5_amendment_1.md, tag a1-x5-amend1): payments as a source domain. Serial, detached, resumable.
 #   setsid nohup bash scripts/queue_x5.sh > artifacts/x5/queue_x5.stdout 2>&1 < /dev/null &
+# s1 (download + filter, network-bound, nice 19, ionice idle, ~1 GB RSS, 4 threads) runs IMMEDIATELY after the gates, concurrently with X1 (user decision); every later stage
 # WAITS (poll every 5 min) until artifacts/x1/queue_x1.finished exists, i.e. until the X1 GPU queue is over; X1 failures do not matter (the queues are independent).
 #   Fallbacks, noted in queue_x5.notes: the X1 pid file names a dead process and no marker appeared for 30 min -> X1 is treated as ended; no X1 pid file for 72 h -> go.
-# Order: gates -> s1 download + filter to the Small users (CPU 4 threads, nice 19, >= 100 GB free disk checked before each day)
+# Order: gates -> s1 download + filter to the Small users (CPU 4 threads, nice 19, ionice idle, >= 100 GB free disk checked before each day) -> wait for X1
 #   -> amendment 1, BEFORE any feature or tuning: s1b retail-brand leakage diagnostic (train origins, CPU) -> s1c decision (writes artifacts/x5/primary_block.txt = P or P_noretail and docs/results/x5_leak_diagnostic.md;
 #      P if the diagnostic failed) -> s1d COMMIT of the diagnostic report (every later command refuses to run unless it is committed)
 #   -> s2 top brands (P and P_noretail) -> s3 / s3n block P / P_noretail train (S2) -> s4 / s4n block P / P_noretail val (S3)
@@ -21,13 +22,14 @@ D=artifacts/x5
 ALERT_OUT=ALERT_x5.md
 X1_DONE=artifacts/x1/queue_x1.finished
 X1_PID=artifacts/x1/queue_x1.pid
+X1_NOTES=artifacts/x1/queue_x1.notes
 POLL=300
 COMMIT_CMD=(bash scripts/x5_commit_val.sh)
 COMMIT_DIAG_CMD=(bash scripts/x5_commit_diag.sh)
 CLI="python -m csr.modules.adoption.cli_x5"
 if [[ -n ${QUEUE_MOCK_DIR:-} ]]; then
   D=$QUEUE_MOCK_DIR/x5; ALERT_OUT=$QUEUE_MOCK_DIR/ALERT_x5.md; POLL=1
-  X1_DONE=$QUEUE_MOCK_DIR/x1_done; X1_PID=$QUEUE_MOCK_DIR/x1.pid
+  X1_DONE=$QUEUE_MOCK_DIR/x1_done; X1_PID=$QUEUE_MOCK_DIR/x1.pid; X1_NOTES=$QUEUE_MOCK_DIR/x1.notes
   COMMIT_CMD=(echo mock-commit); COMMIT_DIAG_CMD=(echo mock-commit-diag)
   mkdir -p "$QUEUE_MOCK_DIR/bin" "$D"
   cat > "$QUEUE_MOCK_DIR/bin/uv" <<'MOCK'
@@ -95,21 +97,30 @@ echo "$(date +%T) prereg tags (a1-x5-prereg, a1-x5-amend1) present, locked artif
 
 echo "$(date +%T) stages: x5_s1_ingest -> x5_s1b_leak_diag -> x5_s1c_decide -> x5_s1d_commit_diag -> x5_s2_topk -> x5_s3_feat_train, x5_s3n_feat_train_nr, x5_s4_feat_val, x5_s4n_feat_val_nr -> x5_s5_tune -> x5_s6_run -> x5_s7_report_val -> x5_s8_commit_val -> x5_s9_feat_test, x5_s9n_feat_test_nr -> x5_s10_test -> x5_s11_test_report" | tee -a "$LOG"
 
-# ---- wait for the X1 queue
+# ======================= s1: download + filter (serial, 4 threads, nice 19, ionice idle, resumable; >= 100 GB free disk before each day) =======================
+# Runs now, concurrently with X1 (network-bound, ~1 GB RSS); the heavy stages below wait for X1.
+ING_T0=$(date '+%F %T')
+echo "X5 payments download started concurrently with X1 at $ING_T0 (network-bound, nice 19, ionice idle, ~1 GB RSS)" | tee -a "$NOTES" >> "$LOG"
+POLARS_MAX_THREADS=4 OMP_NUM_THREADS=4 LIM=10 NO_RETRY= stage x5_s1_ingest "" -- ionice -c3 nice -n 19 uv run $CLI ingest
+ING_T1=$(date '+%F %T')
+ING_STATE=$([[ -f $D/x5_s1_ingest.done ]] && echo finished || echo FAILED)
+echo "X5 payments download $ING_STATE at $ING_T1" | tee -a "$NOTES" >> "$LOG"
+echo "$(date '+%F %T') X5 payments download ran concurrently with X1 from $ING_T0 to $ING_T1 ($ING_STATE; network-bound, nice 19, ionice idle, ~1 GB RSS); X1 wall times in this window are flagged concurrent" >> "$X1_NOTES"
+[[ -f $D/x5_s1_ingest.done ]] || { write_alert "stage x5_s1_ingest failed: dependents are skipped (X1 untouched)"; echo "$(date +%T) x5_s1_ingest not done: ALERT_x5.md written, dependents will be skipped" | tee -a "$LOG"; }
+
+# ---- wait for the X1 queue (skipped when ingest failed: every later stage depends on it and is skipped at once)
 waited=0; dead=0
-while [[ ! -f $X1_DONE ]]; do
+while [[ -f $D/x5_s1_ingest.done && ! -f $X1_DONE ]]; do
   if [[ -f $X1_PID ]] && ! kill -0 "$(cat "$X1_PID")" 2>/dev/null; then dead=$((dead+1)); else dead=0; fi
   if [[ $dead -ge 6 ]]; then echo "X1 pid $(cat "$X1_PID") is dead without a finished marker for 30 min: treated as ended" | tee -a "$LOG"; echo "X1 queue ended without queue_x1.finished (dead pid): started anyway" >> "$NOTES"; break; fi
   if [[ ! -f $X1_PID && $waited -ge $((72*3600)) ]]; then echo "no X1 pid file after 72 h: starting anyway" | tee -a "$LOG"; echo "no X1 queue seen for 72 h: started anyway" >> "$NOTES"; break; fi
   [[ $((waited % 3600)) -eq 0 ]] && echo "$(date +%T) waiting for $X1_DONE (${waited}s)" | tee -a "$LOG"
   sleep "$POLL"; waited=$((waited + POLL))
 done
-echo "$(date +%T) X1 is over (waited ${waited}s): X5 starts" | tee -a "$LOG"
+if [[ -f $D/x5_s1_ingest.done ]]; then echo "$(date +%T) X1 is over (waited ${waited}s): X5 continues with the leak diagnostic" | tee -a "$LOG"; else echo "$(date +%T) ingest not done: not waiting for X1, dependents are skipped" | tee -a "$LOG"; fi
 [[ -f artifacts/x1/ALERT_x1.md ]] && echo "X1 finished with an ALERT (see artifacts/x1/ALERT_x1.md); X5 is independent and ran anyway" >> "$NOTES"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null | tee -a "$LOG"
 
-# ======================= s1: download + filter (serial, CPU 4 threads, resumable; >= 100 GB free disk before each day) =======================
-POLARS_MAX_THREADS=4 OMP_NUM_THREADS=4 LIM=10 NO_RETRY= stage x5_s1_ingest "" -- uv run $CLI ingest
 # ---- amendment 1 (before ANY feature build or tuning): leakage diagnostic at the train origins (CPU, no model), the decision, and the commit of its report
 POLARS_MAX_THREADS=4 OMP_NUM_THREADS=4 LIM=10 stage x5_s1b_leak_diag "x5_s1_ingest" -- uv run $CLI leak-diag
 LIM=4 stage x5_s1c_decide "x5_s1_ingest" -- uv run $CLI decide --reason-file "$D/x5_s1b_leak_diag.failed"
