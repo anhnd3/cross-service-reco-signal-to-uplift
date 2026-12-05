@@ -1,0 +1,90 @@
+{
+ "article": "A1 Signal",
+ "version": "v1.0 (core)",
+ "note": "Headline numbers copied from the committed reports; r in percent, 95% CI; the test checks them against the report text.",
+ "synthesis": "docs/results/a1_v1.0.md",
+ "entries": [
+  {
+   "id": "primary_A1",
+   "description": "Primary Q2->Q5, A1 (locked test, S3)",
+   "source": "docs/results/test_report.md",
+   "row_key": "| A1 | 7,275,364 | 13,501 | 0.02342 | 0.02587 |",
+   "r_pct": 10.5,
+   "lo_pct": 6.4,
+   "hi_pct": 15.2
+  },
+  {
+   "id": "primary_B1",
+   "description": "Primary Q2->Q5, B1 (locked test, S3)",
+   "source": "docs/results/test_report.md",
+   "row_key": "| B1 | 7,030,319 | 33,700 | 0.02197 | 0.02255 |",
+   "r_pct": 2.6,
+   "lo_pct": 1.3,
+   "hi_pct": 3.9
+  },
+  {
+   "id": "primary_B2",
+   "description": "Primary Q2->Q5, B2 (locked test, S3)",
+   "source": "docs/results/test_report.md",
+   "row_key": "| B2 | 5,427,907 | 68,068 | 0.03987 | 0.04067 |",
+   "r_pct": 2.0,
+   "lo_pct": 1.2,
+   "hi_pct": 2.8
+  },
+  {
+   "id": "k1_naive_A1",
+   "description": "K1 naive cohort r, A1 (locked test)",
+   "source": "docs/results/test_report.md",
+   "row_key": "| A1 | +40.1%",
+   "r_pct": 40.1,
+   "lo_pct": 34.7,
+   "hi_pct": 46.5
+  },
+  {
+   "id": "replication_R1_R5",
+   "description": "Replication Zvuk->MegaMarket R1->R5 (locked test), p=0.28, inconclusive",
+   "source": "docs/results/test_report.md",
+   "row_key": "| **r = AP_R5 / AP_R1 - 1** |",
+   "r_pct": 3.9,
+   "lo_pct": -2.7,
+   "hi_pct": 10.6,
+   "source_text": "**+3.9%**, 95% CI [-2.7%, +10.6%]"
+  },
+  {
+   "id": "x4_rL_A1_tabm",
+   "description": "X4 r_L (Q2->Q5) A1, TabM (val)",
+   "source": "docs/results/x4_val_report.md",
+   "row_key": "| A1 | TabM | 0.02264 | 0.02493 |",
+   "r_pct": 10.1,
+   "lo_pct": 5.6,
+   "hi_pct": 14.1
+  },
+  {
+   "id": "x4_rL_A1_xgb",
+   "description": "X4 r_L (Q2->Q5) A1, XGBoost-GPU (val)",
+   "source": "docs/results/x4_val_report.md",
+   "row_key": "| A1 | XGBoost (GPU) | 0.02295 | 0.02532 |",
+   "r_pct": 10.3,
+   "lo_pct": 6.5,
+   "hi_pct": 14.7
+  },
+  {
+   "id": "x4_cL_A1_tabm",
+   "description": "X4 c_L = AP_Q5(L)/AP_Q5(LGBM)-1 A1, TabM (val)",
+   "source": "docs/results/x4_val_report.md",
+   "row_key": "| A1 | TabM | 0.02493 |",
+   "r_pct": -10.4,
+   "lo_pct": -14.4,
+   "hi_pct": -6.2
+  },
+  {
+   "id": "x4_cL_A1_xgb",
+   "description": "X4 c_L A1, XGBoost-GPU (val)",
+   "source": "docs/results/x4_val_report.md",
+   "row_key": "| A1 | XGBoost (GPU) | 0.02532 |",
+   "r_pct": -9.0,
+   "lo_pct": -12.5,
+   "hi_pct": -5.3
+  }
+ ]
+}
