@@ -425,14 +425,14 @@ def fig5(plt):
         _forest(ax, rows, xlabel="r = AP_Q5 / AP_Q2 - 1 (%), 95% CI", mme=True, ylabels=(j == 0))
         lo = min(e["lo"] for _, e, _, _ in rows)
         hi = max(e["hi"] for _, e, _, _ in rows)
-        ax.set_xlim(lo - 2, hi + 2)
+        ax.set_xlim(min(lo, -5) - 2, max(hi, 5) + 2)  # always show 0 and the MME band
         ax.set_title(OUTCOME_NAMES[o])
         ax = axes[1, j]
         rows = [(a, X4_RL[(o, i)], BLUE if i == 0 else GREEN, "D" if i == 0 else "o") for i, a in enumerate(X4_ARMS)]
         _forest(ax, rows, xlabel="r_L = AP_Q5(L) / AP_Q2(L) - 1 (%), 95% CI", mme=True, ylabels=(j == 0))
         lo = min(e["lo"] for _, e, _, _ in rows)
         hi = max(e["hi"] for _, e, _, _ in rows)
-        ax.set_xlim(lo - 2, hi + 2)
+        ax.set_xlim(min(lo, -5) - 2, max(hi, 5) + 2)  # always show 0 and the MME band
     fig.suptitle("Fig 5. Robustness of the cross-domain gain r. Top: calendars and refit on the locked test (red = tier S3, orange = "
                  "tier S2 with 20% of users, wider CIs).\nBottom: other learner classes, val only (X4), r_L per learner against its "
                  "own Q2. Shaded band = +-5% (MME).", fontsize=9, y=1.0)
