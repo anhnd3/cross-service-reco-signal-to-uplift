@@ -225,7 +225,7 @@ The replication models are close to random (AUC 0.52 on val), so a relative AP d
 
 ## 6 Limitations and deferred work
 
-- **One dataset, one primary outcome.** The replication is inconclusive and near random; other datasets (X3, including SBOL) are not done.
+- **One dataset, one primary outcome.** The replication is inconclusive and near random; other datasets (X3) are not done. SBOL was probed and withdrawn from X3 (a sale exists only inside a bank offer, so first adoption is entangled with the bank's targeting; it is parked for the decision and causal articles), so X3 needs another cross-service dataset with a time-stamped first adoption.
 - **Unused and deferred holdouts.** Gap origin 1256 is unused (X4 section 8, a confirmatory origin, is deferred), so X4 is validation-only. A T-ECD Full user holdout is deferred as well.
 - **X1 never ran.** Its tuned parameters were lost with a worktree, a re-tune was stopped at study 3 of 9, and the rest was skipped by the X4 futility rule; no X1 number exists. X2b (categories as source features) and X3 are not done, and X2 is validation-only.
 - **Small runs.** Non-main calendars use 20% of users, so several A1 cells there contain 0. K1 is a val discovery, the new-user stratum has 285 positives, and the matched-budget analysis is a subpopulation.

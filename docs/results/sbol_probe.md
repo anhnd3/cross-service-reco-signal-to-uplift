@@ -1,5 +1,7 @@
 # SBOL probe for X3 (05/12/2026)
 
+> **Status:** Withdrawn from Article 1 X3 on 05/12/2026; kept for Articles 2/3 (show/no-show, uplift).
+
 Read-only probe of `data/raw/sbol/sbolpro_merged_final.pqt` (Kaggle `alexxl/sbol-dataset`, CC BY 4.0 per `DATA_LICENSES.md`, personal non-commercial use). No model and no metric: only counts of rows, users, labels and timestamps. Script `scripts/sbol_probe.py`, raw output `artifacts/x3/sbol_probe.json` (not committed). Lazy polars scans; the 1,345 feature columns are never loaded together (the four key columns whole; about 50 random feature columns for 2,000 users). Peak memory of the probe: **0.48 GB** resident (`/usr/bin/time`: 478,956 KB; `run_guarded` limit 28 GB, polled peak 0.42 GB); wall time 2.6 s.
 
 ## 1. What a row is
