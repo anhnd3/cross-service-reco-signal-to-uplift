@@ -37,3 +37,13 @@ def test_run_manifest_records_cost_and_provenance(tmp_path):
     assert json.loads((tmp_path / "log.jsonl").read_text().splitlines()[0])["stage"] == "stage"
     assert yaml.safe_load((run / "config.yaml").read_text()) == {"k": 1}
     assert peak_rss_gb() > 0
+
+
+def test_same_second_runs_get_distinct_ids_and_never_overwrite(tmp_path, monkeypatch):
+    monkeypatch.setattr("csr.core.runs.make_run_id", lambda slug: f"20260101-000000_{slug}_abc1234")
+    a = start_run(tmp_path, "t", {"k": 1}, seed=17, repo_root=tmp_path)
+    (a / "marker").write_text("keep")
+    b = start_run(tmp_path, "t", {"k": 2}, seed=23, repo_root=tmp_path)
+    c = start_run(tmp_path, "t", {"k": 3}, seed=42, repo_root=tmp_path)
+    assert len({a.name, b.name, c.name}) == 3 and b.name == a.name + "-2" and c.name == a.name + "-3"
+    assert (a / "marker").read_text() == "keep" and yaml.safe_load((a / "config.yaml").read_text()) == {"k": 1}

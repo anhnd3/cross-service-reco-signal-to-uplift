@@ -54,8 +54,16 @@ def make_run_id(slug: str) -> str:
 def start_run(root: Path, slug: str, config: dict, *, seed: int | None = None,
               dataset_manifest: Path | None = None, registry_hash: str | None = None,
               repo_root: Path | None = None) -> Path:
-    run = root / make_run_id(slug)
-    run.mkdir(parents=True, exist_ok=False)  # never overwrite an old run
+    base = make_run_id(slug)
+    for n in range(1, 1000):  # ids have 1 s resolution: a second run in the same second gets -2, -3, ...
+        run = root / (base if n == 1 else f"{base}-{n}")
+        try:
+            run.mkdir(parents=True, exist_ok=False)  # never overwrite an old run
+            break
+        except FileExistsError:
+            continue
+    else:
+        raise FileExistsError(f"no free run id for {base} under {root}")
     text = yaml.safe_dump(config, sort_keys=True)
     (run / "config.yaml").write_text(text)
     manifest = {
