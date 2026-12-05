@@ -8,6 +8,7 @@ Files:
 
 - `article.md`: the article.
 - `make_figures.py`: figure script. The data are a hand-written dictionary with the source report and row of every value; no `artifacts/` file is read. Figure 6 is the ceiling reading of X4; the planned Pareto figure is not made (no committed report supports it).
+- `build_html.py`: builds the single-file page `html/index.html` (figures embedded as base64, CSS inline, no external scripts) from `article.md`; run `uv run python docs/articles/01-signal/build_html.py` after any change to the article or the figures.
 - `figures/`: PNG files at 150 dpi (`fig1_ladder`, `fig2_cohorts`, `fig3_transfer`, `fig4_controls`, `fig5_robustness`, `fig6_ceiling`).
 
 Regenerate the figures from the repository root (matplotlib is in the project environment):

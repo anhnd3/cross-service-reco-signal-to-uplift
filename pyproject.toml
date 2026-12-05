@@ -33,7 +33,16 @@ track = ["mlflow"]
 csr = "csr.cli:app"
 
 [dependency-groups]
-dev = ["pytest", "ruff", "mypy", "pre-commit", "nbstripout", "jupyterlab", "ipykernel"]
+dev = [
+    "pytest",
+    "ruff",
+    "mypy",
+    "pre-commit",
+    "nbstripout",
+    "jupyterlab",
+    "ipykernel",
+    "markdown>=3.11.4",
+]
 
 [build-system]
 requires = ["hatchling"]
