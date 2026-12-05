@@ -6,12 +6,21 @@ Run from the repository root:
 
 Output: docs/articles/01-signal/html/index.html (no external scripts, fonts or images).
 Needs the `markdown` package (dev dependency group).
+
+Hosting variant (a lean page that links the PNGs as figures/figN_*.png instead of embedding them):
+
+    uv run python docs/articles/01-signal/build_html.py --linked --out /path/to/dir
+
+writes <dir>/index.html as a body fragment (the Artifact host adds the document skeleton) and copies
+the figures to <dir>/figures/. Same content as the standalone page; only the packaging differs.
 """
 
 from __future__ import annotations
 
+import argparse
 import base64
 import html
+import shutil
 import re
 import sys
 from pathlib import Path
@@ -26,6 +35,7 @@ AUTHOR = "Aiden Nguyen"
 STATUS = "Draft v1 — core results v1.0 (tag a1-v1.0)"
 DATE = "2026-12-05"
 KICKER = "Article 1 of 3"
+LINKED_TITLE = "Cross-Service Signal"  # 2-4 word name for the hosted page
 # The repository is public (checked on 2026-12-05 with an unauthenticated GitHub API call);
 # set to None to omit the link if that changes.
 CODE_URL = "https://github.com/anhnd3/cross-service-reco-signal-to-uplift"
@@ -135,19 +145,40 @@ footer p{margin:0 0 .7rem;font:.88rem/1.55 system-ui,-apple-system,"Segoe UI",Ro
 """
 
 
+# Linked (hosted) variant: the host contract wants the dark palette under the guarded media query
+# and again under :root[data-theme="dark"], and a safe-area-aware side gutter.
+DARK_VARS = (
+    "--bg:#14171b; --fg:#e4e6e9; --muted:#a3acb8; --accent:#7ab7ff; --rule:#333a43;"
+    "--card:#1b1f24; --th:#242a31; --code:#222830; --band:#1b1f24; --focus:#7ab7ff;"
+    "--fig-bg:#ffffff; color-scheme:dark;"
+)
+LINKED_CSS = (
+    CSS.replace(
+        "@media (prefers-color-scheme: dark){\n  :root{",
+        "@media (prefers-color-scheme: dark){\n  :root:not([data-theme=\"light\"]){color-scheme:dark;",
+        1,
+    )
+    + ":root[data-theme=\"dark\"]{" + DARK_VARS + "}\n"
+    + ".layout{padding-left:max(16px,env(safe-area-inset-left,0px));"
+    "padding-right:max(16px,env(safe-area-inset-right,0px))}\n"
+)
+
+
 def inline_text(fragment: str) -> str:
     """Plain text of an HTML fragment (for alt text)."""
     txt = re.sub(r"<[^>]+>", "", fragment)
     return html.unescape(re.sub(r"\s+", " ", txt)).strip()
 
 
-def embed(src: str) -> str:
+def embed(src: str, linked: bool = False) -> str:
+    if linked:
+        return src  # relative path, e.g. figures/fig1_ladder.png
     path = (SRC.parent / src).resolve()
     data = base64.b64encode(path.read_bytes()).decode("ascii")
     return f"data:image/png;base64,{data}"
 
 
-def figures_to_html(body: str) -> str:
+def figures_to_html(body: str, linked: bool = False) -> str:
     """<p><img ...></p> + <p><em>Fig N. ...</em></p>  ->  <figure> with figcaption and embedded PNG."""
     pat = re.compile(
         r'<p><img alt="([^"]*)" src="([^"]+)" ?/?></p>\s*<p><em>(Fig \d+\..*?)</em></p>', re.DOTALL
@@ -155,7 +186,7 @@ def figures_to_html(body: str) -> str:
 
     def sub(m: re.Match) -> str:
         label, src, cap = m.group(1), m.group(2), m.group(3)
-        uri = embed(src)
+        uri = embed(src, linked)
         alt = f"{inline_text(cap)}"
         return (
             f'<figure id="{label.lower().replace(" ", "-")}">'
@@ -216,7 +247,7 @@ def link_references(body: str) -> str:
     return head + tail
 
 
-def build() -> str:
+def build(linked: bool = False) -> str:
     text = SRC.read_text(encoding="utf-8")
     lines = text.split("\n")
     if not lines[0].startswith("# "):
@@ -242,7 +273,7 @@ def build() -> str:
     toc = re.sub(r'<div class="toc">', "", toc, count=1)
     toc = re.sub(r"</div>\s*$", "", toc)
 
-    body = figures_to_html(body)
+    body = figures_to_html(body, linked)
     body = tables_to_html(body)
     body = link_references(body)
     # wrap the abstract section
@@ -269,19 +300,7 @@ non-commercial use only, share-alike. They come from personal, non-commercial re
 </footer>"""
 
     desc = "Does behaviour in other services predict a user's first adoption of a target service? A pre-registered landmarking study on T-ECD."
-    page = f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="author" content="{AUTHOR}">
-<meta name="description" content="{html.escape(desc, quote=True)}">
-<title>{html.escape(title)}</title>
-<style>{CSS}</style>
-</head>
-<body>
-<a class="skip" href="#main">Skip to the article</a>
+    inner = f"""<a class="skip" href="#main">Skip to the article</a>
 <div class="layout">
 <header class="title">
 <p class="kicker">{KICKER}</p>
@@ -295,17 +314,54 @@ non-commercial use only, share-alike. They come from personal, non-commercial re
 </main>
 {footer}
 </div>
-</body>
+"""
+    if linked:
+        page = f"""<title>{LINKED_TITLE}</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="author" content="{AUTHOR}">
+<meta name="description" content="{html.escape(desc, quote=True)}">
+<style>{LINKED_CSS}</style>
+{inner}"""
+    else:
+        page = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="author" content="{AUTHOR}">
+<meta name="description" content="{html.escape(desc, quote=True)}">
+<title>{html.escape(title)}</title>
+<style>{CSS}</style>
+</head>
+<body>
+{inner}</body>
 </html>
 """
     return page
 
 
 def main() -> None:
-    page = build()
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(page, encoding="utf-8")
-    print(f"wrote {OUT} ({OUT.stat().st_size / 1e6:.2f} MB)")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--linked", action="store_true", help="lean page that links figures/*.png (for hosting)")
+    ap.add_argument("--out", type=Path, help="output directory for --linked (index.html and figures/)")
+    args = ap.parse_args()
+    if not args.linked:
+        page = build()
+        OUT.parent.mkdir(parents=True, exist_ok=True)
+        OUT.write_text(page, encoding="utf-8")
+        print(f"wrote {OUT} ({OUT.stat().st_size / 1e6:.2f} MB)")
+        return
+    if args.out is None:
+        sys.exit("--linked needs --out DIR")
+    page = build(linked=True)
+    fig_out = args.out / "figures"
+    fig_out.mkdir(parents=True, exist_ok=True)
+    for png in sorted((HERE / "figures").glob("*.png")):
+        shutil.copy2(png, fig_out / png.name)
+    target = args.out / "index.html"
+    target.write_text(page, encoding="utf-8")
+    print(f"wrote {target} ({target.stat().st_size / 1e3:.0f} kB) and {len(list(fig_out.glob('*.png')))} figures")
 
 
 if __name__ == "__main__":
