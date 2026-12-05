@@ -93,6 +93,8 @@ done
 sha256sum -c docs/prereg/locked_artifacts.sha256 > "$D/queue_x5_locked_artifacts_start.log" 2>&1 || { lane_fail gate "locked artifact hash mismatch"; write_alert "queue not started: locked artifact hash mismatch"; touch "$D/queue_x5.finished"; exit 2; }
 echo "$(date +%T) prereg tags (a1-x5-prereg, a1-x5-amend1) present, locked artifacts verified; thread caps 6 (download 4), nice 19" | tee -a "$LOG"
 
+echo "$(date +%T) stages: x5_s1_ingest -> x5_s1b_leak_diag -> x5_s1c_decide -> x5_s1d_commit_diag -> x5_s2_topk -> x5_s3_feat_train, x5_s3n_feat_train_nr, x5_s4_feat_val, x5_s4n_feat_val_nr -> x5_s5_tune -> x5_s6_run -> x5_s7_report_val -> x5_s8_commit_val -> x5_s9_feat_test, x5_s9n_feat_test_nr -> x5_s10_test -> x5_s11_test_report" | tee -a "$LOG"
+
 # ---- wait for the X1 queue
 waited=0; dead=0
 while [[ ! -f $X1_DONE ]]; do
