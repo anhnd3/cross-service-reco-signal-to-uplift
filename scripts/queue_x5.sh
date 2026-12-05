@@ -48,7 +48,7 @@ source "$(dirname "$0")/lane_lib.sh"
 UTIL=$D/gpu_util_queue.log
 NOTES=$D/queue_x5.notes
 lane_start
-: > "$NOTES"; rm -f "$D/queue_x5.finished" "$D/gpu_stage_active" "$ALERT_OUT"
+echo "----- queue start $(date '+%F %T') (commit $(git rev-parse --short HEAD 2>/dev/null || echo unknown)) -----" >> "$NOTES"; rm -f "$D/queue_x5.finished" "$D/gpu_stage_active" "$ALERT_OUT"
 echo $$ > "$D/queue_x5.pid"
 date '+%F %T' > "$D/queue_x5.started"
 
