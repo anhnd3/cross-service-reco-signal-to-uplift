@@ -602,6 +602,17 @@ def trackm_hybrid(tier: str = "S2", outcome: str = "A1", seed: int = 17, k_block
     finish_run(rd)
 
 
+def _x1_split(split: str, out: Path, smoke: bool) -> None:
+    """``--split test`` needs the frozen pre-registration, never writes into the val directory and is refused in smoke mode (the smoke never touches the test)."""
+    if split not in ("val", "test"):
+        raise typer.BadParameter("--split must be val or test")
+    _splits(split, "full" if split == "test" else "dev")
+    if split == "test" and smoke:
+        raise typer.BadParameter("--smoke is val-only: the smoke never reads the test origins")
+    if split == "test" and out == TM_DIR / "x1":
+        raise typer.BadParameter("--split test needs its own --out (not the val directory), e.g. artifacts/m2b/trackm/x1_test")
+
+
 @adoption.command("x1-tune")
 def x1_tune(kind: str = "sasrec", tier: str = "S2", outcomes: str = "A1,B1,B2", variants: str = "all,target,shuffle", budget_h: float = 8.0,
             n_trials: int = 0, concurrent: bool = True, out: Path = TM_DIR / "x1_params_sasrec.json") -> None:
@@ -615,37 +626,46 @@ def x1_tune(kind: str = "sasrec", tier: str = "S2", outcomes: str = "A1,B1,B2", 
     cfg, s = a1_config(A1_CFG), _store()
     rd = _tm_run(f"a1-x1-tune-{kind}", {"tier": tier, "space": SPACES[kind], "budget_gpu_h": budget_h, "concurrent": concurrent, "variants": variants}, 17)
     studies = [(o, v) for o in outcomes.split(",") for v in variants.split(",")]
-    res = tune_seq(s, cfg, kind, studies, budget_h, 17, n_trials or None, concurrent, tier, typer.echo)
+    res = tune_seq(s, cfg, kind, studies, budget_h, 17, n_trials or None, concurrent, tier, typer.echo, ckpt=(OUT / out).with_suffix(".partial.json"))  # restartable: finished studies are kept
     for key, st in res["studies"].items():
         for t in st["trials"]:
             record_stage(rd, f"tune_{key.replace('/', '_')}_t{t['n']}", t["gpu_hours"] * 3600, device=t["device"], ap=t["ap"], concurrent=concurrent)
     (OUT / out).parent.mkdir(parents=True, exist_ok=True)
     (OUT / out).write_text(json.dumps(res, indent=1, default=float))
+    (OUT / out).with_suffix(".partial.json").unlink(missing_ok=True)
     typer.echo(json.dumps({"n_trials": res["n_trials"], "gpu_hours_total": res["gpu_hours_total"]}, indent=1, default=float))
     finish_run(rd)
 
 
 @adoption.command("x1-run")
 def x1_run(kind: str = "sasrec", tier_train: str = "S2", tier_eval: str = "S3", outcomes: str = "A1,B1,B2", variants: str = "all,target,shuffle", seeds: str = "17,23,42",
-           params: Path | None = None, tag: str = "", concurrent: bool = False, out: Path = TM_DIR / "x1") -> None:
-    """X1 fit on the S2 train rows (tuned parameters of ``x1-tune``), refit, score the S3 val rows; exports the scores (val only)."""
+           params: Path | None = None, tag: str = "", concurrent: bool = False, out: Path = TM_DIR / "x1", split: str = "val", smoke: bool = False) -> None:
+    """X1 fit on the S2 train rows (tuned parameters of ``x1-tune``), refit, score the S3 rows of ``split`` (val; ``--split test`` only after the val report, once, to another ``--out``)."""
     from csr.core.models import gru as G
     from csr.core.runs import finish_run, record_stage
     from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments import track_m, x1
     from csr.modules.adoption.experiments.x1 import SeqData, params_for, run_seq
 
+    _x1_split(split, out, smoke)
+    track_m.EVAL_SPLIT, x1.SMOKE = split, smoke
     G.require_cuda()
     cfg, s = a1_config(A1_CFG), _store()
     (OUT / out).mkdir(parents=True, exist_ok=True)
     for seed in (int(x) for x in seeds.split(",")):
-        rd = _tm_run(f"a1-x1-{kind}", {"tier_train": tier_train, "tier_eval": tier_eval, "variants": variants, "params_file": str(params) if params else None, "concurrent": concurrent}, seed)
+        rd = _tm_run(f"a1-x1-{kind}", {"tier_train": tier_train, "tier_eval": tier_eval, "variants": variants, "params_file": str(params) if params else None, "concurrent": concurrent,
+                                       "split": split, "smoke": smoke}, seed)
         for oid in outcomes.split(","):
             for v in variants.split(","):
+                stem = f"{tag or kind}_{oid}_{v}_s{seed}"
+                if not smoke and (OUT / out / f"{stem}.json").exists() and (OUT / out / f"preds_{stem}.parquet").exists():
+                    typer.echo(f"{stem}: already done, skipped")  # a restarted stage resumes at the first unfinished cell
+                    continue
                 d = SeqData(s, cfg, oid, v, tier_train, tier_eval, 0.1, seed)
                 r = run_seq(d, params_for(params, kind, oid, v), seed, OUT / out, tag or kind, concurrent)
                 (OUT / out / f"{tag or kind}_{oid}_{v}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
                 record_stage(rd, f"{oid}_{v}", r["fit_s"] + r["refit_s"], ap=r["ap_val"], concurrent=concurrent)
-                typer.echo(f"{kind} {oid} {v} seed {seed}: AP {r['ap_val']:.5f} epoch {r['best_epoch']} {r['gpu_hours']} GPU-h, {r['peak_gpu_gb']} GB, score {r['score_s']} s")
+                typer.echo(f"{kind} {oid} {v} seed {seed}: {'metrics hidden (smoke)' if smoke else f'AP {r['ap_val']:.5f}'} epoch {r['best_epoch']} {r['gpu_hours']} GPU-h, {r['peak_gpu_gb']} GB, score {r['score_s']} s")
                 del d
         finish_run(rd)
 
@@ -662,36 +682,44 @@ def x1_tab_tune(tier: str = "S2", outcomes: str = "A1,B1,B2", budget_h: float = 
     G.require_cuda()
     cfg, s = a1_config(A1_CFG), _store()
     rd = _tm_run("a1-x1-tune-tabm", {"tier": tier, "budget_gpu_h": budget_h, "concurrent": concurrent}, 17)
-    res = tune_tab(s, cfg, outcomes.split(","), budget_h, 17, n_trials or None, concurrent, tier, typer.echo)
+    res = tune_tab(s, cfg, outcomes.split(","), budget_h, 17, n_trials or None, concurrent, tier, typer.echo, ckpt=(OUT / out).with_suffix(".partial.json"))
     for key, st in res["studies"].items():
         for t in st["trials"]:
             record_stage(rd, f"tune_{key.replace('/', '_')}_t{t['n']}", t["gpu_hours"] * 3600, device=t["device"], ap=t["ap"], concurrent=concurrent)
     (OUT / out).parent.mkdir(parents=True, exist_ok=True)
     (OUT / out).write_text(json.dumps(res, indent=1, default=float))
+    (OUT / out).with_suffix(".partial.json").unlink(missing_ok=True)
     typer.echo(json.dumps({"n_trials": res["n_trials"], "gpu_hours_total": res["gpu_hours_total"]}, indent=1, default=float))
     finish_run(rd)
 
 
 @adoption.command("x1-tab-run")
 def x1_tab_run(tier_train: str = "S2", tier_eval: str = "S3", outcomes: str = "A1,B1,B2", seeds: str = "17,23,42", params: Path | None = None,
-               concurrent: bool = False, out: Path = TM_DIR / "x1") -> None:
-    """TabM-mini: fit on the S2 train rows, refit, score the S3 val rows (val only)."""
+               concurrent: bool = False, out: Path = TM_DIR / "x1", split: str = "val", smoke: bool = False) -> None:
+    """TabM-mini: fit on the S2 train rows, refit, score the S3 rows of ``split`` (val; ``--split test`` only after the val report, once, to another ``--out``)."""
     from csr.core.models import gru as G
     from csr.core.runs import finish_run, record_stage
     from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments import track_m, x1
     from csr.modules.adoption.experiments.x1 import TabData, run_tab, tab_params_for
 
+    _x1_split(split, out, smoke)
+    track_m.EVAL_SPLIT, x1.SMOKE = split, smoke
     G.require_cuda()
     cfg, s = a1_config(A1_CFG), _store()
     (OUT / out).mkdir(parents=True, exist_ok=True)
     for seed in (int(x) for x in seeds.split(",")):
-        rd = _tm_run("a1-x1-tabm", {"tier_train": tier_train, "tier_eval": tier_eval, "params_file": str(params) if params else None, "concurrent": concurrent}, seed)
+        rd = _tm_run("a1-x1-tabm", {"tier_train": tier_train, "tier_eval": tier_eval, "params_file": str(params) if params else None, "concurrent": concurrent, "split": split,
+                                    "smoke": smoke}, seed)
         for oid in outcomes.split(","):
+            if not smoke and (OUT / out / f"tabm_{oid}_all_s{seed}.json").exists() and (OUT / out / f"preds_tabm_{oid}_all_s{seed}.parquet").exists():
+                typer.echo(f"tabm {oid} seed {seed}: already done, skipped")
+                continue
             d = TabData(s, cfg, oid, tier_train, tier_eval, 0.1, seed)
             r = run_tab(d, tab_params_for(params, oid), seed, OUT / out, "tabm", concurrent)
             (OUT / out / f"tabm_{oid}_all_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
             record_stage(rd, f"{oid}", r["fit_s"] + r["refit_s"], ap=r["ap_val"], concurrent=concurrent)
-            typer.echo(f"tabm {oid} seed {seed}: AP {r['ap_val']:.5f} epoch {r['best_epoch']} {r['gpu_hours']} GPU-h, {r['peak_gpu_gb']} GB, score {r['score_s']} s")
+            typer.echo(f"tabm {oid} seed {seed}: {'metrics hidden (smoke)' if smoke else f'AP {r['ap_val']:.5f}'} epoch {r['best_epoch']} {r['gpu_hours']} GPU-h, {r['peak_gpu_gb']} GB, score {r['score_s']} s")
             del d
         finish_run(rd)
 
@@ -713,6 +741,36 @@ def x1_hybrid(kind: str = "sasrec", tier_train: str = "S2", tier_eval: str = "S3
     (OUT / out).mkdir(parents=True, exist_ok=True)
     (OUT / out / f"{tag or 'hybrid_' + kind}_{outcome}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
     typer.echo(json.dumps({k: r[k] for k in ("ap", "fusion_weight_seq", "gpu_hours")}, indent=1, default=float))
+    finish_run(rd)
+
+
+@adoption.command("x1-hybrid-xgb")
+def x1_hybrid_xgb(tier_train: str = "S2", tier_eval: str = "S3", outcome: str = "A1", seed: int = 17, params: Path | None = None, tag: str = "hybrid_sasrec",
+                  xgb_params: Path = Path("artifacts/x4/params/xgb.json"), ref_preds: Path | None = None, concurrent: bool = False, out: Path = TM_DIR / "x1",
+                  split: str = "val", smoke: bool = False) -> None:
+    """X1 arm 3 on the GPU (deviation of 05/12/2026): XGBoost-GPU Q6 and Q6 + SASRec representation (cross-fitted, in-sample control) and the late fusion of the SASRec score
+    with LightGBM Q6 of ``--ref-preds`` (the main run of the split), trained on S2, scored on the S3 rows of ``split``."""
+    from csr.core.models import gru as G
+    from csr.core.runs import finish_run
+    from csr.modules.adoption.config_a1 import a1_config
+    from csr.modules.adoption.experiments import track_m, x1
+    from csr.modules.adoption.experiments.x1 import params_for, run_hybrid_xgb, xgb_hybrid_params
+
+    _x1_split(split, out, smoke)
+    track_m.EVAL_SPLIT, x1.SMOKE = split, smoke
+    G.require_cuda()
+    cfg, s = a1_config(A1_CFG), _store()
+    rd = _tm_run("a1-x1-hybrid-xgb", {"tier_train": tier_train, "tier_eval": tier_eval, "params_file": str(params) if params else None, "xgb_params": str(xgb_params),
+                                      "ref_preds": str(ref_preds) if ref_preds else None, "concurrent": concurrent, "split": split, "smoke": smoke}, seed)
+    stem = f"{tag}_{outcome}_s{seed}"
+    if not smoke and (OUT / out / f"{stem}.json").exists() and (OUT / out / f"preds_{stem}.parquet").exists():
+        typer.echo(f"{stem}: already done, skipped")
+        return
+    r = run_hybrid_xgb(s, cfg, params_for(params, "sasrec", outcome, "all"), xgb_hybrid_params(OUT / xgb_params, outcome), outcome, seed, 3, 0.1, tier_train, tier_eval, OUT / out, tag,
+                       concurrent, (OUT / ref_preds) if ref_preds else None)
+    (OUT / out).mkdir(parents=True, exist_ok=True)
+    (OUT / out / f"{tag}_{outcome}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
+    typer.echo("hybrid done: " + ("metrics hidden (smoke)" if smoke else json.dumps({k: r[k] for k in ("ap", "fusion_weight_seq", "gpu_hours")}, default=float)))
     finish_run(rd)
 
 
@@ -754,12 +812,16 @@ def e17_report(split: str = "val", report: Path = Path("docs/results/e17_report.
 
 
 @adoption.command("x1-report")
-def x1_report(outcomes: str = "A1,B1,B2", seed: int = 17, seeds: str = "17,23,42", n_boot: int = 1000, d: Path = TM_DIR / "x1",
-              main_preds: Path = Path("artifacts/runs/20261129-140148_a1-ladder-s3_96808d5/preds.parquet"), report: Path = Path("docs/results/x1_report.md")) -> None:
-    """X1 table (val): arms vs LightGBM Q6 of the main S3 run, Holm, naive cohort, E1.11 per family, calibration, cost."""
-    from csr.modules.adoption.report_x1 import build, render
+def x1_report(outcomes: str = "A1,B1,B2", seed: int = 17, seeds: str = "17,23,42", n_boot: int = 1000, d: Path | None = None, main_preds: Path | None = None,
+              report: Path | None = None, split: str = "val", engine: str = "gpu") -> None:
+    """X1 table of ``split``: arms vs LightGBM Q6 of the main S3 run of the split (hybrid vs XGBoost-GPU Q6), Holm, naive cohort, E1.11, calibration, cost. GPU bootstrap."""
+    from csr.modules.adoption.report_x1 import MAIN_TEST, MAIN_VAL, build, render
 
-    res = build(OUT / d, OUT / main_preds, outcomes.split(","), seed, n_boot, [int(x) for x in seeds.split(",")])
+    _x1_split(split, TM_DIR / "x1_test" if split == "test" else TM_DIR / "x1", False)
+    d = d or (TM_DIR / ("x1_test" if split == "test" else "x1"))
+    main_preds = main_preds or Path(MAIN_TEST if split == "test" else MAIN_VAL)
+    report = report or Path(f"docs/results/x1_{split}_report.md")
+    res = build(OUT / d, OUT / main_preds, outcomes.split(","), seed, n_boot, [int(x) for x in seeds.split(",")], split, engine)
     (OUT / d / f"x1_summary_s{seed}.json").write_text(json.dumps(res, indent=1, default=float))
     (OUT / report).parent.mkdir(parents=True, exist_ok=True)
     txt = render(res)
