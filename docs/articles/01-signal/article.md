@@ -4,7 +4,7 @@ title: Signal
 subtitle: Behaviour elsewhere predicts first adoption, for some users.
 deck: A pre-registered study on the public T-ECD benchmark of whether what users do in retail, marketplace and offers services helps rank who will try a new service, with a primer on adoption, landmarking, leakage and evaluation.
 author: Aiden Nguyen
-status: Article 1 of 3 · draft v1 · core results v1.0
+status: Article 1 of 4 · draft v1 · core results v1.0
 ---
 
 ::: central

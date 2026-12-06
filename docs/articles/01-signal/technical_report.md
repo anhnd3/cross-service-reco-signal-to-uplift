@@ -1,6 +1,6 @@
 # Signal: does behaviour in other services predict a user's first adoption of a target service? Technical report
 
-Aiden Nguyen. Technical report of Article 1 of 3 (the readable portfolio version is `article.md`), draft v1 (core v1.0, the validation-only learner study X4, the sequence study X1 and the payments study X5). Not for publication before v1.1.
+Aiden Nguyen. Technical report of Article 1 of 4 (the readable portfolio version is `article.md`), draft v1 (core v1.0, the validation-only learner study X4, the sequence study X1 and the payments study X5). Not for publication before v1.1.
 
 ## Abstract
 
