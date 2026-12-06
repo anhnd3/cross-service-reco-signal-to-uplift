@@ -13,6 +13,11 @@ __pycache__/
 mlruns/
 third_party/tecd/.cache/
 
-# Plan docs stay local + backed up on D (contain non-public notes, master plan risk S2)
+# Local planning and operational notes are not publication artifacts
 /docs/plan/
 /ALERT_*.md
+
+/docs/handoff/
+/docs/results/handoff_*.md
+/docs/results/overnight_*.md
+/docs/articles/01-signal/html/

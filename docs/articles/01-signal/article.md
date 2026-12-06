@@ -1,6 +1,6 @@
 # Signal: does behaviour in other services predict a user's first adoption of a target service?
 
-Aiden Nguyen. Article 1 of 3, draft v1 (core v1.0, the validation-only learner study X4, the sequence study X1 and the payments study X5). Not for publication before v1.1.
+Aiden. Technical companion to Article 1 of 4, Signal (published scope v1.0: core v1.0, validation-only learner study X4, sequence study X1 and payments study X5). X2b, X3 and unused holdouts are deferred. The edited publication is at https://anhnd3.github.io/research-portfolio/articles/cross-service-signal/.
 
 ## Abstract
 

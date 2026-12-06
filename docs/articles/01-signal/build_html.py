@@ -32,9 +32,9 @@ SRC = HERE / "article.md"
 OUT = HERE / "html" / "index.html"
 
 AUTHOR = "Aiden Nguyen"
-STATUS = "Draft v1 — core results v1.0 (tag a1-v1.0)"
+STATUS = "Technical companion — core results v1.0 (tag a1-v1.0)"
 DATE = "2026-12-05"
-KICKER = "Article 1 of 3"
+KICKER = "Article 1 of 4"
 LINKED_TITLE = "Cross-Service Signal"  # 2-4 word name for the hosted page
 # The repository is public (checked on 2026-12-05 with an unauthenticated GitHub API call);
 # set to None to omit the link if that changes.
