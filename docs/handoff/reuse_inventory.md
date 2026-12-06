@@ -163,7 +163,7 @@ Before this change `backup_to_d.sh` copied `repo/` (code mirror), `artifacts/` (
 - with `--with-tokens`: `S1..S3/seq` and `seqmm` (28 GB);
 - `artifacts/x1`, `artifacts/x5` (including `models/*.ubj`, preds) and `artifacts/m2b/trackm/x1*` are inside `artifacts/`, which was already copied; the new step logs file counts and sizes of source and D for each keep path and refuses to finish if anything is pending.
 
-`scripts/wsl/backup_after_x5.sh` waits for `artifacts/x5/queue_x5.finished` (polls every 10 minutes, gives up after 48 hours with a note and no backup), then runs the backup once with `--with-tokens` and compares counts and bytes (keep paths must be equal; artifact trees at least equal; X5 booster count). Log: `artifacts/backup_after_x5.log`. Expected volume on D: about 50 GB for the keep list with tokens (about 12 GB payments, 8.5 GB tables, 28 GB tokens) plus the new `artifacts/` files (X1 and X5 outputs, estimated a few GB). D has about 650 GB free.
+`scripts/wsl/backup_after_x5.sh` waits for `artifacts/x5/queue_x5.finished` (polls every 10 minutes, gives up after 48 hours with a note and no backup), then runs the backup once with `--with-tokens` and compares counts and bytes (keep paths must be equal; artifact trees at least equal; X5 booster count). Log: `~/.cache/csr/backup_after_x5.log` (outside every mirrored tree; a log inside `artifacts/` makes the final verification fail while it grows). Expected volume on D: about 50 GB for the keep list with tokens (about 12 GB payments, 8.5 GB tables, 28 GB tokens) plus the new `artifacts/` files (X1 and X5 outputs, estimated a few GB). D has about 650 GB free.
 
 ## 10. Retention rules
 

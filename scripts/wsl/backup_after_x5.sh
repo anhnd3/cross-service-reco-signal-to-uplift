@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Wait for the X5 queue to finish, then run the backup once (with the keep list and the X1 token arrays) and verify the new includes.
 #
-# Launch (detached, lowest priority; log in artifacts/backup_after_x5.log):
-#   setsid nohup ionice -c3 nice -n 19 bash scripts/wsl/backup_after_x5.sh > artifacts/backup_after_x5.log 2>&1 < /dev/null &
+# Launch (detached, lowest priority; log in ~/.cache/csr/backup_after_x5.log, OUTSIDE every mirrored tree: a growing log inside
+# artifacts/ or the code mirror makes the final verification report "1 file(s) not yet on D"):
+#   mkdir -p ~/.cache/csr && setsid nohup ionice -c3 nice -n 19 bash scripts/wsl/backup_after_x5.sh > ~/.cache/csr/backup_after_x5.log 2>&1 < /dev/null &
 #
 # Polls artifacts/x5/queue_x5.finished every 10 minutes (read-only: it never touches the queue files) and gives up after 48 hours with a
 # note in the log and exit code 3 (no backup is made). When the marker exists it waits 60 s, then runs
@@ -48,7 +49,7 @@ main() {
 
   echo "$(ts) verifying the new includes (files and GB, source vs D)"
   local bad=0 p s d sn sb dn db
-  stats() { find "$1" -type f ! -name '*.tmp' -printf '%s\n' 2>/dev/null | awk '{n++; b+=$1} END{printf "%d %d", n, b}'; }
+  stats() { find "$1" -type f ! -name '*.tmp' ! -name 'backup_*.log*' -printf '%s\n' 2>/dev/null | awk '{n++; b+=$1} END{printf "%d %d", n, b}'; }
   # exact copies (no deletion on D, nothing else writes there): counts and bytes must be equal
   for p in interim/payments_small processed/a1/index processed/a1/S1/features processed/a1/S2/features processed/a1/S3/features \
            processed/a1/S1/samples processed/a1/S2/samples processed/a1/S3/samples processed/sber \
