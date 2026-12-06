@@ -1,21 +1,26 @@
 """Article 1 draft v1: every number in the article and in the figures is on a committed report.
 
-1. `a1.json` headline entries appear in `article.md` exactly as `a1.json` formats them.
-2. Every "r [lo, hi]" with a percent sign in `article.md` appears verbatim in a committed report.
-3. Every value plotted by `make_figures.py` is on the stated row of the stated report (with its CI, and Holm p when given).
-4. No CI that contains 0 is written next to an effect word in the article (light lexical guard).
+Checks 1, 2 and 4 run on BOTH texts: the portfolio article (`article.md`) and the full technical report
+(`technical_report.md`).
+
+1. `a1.json` headline entries appear in the text exactly as `a1.json` formats them.
+2. Every "r [lo, hi]" with a percent sign in the text appears verbatim in a committed report.
+3. Every value plotted by `make_figures.py` and drawn by `anim_figures.py` is on the stated row of the stated report
+   (with its CI, and Holm p when given).
+4. No CI that contains 0 is written next to an effect word in the text (light lexical guard).
 """
 
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 ART_DIR = ROOT / "docs" / "articles" / "01-signal"
-ARTICLE = (ART_DIR / "article.md").read_text()
+TEXTS = {name: (ART_DIR / f"{name}.md").read_text() for name in ("article", "technical_report")}
 DOC = json.loads((Path(__file__).with_name("a1.json")).read_text())
 
 # the only allowed sources of numbers (see the task of the article)
@@ -37,24 +42,27 @@ def _fmt(e: dict) -> str:
     return f"{e['r_pct']:+.1f}% [{e['lo_pct']:+.1f}%, {e['hi_pct']:+.1f}%]"
 
 
-def _load_figures():
-    spec = importlib.util.spec_from_file_location("a1_make_figures", ART_DIR / "make_figures.py")
+def _load_module(name: str, filename: str):
+    spec = importlib.util.spec_from_file_location(name, ART_DIR / filename)
     mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod  # anim_figures imports make_figures by file path
     spec.loader.exec_module(mod)  # matplotlib is only imported inside the drawing functions
     return mod
 
 
-FIG = _load_figures()
+FIG = _load_module("make_figures", "make_figures.py")
 
 
+@pytest.mark.parametrize("name", list(TEXTS))
 @pytest.mark.parametrize("e", DOC["entries"], ids=[e["id"] for e in DOC["entries"]])
-def test_headline_in_article(e):
-    assert _fmt(e) in ARTICLE, f"{e['id']}: {_fmt(e)} not in article.md"
+def test_headline_in_article(name, e):
+    assert _fmt(e) in TEXTS[name], f"{e['id']}: {_fmt(e)} not in {name}.md"
 
 
-def test_every_ci_in_article_is_in_a_report():
-    found = CI_RE.findall(ARTICLE)
-    assert len(found) > 40, "the article should carry its numbers with CIs"
+@pytest.mark.parametrize("name", list(TEXTS))
+def test_every_ci_in_article_is_in_a_report(name):
+    found = CI_RE.findall(TEXTS[name])
+    assert len(found) > 40, "the text should carry its numbers with CIs"
     missing = sorted({m for m in found if m not in CORPUS_NORM})
     assert not missing, f"not in any committed report: {missing}"
 
@@ -68,7 +76,8 @@ def _section_lines(text: str, section: str | None) -> list[str]:
     return lines[start:end]
 
 
-ESTIMATES = FIG.all_estimates()
+ANIM = _load_module("a1_anim_figures", "anim_figures.py")
+ESTIMATES = FIG.all_estimates() + ANIM.all_estimates()
 
 
 @pytest.mark.parametrize("i", range(len(ESTIMATES)))
@@ -81,6 +90,11 @@ def test_figure_value_on_report_row(i):
     assert any(need in ln for ln in rows), f"{need} not on row {e['key']} of {e['src']}"
 
 
+@pytest.mark.parametrize("src,needle", ANIM.LITERALS)
+def test_animated_figure_design_numbers_on_report(src, needle):
+    assert needle in (ROOT / src).read_text(), f"{needle!r} not in {src}"
+
+
 def test_figure_ladder_ap_on_test_report():
     lines = _section_lines((ROOT / FIG.TEST).read_text(), "## Ladder AP")
     for o, vals in FIG.TEST_LADDER_AP.items():
@@ -88,10 +102,11 @@ def test_figure_ladder_ap_on_test_report():
         assert any(row in ln for ln in lines), row
 
 
-def test_no_ci_containing_zero_beside_effect_words():
+@pytest.mark.parametrize("name", list(TEXTS))
+def test_no_ci_containing_zero_beside_effect_words(name):
     # a sentence that states an effect ("improves", "gain of", "raises") must not carry a CI that straddles 0
     bad = []
-    for sent in re.split(r"(?<=[.;])\s+", ARTICLE):
+    for sent in re.split(r"(?<=[.;])\s+", TEXTS[name]):
         if not re.search(r"\b(improves?|raises?|lifts?|increases?)\b", sent, re.I):
             continue
         if re.search(r"inconclusive|not determined|contains? 0|not an effect|does not|no direction|not established|not claimed|not robust|flip", sent, re.I):
