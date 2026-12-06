@@ -1,189 +1,249 @@
-# Signal: does behaviour in other services predict a user's first adoption of a target service?
+---
+kicker: RESEARCH ARTICLE · 2026 · Empirical study · Recommender systems
+title: Signal
+subtitle: Behaviour elsewhere predicts first adoption, for some users.
+deck: A pre-registered study on the public T-ECD benchmark of whether what users do in retail, marketplace and offers services helps rank who will try a new service, with a primer on adoption, landmarking, leakage and evaluation.
+author: Aiden Nguyen
+status: Article 1 of 3 · draft v1 · core results v1.0
+---
 
-Aiden Nguyen. Article 1 of 3, draft v1 (core v1.0, the validation-only learner study X4, the sequence study X1 and the payments study X5). Not for publication before v1.1.
+::: central
+Does what a user does in other services tell us who will try a new one?
 
-## Abstract
+Partly. On T-ECD Small, adding other-service features to activity and target-service history raises average precision (AP) for the first retail order by +10.5% [+6.4%, +15.2%] on a pre-registered, locked test. The gain is concentrated in users with no retail history and comes mainly from the offers service. For marketplace and offers clickouts the gains are positive but small.
+:::
 
-Does behaviour in the other services of an ecosystem predict a user's first adoption of a target service, beyond overall activity and target history? On T-ECD Small (a public three-service benchmark) we use landmarking with a 14-day horizon, an information ladder from heuristics (Q0) to a full tabular model (Q6) scored by tuned LightGBM, and one pre-registered primary contrast: Q2 (activity and target history) against Q5 (Q2 plus source-service volume and semantics). On the locked test (five weekly origins; 13,501 positive user-origin rows for the first retail order) Q5 raises average precision (AP) over Q2 by +10.5% [+6.4%, +15.2%] for the first retail order, with the lower bound above the pre-registered minimal meaningful effect of +5%. For marketplace and offers clickouts the gains are +2.6% [+1.3%, +3.9%] and +2.0% [+1.2%, +2.8%]: positive, with CIs excluding 0, but below the pre-registered minimal meaningful effect and, by the registered rule (90% CI inside ±5%), practically negligible at that scale. The marketplace gain is fragile: its sign flips in three S2 test calendars, the lower bound of its val-refit CI is -0.1%, and under TabM and XGBoost on validation its CI contains 0. The retail gain is concentrated in users with no retail history (+40.1% [+34.7%, +46.5%]) and comes mainly from the offers source. It is positive in every calendar tried but undetermined in most smaller sensitivity runs, and it holds for two other learner classes on validation data. A replication on a music-to-marketplace pair is inconclusive. No sequence or deep tabular model tried (a tuned GRU, SASRec, a larger GRU, TabM, and fusions with LightGBM) reaches the pre-registered value rule against the tabular model, and event order adds little; within SASRec, all-domain sequences beat target-only ones (A1 +34.7% [+25.5%, +41.8%] on the test), so the cross-domain signal is not specific to one representation (a direction check, not comparable in size with the headline). We make no general claim about sequence models. A further extension adds T-ECD payments (brand and anonymised price) as a source block to Q5, with XGBoost on GPU for both arms: on the locked test it raises AP for the first retail order by +6.5% [+2.1%, +11.9%] (Holm p 0.004), which meets the registered rule, but the lower bound is below the minimal meaningful effect and validation was inconclusive (+2.2% [-2.3%, +6.4%]), so we read it as positive but weaker and less stable evidence than the core cross-domain result. All results are predictive associations on one dataset, not causal effects.
+::: boundary Evidence boundary
+**What this is.** A design registered before the test was read, a locked test scored once, and one confirmed ecosystem, T-ECD (a retailer, a marketplace and an offers service under one login). A replication on a second pair, Zvuk to MegaMarket, was run and is inconclusive.
 
-## 1 Introduction
+**What it measures.** Predictive association: features from other services help rank likely adopters. It makes no claim that these behaviours bring adoption about or about what an intervention would do.
+:::
 
-An ecosystem (a retailer, a marketplace and an offers service under one login) gives a recommender a view of a user that no single service has. The question is narrow: when a user first appears in a target service, do their actions in the other services help rank them as a likely adopter?
+::: kpi Evidence at a glance
++10.5% | First retail order, AP gain of Q5 over Q2 | [+6.4%, +15.2%], lower bound above the +5% minimal meaningful effect
++40.1% | Users with no retail history | [+34.7%, +46.5%], 10,419 positives
+Offers | Main source of the signal | adding it +7.1% [+3.6%, +11.3%], leaving it out -6.4% [-9.2%, -3.1%]
+No gain | Sequence and deep tabular models against LightGBM | event order adds little
++6.5% | Payments as an extra block | [+2.1%, +11.9%] on test, validation inconclusive
+Open | Replication Zvuk to MegaMarket | +3.9% [-2.7%, +10.6%], inconclusive
+:::
 
-We study **first adoption** because cross-domain information has the most room there (a user with no target history has nothing else to be ranked on) and the label is clean: a user is at risk until the first qualifying outcome, which is observed once.
+::: brief In brief
+- Features from other services raise AP for the first retail order by +10.5% [+6.4%, +15.2%] over activity and target history, with the lower bound above the pre-registered minimal meaningful effect of +5%. Marketplace and offers clickouts gain +2.6% and +2.0%, practically negligible.
+- The first-order gain sits in users with no retail history (+40.1% [+34.7%, +46.5%]) and comes mainly from the offers service. It lies in the composition of source events, not their volume.
+- It holds under two other learner classes on validation. No sequence or deep tabular model beats LightGBM, and shuffling event order costs little.
+- Payments add a smaller and less stable gain on the test (+6.5% [+2.1%, +11.9%]; validation inconclusive). The replication on Zvuk and MegaMarket is inconclusive.
+- All results are predictive associations from one ecosystem. LightGBM Q5 is the scorer handed to Article 2.
+:::
 
-Contributions: (1) a pre-registered, leakage-controlled landmarking design with an information ladder, so each information block is measured with the same model and tuning budget; (2) a locked-test estimate of the cross-domain gain with confidence intervals, a minimal meaningful effect (MME) and multiplicity correction, for one primary and two secondary outcomes; (3) a map of which source services carry the signal, which users it helps, and how stable it is across calendars, learners and one replication; (4) a record of what was locked and what deviated (section 6).
+## 01 Foundations: what kind of problem is first adoption?
 
-The data are observational, so nothing here is a causal effect.
+Sections 04 to 09 rest on five design choices, explained here in plain terms with their sources. A reader who knows landmarking and rolling-origin evaluation can go straight to section 02.
 
-## 2 Data and design
+### Why service adoption, and not next-item?
 
-### 2.1 Data and outcomes
+Next-item recommendation ranks items inside a catalogue that the system owns, and it assumes item identifiers live long enough to be learned. What gets recommended sits on a ladder of abstraction (Figure 01). The higher the rung, the more stable the unit and the less detail it carries.
 
-T-ECD Small is a public benchmark of 227 days (days 1082 to 1308 on an undisclosed origin), 3,500,000 users and microsecond timestamps. We use three services: **retail**, **marketplace** and **offers**. Reviews are dropped (too few positives), price is anonymised and not used in the core ladder (the payments extension X5, section 4.8, uses payment prices), and region, socio-demographic cluster and item category have no snapshot time in the dataset card and are excluded.
+![anim:ladder](anim:ladder)
+
+*Figure 01. The abstraction ladder of "the thing recommended". Next-item works at the left, where detail is highest and identifiers are least stable. This series scores at the service rung, which is always stable and always owned by the platform.*
+
+| Industry | Who holds the inventory | Most stable unit | Next-item fit |
+| --- | --- | --- | --- |
+| Telecom | The operator; tens to hundreds of plans, rarely changing | The plan | Good |
+| Own-operated retail | The retailer; large catalogue, stable ids | SKU, category | Good |
+| Marketplace | Sellers; duplicated listings, constant stock-outs | Category, seller | Partial |
+| Travel and events | Partners and venues; prices, seats and screenings live briefly | Route, film, venue | At route or film level |
+| Fines, bills, mandatory insurance | Agencies and providers; no product choice | The service itself | Not meaningful |
+
+*Table 01. The same question, "what do we recommend?", across industries.*
+
+Four reasons support scoring at the service level.
+
+1. **The inventory is not the platform's to control.** Partner offers carry no stable id from which to learn an embedding or a next-item chain.
+2. **Super-apps decide at the service level.** Banners, entry points, pushes and promotion budgets are allocated per service; the item inside is the domain team's or the partner's job.
+3. **Cold start is the default state.** Over 97% of eligible users have no retail event in the 60-day window. A next-item model has no history to read there. The remaining signal is behaviour in other services, which is the research question.
+4. **The outcome is rare and happens once.** For A1 the prevalence is 0.22 to 0.25% on validation, and each user adopts a single time. This is rare-event classification, not repeated ranking over long sequences, so gradient boosting on aggregates is the anchor and sequence models have to earn their place.
+
+The two layers complement each other: adoption picks the service, next-item the item inside it. Retail in T-ECD has real SKUs and stands in for "a service"; what carries over to other data is the protocol, not the numbers.
+
+### Landmarking and discrete-time survival
+
+Each row is a pair (user, origin t). The question is whether the user's first qualifying event happens in [t, t + 14 days), using only information before a cutoff c = t − 12 h. The users still at risk at an origin are those who have not had the event yet; this is the risk set. Figure 02 shows the mechanism.
+
+![anim:landmark](anim:landmark)
+
+*Figure 02. One origin at a time, drawn on the real day axis. The origin moves in 7-day steps; the history window ends at the cutoff, a 12-hour embargo follows, and the 14-day outcome window comes after. Users who adopted before the cutoff leave the risk set. The users and their adoption days are illustrative; the windows are the design.*
+
+This design is called **landmarking** (van Houwelingen, 2007 [1]). It belongs to the discrete-time survival family [2, 3] but is not the person-period form. Person-period analysis cuts time into non-overlapping periods and models one hazard per period. Here origins are 7 days apart and the horizon is 14, so label windows overlap and the same positive appears at several origins (on validation, repeated positives are 35% of positive rows).
+
+Survival thinking still gives three rules for the protocol (Table 02). Survival-specific metrics are not needed: a label is assigned only when its whole window has been observed, so binary metrics apply.
+
+| Survival concept | In this protocol | If ignored |
+| --- | --- | --- |
+| Left-censoring | Burn-in of 60 days: the user's first event must be earlier than c − 60 days | Users who bought before the data began are counted as first-time |
+| Right-censoring | A label is missing when the outcome window runs past the last observed day | Unobserved users get label 0 and prevalence looks too low |
+| Risk set | Users with an outcome before c are removed; those whose outcome falls in the embargo stay with label 0 | Information after the cutoff leaks into the population |
+
+*Table 02. Three survival concepts and the rule each one produces.*
+
+### Time, leakage and rolling-origin evaluation
+
+Rolling-origin evaluation scores a model at successive origins in time order, as periodic scoring in production would [4]. Labels here span 14 days, so a training label can reach into the validation period unless splits are separated by a gap and an embargo, the purge-and-embargo idea from financial machine learning [5]. Leakage is a family of failures, not one [6], and the split itself can change which model looks best [7]. Table 03 lists the forms met here and the control for each.
+
+| Form of leakage | Example here | Control |
+| --- | --- | --- |
+| Features see the future | An event after the cutoff enters a feature | Features use events before c only; tests inject poison events after the cutoff |
+| Label windows cross splits | A training label reaches into validation | Calendar validator and label-window guard; a gap origin |
+| Risk-set leakage | A user who already adopted stays in the population | Eligibility rule; embargo cases kept with label 0 |
+
+*Table 03. Leakage forms and the control used.*
+
+### The model landscape
+
+The study compares families, not single models (Table 04).
+
+| Family | What it reads | Role in this study |
+| --- | --- | --- |
+| Popularity heuristics; logistic regression | Counts; log-scaled aggregates, linearly | Floor (rung Q0) and sanity check |
+| Gradient boosting on aggregates: LightGBM [8], XGBoost [9], CatBoost [10] | Window aggregates | The anchor. Trees suit skewed counts, and boosting remains strong on tabular data [11, 12] |
+| Deep tabular: TabM [13] | The same aggregates, through an MLP ensemble | Checks whether the learner, not the data, limits the result |
+| Sequence models: GRU [14], GRU4Rec [15], SASRec [16] | The latest events as tokens, up to 500 | Keep order and timing that aggregates lose |
+| Cross-domain sequential recommenders: SyNCRec [17], ABXI [18], FLADRec [19] | Item sequences across domains | Context only. They solve next-item, not adoption |
+| Event-sequence transformers: SOHET [20], Perseus [21] | Heterogeneous event streams, with pre-training | Context only. Perseus comes from the group behind T-ECD [22] |
+| Hybrids and stacking [23, 24, 25, 26] | Both aggregates and a sequence model | Tested as a late fusion and as a feature-level hybrid |
+| Tabular foundation models: TabPFN [27], TabICL [28] | Rows as in-context examples | Planned, not run |
+
+*Table 04. Model families and their role. Run here: heuristics, logistic regression, boosting, TabM, sequence models and hybrids. The rest is context or planned work.*
+
+The cross-domain sequential recommenders answer a different question (which item next, across domains), so they frame the field without being the baseline. Hybrids are common in practice: nuFormer joins transformer embeddings of transactions with engineered tabular features [25], and TBS rank-averages a boosted model with a fine-tuned sequence network, reporting that gains over a window-aggregate LightGBM shrink as labels and tabular data grow richer [26]. Tabular foundation models predict in one forward pass; TabPFN is built for small to moderate tables [27] and TabICL aims at larger ones [28]. A TabICLv2 arm was planned and not run, because the registered futility rule stopped the learner study (section 07).
+
+Event-sequence benchmarks give context. In EBES, permuting event order at test time lowered scores only a little on real-world datasets, which the authors read as order being less critical than it might seem [29]. In the Multimodal Banking Dataset, a baseline of hand-crafted aggregates stays among the strongest methods next to the best learned event encoder, and fusing modalities helps [30]. Neither transfers automatically, so this study tests the question on its own data.
+
+### Evaluating a rare event
+
+- **AP and not ROC.** With a prevalence near 0.2%, ROC-AUC can look good for a weak ranking, while the AP of a random ranking equals the prevalence [31, 32]. We report relative AP change.
+- **Paired user-cluster bootstrap.** The same user appears at several origins, so users are resampled, and both models are scored on the same resample [33, 34]. Figure 03 shows how the interval forms.
+- **Multiplicity.** Holm's procedure controls the family-wise error across the three outcomes [35].
+- **Minimal meaningful effect and equivalence.** A smallest effect worth caring about is registered in advance (+5% relative). If the 90% interval lies inside ±5%, the difference is practically negligible, the logic of two one-sided tests [36]. An interval containing 0 is never read as equivalence.
+- **Registration and tuning parity.** The analysis is frozen before the test is read [37], and every arm gets the same budget of 50 Optuna trials [38].
+
+![anim:bootstrap](anim:bootstrap)
+
+*Figure 03. The paired user-cluster bootstrap. Each replicate resamples users with replacement, scores both models on the same resample and records r. After 1,000 replicates the 2.5th and 97.5th percentiles give the 95% interval. The dots are schematic; the interval shown is the reported one for A1 on the locked test.*
+
+## 02 The task and data
+
+T-ECD Small is a public benchmark of 227 days (days 1082 to 1308 on an undisclosed origin), 3,500,000 users and microsecond timestamps [22]. We use three services: **retail**, **marketplace** and **offers**. Reviews are dropped (too few positives). Price is anonymised and not used in the core ladder; the payments extension in section 09 is the exception. Region, socio-demographic cluster and item category have no snapshot time in the dataset card and are excluded.
 
 | ID | Definition (as registered) | Role |
 | --- | --- | --- |
-| A1 | first observed retail `order` event | primary |
-| B1 | first marketplace `clickout` | secondary, high-intent engagement |
-| B2 | first offers `clickout` | secondary, high-intent engagement |
+| A1 | First observed retail `order` event | Primary |
+| B1 | First marketplace `clickout` | Secondary, high-intent engagement |
+| B2 | First offers `clickout` | Secondary, high-intent engagement |
 
-A1 is a *purchase event*, not a verified first purchase: retail orders are item lines spread over minutes to hours, only about a third of order rows have an earlier view, click or cart of the same item, and "first" means first inside the observed window. B1 and B2 are clickouts, an intent signal, never pooled with A1.
+*Table 05. Outcomes.*
 
-### 2.2 Landmarking, not person-period survival analysis
+A1 is a purchase event, not a verified first purchase: retail orders are item lines spread over minutes to hours, only about a third of order rows have an earlier view, click or cart of the same item, and "first" means first inside the observed window. B1 and B2 are clickouts, an intent signal, and are never pooled with A1.
 
-The design is **landmarking** (van Houwelingen, 2007). At each origin *t* we take users still at risk, compute features from history before *t*, and ask whether the first outcome happens in the next H = 14 days. The stacked landmark datasets give one prediction problem with a fixed horizon.
+Evaluation uses all users (tier S3). Training uses a 20% user sample (tier S2) with negatives at weight 0.1. On the locked test A1 has 7,275,364 (user, origin) rows and 13,501 positive rows, B1 has 7,030,319 and 33,700, and B2 has 5,427,907 and 68,068. Prevalence is low (0.22 to 0.25% for A1 on validation), so results are reported as relative changes.
 
-This is not a discrete-time survival analysis with person-period rows; we do not model a per-period hazard. Origins are 7 days apart and the horizon is 14, so label windows overlap and the same positive often appears at several origins (on validation, repeated positives are 35% of positive rows). Origins are not independent replicates, so the bootstrap resamples *users* (section 3.4).
+## 03 How the evidence is built
 
-At origin *t* the information cutoff is *c* = *t* − 12 h and history is [*c* − W, *c*) with W = 60 days; the gap [*c*, *t*) is an embargo. A user is eligible if the first event is earlier than *c* − B (burn-in B = 60 days), the user has an event in any of the three services in the window, and no qualifying outcome occurred before *c*. Users whose first outcome falls inside the embargo stay in the risk set with label 0 (E-dep, primary); dropping them (E-retro) changes little (they are 1 to 3% of positives).
+**Landmarks.** The horizon is H = 14 days, the history window W = 60 days and the burn-in B = 60 days. A user is eligible if the first event is earlier than c − B, the user has an event in any of the three services in the window, and no qualifying outcome occurred before c.
 
-### 2.3 Calendar and splits
+**Calendar.** Figure 04 draws the split to scale. The calendar is drift-aware: retail view volume steps up around days 1196 to 1208 (users with views per day rise from 764 to 2,929 while views per user stay flat). Training before the step and scoring after it could inflate the cross-domain gain, so three post-step origins are in training. The test still holds a group that train and validation never saw: users first seen from day 1196 (2.1% of eligible users at origin 1264, 6.6% at 1292).
 
-| Split | Origins (day numbers, 7 days apart) |
-| --- | --- |
-| Train | 1150 to 1220 (11 origins); inner-train 1150 to 1192 |
-| Inner-val (tuning, early stopping) | 1213, 1220 |
-| Val | 1235, 1242, 1249 |
-| Gap | 1256 (not used in this article) |
-| Locked test | 1264, 1271, 1278, 1285, 1292 |
+![anim:calendar](anim:calendar)
 
-A calendar validator checks that labels of one split never reach into the next (for example 1249 + 14 ≤ 1263.5). The calendar is *drift-aware*: retail view volume steps up around days 1196 to 1208 (users with views per day rise from 764 to 2,929 while views per user stay flat). Training before the step and scoring after it could inflate the cross-domain gain, so three post-step origins are in training. The test still holds a group that train and val never saw: users first seen from day 1196 (2.1% of eligible users at origin 1264, 6.6% at 1292; section 4.3).
+*Figure 04. The split calendar on the day axis, to scale. Train origins 1150 to 1220 (11; inner-validation 1213 and 1220 for tuning and early stopping), validation 1235, 1242 and 1249, a gap origin 1256 not used here, and five locked test origins 1264 to 1292. A validator checks that labels of one split never reach the next (for example 1249 + 14 ≤ 1263.5). The amber band is the level shift of retail views.*
 
-Evaluation uses all users (tier S3); training uses a 20% user sample (tier S2), negatives at weight 0.1. On the locked test A1 has 7,275,364 (user, origin) rows and 13,501 positive rows, B1 has 7,030,319 and 33,700, and B2 has 5,427,907 and 68,068. Prevalence is low (0.22 to 0.25% for A1 on val), so we report relative changes.
+**Leak checks.** On validation, raising the embargo from 12 h to 48 h lowers AP for every outcome and arm, as a leak-free pipeline should, and the A1 gain stays (+12.1% and +15.7%; point values). Training with negative weight 1 instead of 0.1 changes r by less than its seed spread.
 
-### 2.4 Leakage controls
+**Information ladder.** Every rung after Q0 is a LightGBM model with the same protocol; rungs differ only in feature blocks (Figure 05). "Semantics" means event-type composition by surface and action, distinct items and conversion ratios over 1, 7, 30 and 60-day windows, not item content.
 
-Features use event timestamps before *c* only. The code refuses test and gap origins until the registration tag exists; tests inject poison events after the cutoff; a calendar validator and a label-window guard run in the pipeline. On validation, raising the embargo from 12 h to 48 h lowers AP for every outcome and arm, as a leak-free pipeline should, and the A1 gain stays (+12.1% and +15.7%; point values). Training with negative weight 1 instead of 0.1 changes r by less than its seed spread.
+![anim:infoladder](anim:infoladder)
 
-### 2.5 Cohorts
+*Figure 05. The information ladder. Blocks stack from heuristics (Q0) to the full tabular model with transitions (Q6). The pre-registered primary contrast is Q2 against Q5: what source volume and semantics add to activity and target history.*
 
-Thresholds come from pooled training origins. *Naive* users have no event in the target domain in the 60-day window; *high-intent* users are in the top decile of recent target clicks (or have a cart or like event); *aware* is the rest. The naive cohort is over 97% of eligible users and holds 10,419 of the 13,501 A1 positives on the locked test.
-
-## 3 Methods
-
-### 3.1 Information ladder
-
-All rungs after Q0 are LightGBM models with the same protocol; they differ in feature blocks.
-
-| Rung | Information |
-| --- | --- |
-| Q0 | heuristics: global popularity (the prevalence floor), frequency, recency, target engagement, cohort popularity |
-| Q1 | overall activity across the three services |
-| Q2 | Q1 plus target-domain history |
-| Q3 | Q2 with volume re-represented (activity equals target plus sources exactly: no new information) |
-| Q4 | Q2 plus source-domain volume per service |
-| Q5 | Q4 plus source-domain semantics: event composition by surface and action, distinct items, conversion ratios, over 1, 7, 30 and 60-day windows |
-| Q6 | Q5 plus transition counts between services |
-
-"Semantics" means event-type composition, not item content. Q0 is reported on validation only.
-
-### 3.2 Learners and tuning
-
-The primary learner is LightGBM (Ke et al., 2017) on CPU, with 50 Optuna trials (Akiba et al., 2019) per outcome and arm; objective and early stopping use the inner-val origins {1213, 1220}; the model is refit on all training origins. Seed 17 is the headline, seeds 23 and 42 are robustness. Robustness learners are CatBoost (Prokhorenkova et al., 2018; same protocol), logistic regression and, in a validation-only study on GPU, TabM (Gorishniy et al., 2025) and XGBoost (Chen and Guestrin, 2016). A GRU (Cho et al., 2014) is Track M and SASRec (Kang and McAuley, 2018) is part of the sequence study X1 (section 4.6).
-
-### 3.3 Primary contrast and reading rules
-
-The primary comparison is Q2 to Q5 with the same model and tuning budget: r = AP_Q5 / AP_Q2 − 1, where AP is PR-AUC per (target, origin), macro-averaged with positives as weights. The MME is +5% relative. Each estimate is read by its 95% CI against 0 and the MME:
+**Reading rules.** The primary measure is r = AP_Q5 / AP_Q2 − 1, where AP is PR-AUC per (target, origin), macro-averaged with positives as weights. The minimal meaningful effect (MME) is +5% relative, and each estimate is read by its 95% interval against 0 and the MME (Table 06). A CI that contains 0 is never reported as an effect and does not mean equivalence.
 
 | Reading | Condition |
 | --- | --- |
-| Effect at least MME established | lower bound at least +5% |
-| Improvement, point at least MME | lower bound above 0, point at least +5%, lower bound below +5% |
-| Improvement below MME | lower bound above 0, point below +5% |
-| Practical equivalence | the 90% CI lies inside (−5%, +5%) |
-| Negative result | upper bound below 0 |
-| Inconclusive | everything else |
+| Effect at least MME established | Lower bound at least +5% |
+| Improvement, point at least MME | Lower bound above 0, point at least +5%, lower bound below +5% |
+| Improvement below MME | Lower bound above 0, point below +5% |
+| Practical equivalence | The 90% CI lies inside (−5%, +5%) |
+| Negative result | Upper bound below 0 |
+| Inconclusive | Everything else |
 
-A CI that contains 0 is never reported as an effect, and does not mean equivalence; equivalence is stated only where the 90% CI rule holds.
+*Table 06. Reading rules, as registered.*
 
-### 3.4 Inference
+**Inference.** With 1,000 replicates the smallest possible p is 0.001, so a Holm p of 0.003 is a floor, not an estimate. The cohort analysis has its own Holm family of six. *Naive* users have no event in the target domain in the 60-day window, *high-intent* users are in the top decile of recent target clicks (or have a cart or like event), and *aware* is the rest.
 
-The bootstrap is paired and user-clustered: 1,000 replicates resample users and both models are scored on the same resample. Holm correction (Holm, 1979) runs over the three outcomes; the smallest possible p is 0.001, so a Holm p of 0.003 is a floor, not an estimate. The cohort analysis (K1) has its own Holm family of six (three cohort effects, three interactions). An interaction is a difference of two r values in points, so the MME does not apply and it is read against 0 only.
+## 04 Does cross-domain behaviour help?
 
-### 3.5 What was registered
-
-Design, outcomes, MME, calendar, parameters and reading rules were frozen at tag `a1-prereg` before the test was read, and six parameter files were locked by sha256. The test used the models that scored val, retrained identically on CPU, with no tuning on test. The learner study X4 has its own registration (`a1-x4-prereg`) and an amendment that adds a futility rule; the payments study X5 has `a1-x5-prereg` and an amendment (`a1-x5-amend1`) that registers the leakage check below before any result. K1 is declared a discovery made on val cohorts, so it does not carry the headline.
-
-## 4 Results
-
-### 4.1 Primary ladder on the locked test
+On the locked test, source-service features raise AP over activity and target history for all three outcomes (Table 07). Only A1 reaches the registered effect size.
 
 | Outcome | Positives | AP Q2 | AP Q5 | r [95% CI] | Reading |
 | --- | --- | --- | --- | --- | --- |
-| A1 | 13,501 | 0.02342 | 0.02587 | +10.5% [+6.4%, +15.2%] | effect at least MME established (Holm p 0.003) |
-| B1 | 33,700 | 0.02197 | 0.02255 | +2.6% [+1.3%, +3.9%] | improvement below MME; practically equivalent (90% CI [+1.5%, +3.7%]) |
-| B2 | 68,068 | 0.03987 | 0.04067 | +2.0% [+1.2%, +2.8%] | improvement below MME; practically equivalent (90% CI [+1.3%, +2.7%]) |
+| A1 | 13,501 | 0.02342 | 0.02587 | +10.5% [+6.4%, +15.2%] | Effect at least MME established (Holm p 0.003) |
+| B1 | 33,700 | 0.02197 | 0.02255 | +2.6% [+1.3%, +3.9%] | Improvement below MME; practically equivalent (90% CI [+1.5%, +3.7%]) |
+| B2 | 68,068 | 0.03987 | 0.04067 | +2.0% [+1.2%, +2.8%] | Improvement below MME; practically equivalent (90% CI [+1.3%, +2.7%]) |
 
-*Table 1. Primary contrast, locked test, tier S3, seed 17.*
+*Table 07. Primary contrast Q2 to Q5, locked test, tier S3, seed 17.*
 
-**Headline.** A1 is the only claim in the primary family that we label an established effect at or above the MME.
+A1 is the only claim in the primary family that we label an established effect at or above the MME. B1 and B2 are positive with intervals above 0 but below it, and both meet the registered equivalence rule: small, detectable and practically negligible. They are intent signals, so we do not call them adoption gains.
 
-![Fig 1](figures/fig1_ladder.png)
+![fig1](figures/fig1_ladder.png)
 
-*Fig 1. Information ladder. Top: AP per rung on the locked test (point values; the test report has no CI for single rungs and no Q0). Bottom: step contrasts with 95% CI on validation (blue) and the locked-test primary contrast (red).*
+*Figure 06. The ladder on the locked test. Top: AP per rung (point values; the test report has no CI for single rungs and no Q0). Bottom: step contrasts with 95% CI on validation (blue) and the locked-test primary contrast (red).*
 
-Target-domain history (Q1 to Q2) is the large step on val: A1 +32.3% [+24.8%, +40.4%], B1 +48.2% [+43.1%, +54.6%], B2 +12.1% [+11.0%, +13.2%]. On A1 the cross-domain gain is in the semantic step (Q4 to Q5 +8.8% [+5.8%, +11.6%]); re-representing volume (Q2 to Q3 -0.3% [-2.9%, +2.4%]), splitting volume across sources (Q3 to Q4 -0.7% [-3.7%, +2.3%]) and transition features (Q5 to Q6 -0.6% [-2.6%, +1.4%]) are inconclusive against 0 and practically equivalent (90% CI inside ±5%). For B1 and B2 the semantic step is small (+1.9% [+0.5%, +3.1%] and +1.3% [+0.8%, +1.9%]). On the test, A1 AP is 0.02342 (Q2), 0.02346 (Q3), 0.02325 (Q4), 0.02587 (Q5) and 0.02545 (Q6), descriptive since the report has no CIs. On val the best Q0 heuristic for A1 (0.0130) is well below Q1 (0.0195) and Q5 (0.0278).
+Target-domain history (Q1 to Q2) is the large step on validation: A1 +32.3% [+24.8%, +40.4%], B1 +48.2% [+43.1%, +54.6%], B2 +12.1% [+11.0%, +13.2%]. On A1 the cross-domain gain is in the semantic step (Q4 to Q5 +8.8% [+5.8%, +11.6%]); re-representing volume (Q2 to Q3 -0.3% [-2.9%, +2.4%]), splitting volume across sources (Q3 to Q4 -0.7% [-3.7%, +2.3%]) and transition features (Q5 to Q6 -0.6% [-2.6%, +1.4%]) are inconclusive and practically equivalent.
 
-### 4.2 Secondary outcomes B1 and B2
+### How stable is it across calendars?
 
-B1 and B2 are positive with CIs above 0 but below the MME, and both meet the registered practical-equivalence rule (90% CI inside ±5%): small, detectable, practically negligible at the pre-registered scale. For B1 even that is fragile (section 4.5). They are intent signals, so we do not call them adoption gains.
+Calendars other than the main one use tier S2 (about 20% of users) and the main-calendar parameters, so A1 has 2,602 to 3,276 positives rather than 13,501 and the intervals are wide (all rows are in the top panel of Figure 11). A refit with the validation origins on tier S3 gives A1 +9.6% [+5.9%, +13.4%], B1 +1.3% [-0.1%, +2.7%] and B2 +2.4% [+1.6%, +3.1%]. On S2 the main calendar gives A1 +7.9% [-3.1%, +17.9%] and the H28 calendar +14.2% [+6.0%, +22.4%].
 
-### 4.3 Cohorts
+For A1 the sign is positive in every calendar, with points from +5.0% to +14.2%. Only H28 and the two S3 rows have an interval above 0; the other S2 rows are inconclusive, so the sensitivity runs are too small to confirm the A1 gain alone. B2 stays positive with an interval above 0 in every row and below the MME. **B1 is not stable in sign:** main_v1 (-2.2% [-6.6%, +1.2%]), B30 (-0.1% [-3.7%, +3.9%]) and B90 (-0.4% [-5.4%, +3.9%]) have the opposite sign to the main calendar on S2, all with intervals containing 0, and the refit's lower bound is -0.1%. On validation every calendar had the same sign as the main one, so the flips appeared only on the test. We do not interpret B1 further.
 
-**Naive users (K1, locked test).** For A1 the naive cohort gains +40.1% [+34.7%, +46.5%] (10,419 positives) and the interaction naive minus non-naive is +36.4 points [+28.3, +44.6], positive. For B1 (+6.5% [-3.2%, +16.6%]) and B2 (+11.8% [-7.5%, +23.8%]) the naive effects are inconclusive and the interactions (+4.0 [-5.4, +14.8], +9.8 [-9.3, +21.8]) are not determined. On val the A1 pattern was the same: naive +31.0% [+22.8%, +37.7%], aware +7.0% [-1.8%, +16.8%], high-intent +1.2% [-4.8%, +7.2%], the last two inconclusive. K1 was a val discovery; the test confirms it for A1 only.
+## 05 Who benefits?
 
-![Fig 2](figures/fig2_cohorts.png)
+**Users with no retail history.** For A1 the naive cohort gains +40.1% [+34.7%, +46.5%] (10,419 positives of 13,501), and the interaction naive minus non-naive is +36.4 points [+28.3, +44.6], positive. The naive cohort is over 97% of eligible users. For B1 (+6.5% [-3.2%, +16.6%]) and B2 (+11.8% [-7.5%, +23.8%]) the naive effects are inconclusive and the interactions (+4.0 [-5.4, +14.8], +9.8 [-9.3, +21.8]) are not determined. On validation the A1 pattern was the same (naive +31.0% [+22.8%, +37.7%]; aware and high-intent inconclusive). The cohort analysis was a validation discovery, and the test confirms it for A1 only.
 
-*Fig 2. Cohort effects. Red: locked test; blue and green: val. No `aware` estimate is reported on the test.*
+![fig2](figures/fig2_cohorts.png)
 
-**Naive Q4 to Q5 comparator.** For comparison with the replication (4.7), Q4 to Q5 (semantics on top of source volume) inside the naive cohort, from stored test predictions: A1 +37.9% [+32.8%, +44.1%] (effect at least MME established), B1 +6.0% [-1.4%, +17.1%] and B2 +12.5% [-0.8%, +24.3%] (both inconclusive). For A1 in that cohort Q5 has AUC 0.791 and AP 5.40 times that of a random ranking.
+*Figure 07. Cohort effects. Red: locked test; blue and green: validation. No aware estimate is reported on the test.*
 
-**New users.** Users first seen from day 1196 are a descriptive stratum: A1 +3.9% [-16.8%, +34.9%] on 285 positives, not determined, against +10.5% [+6.4%, +15.5%] for older users. The group is too small to say whether the gain holds there.
+**Source volume against semantics in the naive cohort.** Q4 to Q5 inside the naive cohort, from stored test predictions, is A1 +37.9% [+32.8%, +44.1%] (effect at least MME established), B1 +6.0% [-1.4%, +17.1%] and B2 +12.5% [-0.8%, +24.3%] (both inconclusive).
 
-### 4.4 Which source domains carry the signal
+**Newer users.** Users first seen from day 1196 form a descriptive stratum: A1 +3.9% [-16.8%, +34.9%] on 285 positives, not determined, against +10.5% [+6.4%, +15.5%] for older users.
 
-Fig 3 gives the transfer cells on the locked test (add one source to Q2, or leave one out of Q5), Holm-corrected per target.
+## 06 Where does the signal come from?
 
-![Fig 3](figures/fig3_transfer.png)
+Figure 08 summarises the A1 evidence on sources and on what kind of information matters. The full transfer cells are in Figure 09.
 
-*Fig 3. Transfer by source domain, locked test. Hatched cells: CI contains 0 or Holm p of 0.05 or more; no direction is claimed.*
+![anim:sources](anim:sources)
 
-For A1, offers is the main source: adding it gives +7.1% [+3.6%, +11.3%] (Holm p 0.004) and removing it from Q5 costs -6.4% [-9.2%, -3.1%] (0.004). Marketplace points the same way (+3.3% [+0.3%, +6.9%] added, -3.0% [-5.8%, -0.1%] removed) but with Holm p of 0.076 for both, so we claim no direction for it. For B1, adding offers gives +1.6% [+0.5%, +2.7%] (0.008); removing offers (Holm p 0.070) and both retail cells are not claimed. For B2, marketplace is the source: +1.9% [+1.0%, +2.7%] added and -1.8% [-2.5%, -1.1%] removed (0.008); retail adds nothing determined. No cell shows negative transfer. Q6 changes AP little against Q5 (A1 0.02545 against 0.02587; B1 0.02252 against 0.02255; B2 0.04074 against 0.04067), descriptive since the report has no CI.
+*Figure 08. Left: A1 transfer on the locked test, adding one source to Q2 or leaving one out of Q5; solid bars have Holm p 0.004, hatched bars have Holm p 0.076 and carry no claimed direction. Right: validation ladder steps for A1; only the semantic step Q4 to Q5 has an interval above 0.*
 
-**What the model uses (X2, validation, descriptive).** On a 25% user sample of val, shuffling the offers group lowers A1 AP by 37.2% [-44.0%, -29.4%] for all users and by 70.1% [-76.1%, -61.0%] in the naive cohort; the marketplace group lowers it by 8.0% [-12.5%, -3.1%]. A model-free bridge agrees in direction: naive users who viewed offers items in the last 60 days adopt A1 at a lift of 8.09 [5.76, 12.32] over those who did not. The rank correlation between that bridge and the SHAP ranking is +0.31 (p = 0.167), so agreement of the two is not established. These results explain the model, not behaviour.
+For A1, offers is the main source: adding it gives +7.1% [+3.6%, +11.3%] (Holm p 0.004) and removing it from Q5 costs -6.4% [-9.2%, -3.1%] (0.004). Marketplace points the same way (+3.3% [+0.3%, +6.9%] added, -3.0% [-5.8%, -0.1%] removed) but with Holm p of 0.076 for both, so we claim no direction for it. For B1, adding offers gives +1.6% [+0.5%, +2.7%] (0.008); the other B1 cells are not claimed. For B2, marketplace is the source: +1.9% [+1.0%, +2.7%] added and -1.8% [-2.5%, -1.1%] removed (0.008); retail adds nothing determined. No cell shows negative transfer. Q6 changes AP little against Q5 (A1 0.02545 against 0.02587; descriptive, no CI in the report).
 
-**Controls and matched event budget.** Scoring Q5 with the source columns permuted lowers A1 AP by 37.3% [-40.7%, -33.0%], so the model does use them (Fig 4). At a fixed event budget (val subpopulation with at least N target events and N/2 outside the target), replacing half the target events by source events gives no reliable gain: eight of nine outcome-by-N cells have a CI containing 0 and one (B2, N = 20: +5.3% [+3.0%, +7.7%]) is above 0 and below the MME. B1 point estimates are negative in all three cells (for example -4.6% [-9.5%, +0.3%]), CIs containing 0. This is a small subpopulation.
+![fig3](figures/fig3_transfer.png)
 
-![Fig 4](figures/fig4_controls.png)
+*Figure 09. Transfer by source domain, locked test. Hatched cells: CI contains 0 or Holm p of 0.05 or more; no direction is claimed.*
 
-*Fig 4. Controls on val. Top: Q5 scored with source columns missing or permuted. Bottom: matched event budget.*
+**What the model uses (descriptive, validation).** Shuffling the offers group lowers A1 AP by 37.2% [-44.0%, -29.4%] for all users and by 70.1% [-76.1%, -61.0%] in the naive cohort; the marketplace group lowers it by 8.0% [-12.5%, -3.1%]. A model-free bridge agrees in direction: naive users who viewed offers items in the last 60 days adopt A1 at a lift of 8.09 [5.76, 12.32] over those who did not. These results describe the model, not behaviour.
 
-### 4.5 Robustness
+**Controls and matched event budget.** Scoring Q5 with the source columns permuted lowers A1 AP by 37.3% [-40.7%, -33.0%], so the model does use them (Figure 10). At a fixed event budget, replacing half the target events by source events gives no reliable gain: eight of nine outcome-by-N cells have a CI containing 0 and one (B2, N = 20: +5.3% [+3.0%, +7.7%]) is above 0 and below the MME.
 
-**Calendars and refit (E1.7, locked test).** Calendars other than the main one use tier S2 (about 20% of users) and the main-calendar parameters, so A1 has 2,602 to 3,276 positives rather than 13,501 and intervals are wide.
+![fig4](figures/fig4_controls.png)
 
-| Variant (tier) | A1 | B1 | B2 |
-| --- | --- | --- | --- |
-| main (S3) | +10.5% [+6.4%, +15.2%] | +2.6% [+1.3%, +3.9%] | +2.0% [+1.2%, +2.8%] |
-| refit with val origins (S3) | +9.6% [+5.9%, +13.4%] | +1.3% [-0.1%, +2.7%] | +2.4% [+1.6%, +3.1%] |
-| main (S2) | +7.9% [-3.1%, +17.9%] | +2.3% [-1.6%, +5.6%] | +3.3% [+1.4%, +5.3%] |
-| main_v1 (S2) | +8.3% [-1.7%, +18.3%] | -2.2% [-6.6%, +1.2%] | +3.0% [+1.2%, +5.1%] |
-| B30 (S2) | +6.0% [-4.4%, +17.5%] | -0.1% [-3.7%, +3.9%] | +3.0% [+1.1%, +5.2%] |
-| B90 (S2) | +5.0% [-5.4%, +14.3%] | -0.4% [-5.4%, +3.9%] | +4.3% [+2.3%, +6.4%] |
-| W90 (S2) | +6.0% [-7.3%, +19.1%] | +0.2% [-3.1%, +4.3%] | +3.2% [+1.3%, +5.4%] |
-| H28 (S2) | +14.2% [+6.0%, +22.4%] | +3.5% [-0.0%, +6.9%] | +2.9% [+1.3%, +4.5%] |
-| g48 (S2) | +7.8% [-3.0%, +19.8%] | +2.8% [-1.2%, +6.5%] | +2.4% [+0.7%, +4.2%] |
+*Figure 10. Controls on validation. Top: Q5 scored with source columns missing or permuted. Bottom: matched event budget.*
 
-*Table 2. Primary contrast under sensitivity calendars and a refit with the val origins, locked test.*
+## 07 Does it survive other calendars, learners and representations?
 
-![Fig 5](figures/fig5_robustness.png)
-
-*Fig 5. Robustness of r. Top: calendars and refit on the locked test (red: tier S3; orange: tier S2). Bottom: other learner classes on val (X4), r_L per learner against its own Q2.*
-
-For A1 the sign is positive in every calendar, with points from +5.0% to +14.2%. Only the H28 calendar and the two S3 rows (main and refit) have a CI above 0; the other S2 rows, including the main calendar on S2, are inconclusive. The sensitivity runs are too small to confirm the A1 gain alone. B2 stays positive with a CI above 0 in every row and below the MME. **B1 is not stable in sign:** main_v1, B30 and B90 have the opposite sign to the main calendar on S2, all with CIs containing 0, and the refit's lower bound is -0.1%. On val every calendar had the same sign as main, so the flips appeared only on the test.
-
-**Other learners (X4, validation only, GPU).** We trained TabM and XGBoost on Q2 and Q5 with the same protocol and budget and scored them on the val rows of the locked LightGBM. Two readings are kept apart. r_L = AP_Q5(L) / AP_Q2(L) − 1 asks whether the gain belongs to the data or to LightGBM. c_L = AP_Q5(L) / AP_Q5(LightGBM) − 1 asks whether any learner is a better scorer.
+**Other learners (X4, validation only, GPU).** TabM and XGBoost were trained on Q2 and Q5 with the same protocol and budget and scored on the validation rows of the locked LightGBM. Two readings are kept apart. r_L = AP_Q5(L) / AP_Q2(L) − 1 asks whether the gain belongs to the data or to LightGBM. c_L = AP_Q5(L) / AP_Q5(LightGBM) − 1 asks whether any learner is a better scorer.
 
 | Outcome | LightGBM (locked), r | TabM, r_L | XGBoost, r_L |
 | --- | --- | --- | --- |
@@ -191,25 +251,23 @@ For A1 the sign is positive in every calendar, with points from +5.0% to +14.2%.
 | B1 | +2.3% [+0.7%, +3.8%] | -0.3% [-2.1%, +1.3%] | +1.2% [-0.8%, +3.4%] |
 | B2 | +1.7% [+1.0%, +2.5%] | +1.2% [+0.5%, +1.9%] | +3.0% [+2.1%, +4.1%] |
 
-*Table 3. X4 reading 1 (r_L), validation, seed 17.*
+*Table 08. Reading 1 of the learner study (r_L), validation, seed 17.*
 
-The A1 gain holds in both classes (Table 3). The differences from LightGBM (+2.44 and +2.66 points) have CIs containing 0, so no larger gain is claimed; TabM and XGBoost also have a lower Q2 AP (0.02264 and 0.02295 against 0.02583), so a larger r_L does not mean a better scorer. **The B1 gain is not robust across learners:** only LightGBM has a CI above 0. B2 gains are all below the MME.
+The A1 gain holds in both classes. The differences from LightGBM (+2.44 and +2.66 points) have intervals containing 0, and TabM and XGBoost have a lower Q2 AP (0.02264 and 0.02295 against 0.02583), so a larger r_L does not mean a better scorer. **The B1 gain is not robust across learners:** only LightGBM has an interval above 0. B2 gains are all below the MME. On the test, CatBoost gives A1 +5.7% [+1.9%, +9.4%] (lower bound below the MME), with the same sign and order of size as LightGBM for B1 and B2. On validation, logistic regression is worse than LightGBM everywhere (A1 Q5 -10.7% [-14.3%, -6.6%]).
 
-The ceiling reading is separate (Fig 6). On A1, c_L is -10.4% [-14.4%, -6.2%] for TabM and -9.0% [-12.5%, -5.3%] for XGBoost; no learner reaches the required +6.4% (with a CI lower bound above 0). The registered futility rule ended the study there (branch STOP): RealMLP, TabICLv2 and the XGBoost variants were not run, and LightGBM Q5 stays the scorer for Article 2.
+![fig5](figures/fig5_robustness.png)
 
-![Fig 6](figures/fig6_ceiling.png)
+*Figure 11. Robustness of r. Top: calendars and refit on the locked test (red: tier S3; orange: tier S2). Bottom: other learner classes on validation, r_L per learner against its own Q2.*
 
-*Fig 6. Ceiling reading of X4 on val. Dashed line: the +6.4% threshold for "better scorer". Not comparable with Fig 5.*
+The ceiling reading is separate (Figure 12). On A1, c_L is -10.4% [-14.4%, -6.2%] for TabM and -9.0% [-12.5%, -5.3%] for XGBoost; no learner reaches the required +6.4% with a lower bound above 0. The registered futility rule ended the study there: RealMLP, TabICLv2 and the XGBoost variants were not run, and LightGBM Q5 stays the scorer for Article 2.
 
-**Other robustness.** CatBoost on the locked test gives A1 +5.7% [+1.9%, +9.4%] (improvement, point at least MME, lower bound below MME), B1 +2.6% [+1.1%, +3.9%] and B2 +2.2% [+1.4%, +3.1%]: same sign and order of size as LightGBM; no difference between the families is claimed. On val, logistic regression is worse than LightGBM everywhere with CIs excluding 0 (A1 Q5 -10.7% [-14.3%, -6.6%]).
+![fig6](figures/fig6_ceiling.png)
 
-### 4.6 Sequence models (Track M and X1)
+*Figure 12. Ceiling reading of the learner study on validation. Dashed line: the +6.4% threshold for "better scorer". Not comparable with Figure 11.*
 
-Track M asks whether a sequence model adds to Q6. We tuned one GRU over event tokens (vocabulary cell plus age bucket, newest 500 events of the window) under the locked protocol on a 20% user subset of tier S2 and compared it with LightGBM Q6 on the same rows. The gate registered on val (G2d) was not passed: the best arm, a late fusion on A1, gave +5.2% [-1.6%, +12.8%] against a required 6.4%, and the GRU's cross-domain gain had the same sign as LightGBM's. On the locked test (scored once, descriptive) the GRU against Q6 gives A1 -5.5% [-19.5%, +10.1%] (not determined), B1 -6.7% [-12.0%, -1.6%] (below Q6) and B2 -1.7% [-3.8%, +0.7%] (not determined); the cross-fitted hybrid is A1 -0.6% [-8.3%, +8.3%] and the late fusion A1 +7.9% [-2.1%, +17.1%], both not determined.
+**Sequence models (a GRU, then SASRec and others).** A first study tuned one GRU over event tokens (the newest 500 events of the window) on a 20% user subset. The gate registered on validation was not passed (best arm, a late fusion on A1: +5.2% [-1.6%, +12.8%] against a required 6.4%), and on the locked test the GRU against Q6 is A1 -5.5% [-19.5%, +10.1%] (not determined), B1 -6.7% [-12.0%, -1.6%] (below Q6) and B2 -1.7% [-3.8%, +0.7%] (not determined).
 
-The GRU was not shown to beat Q6 and is shown worse only for B1. This concerns one GRU, tuned once, on a user subset (A1 tuning hit its cost cap at 27 of 33 trials; the best configurations sit at the edge of the hidden-size grid). **We make no general claim about sequence models.** X1 is the larger study that Track M called for.
-
-**X1: more models, trained on tier S2.** X1 trains SASRec (a causal transformer over the same event tokens, each of 3 outcomes tuned separately), TabM on the Q6 features, an untuned larger GRU (GRU-L, a capacity check), a feature-level hybrid (XGBoost-GPU Q6 plus the SASRec representation, read against XGBoost-GPU Q6) and a late fusion with LightGBM Q6, and scores them on the locked test rows of the core run. The registered rule is that an arm has value if r against LightGBM Q6 is at least +6.4% and the lower bound of the CI is above 0 (Holm over 11 comparisons). **No arm reaches it on any outcome, on val or on test, and every sequence or tabular arm is below LightGBM Q6** (Table 4). The late fusion is the closest on A1 and its CI on the test just contains 0 (on val -3.8% [-6.2%, -1.2%]); the hybrid is not determined against its own XGBoost-GPU base, which is itself -12.2% [-16.2%, -8.5%] against LightGBM Q6. Seed replicates (SASRec A1 AP 0.019 to 0.020, TabM 0.0226 to 0.0234, against 0.02545 for Q6) do not change the picture. LightGBM Q5 stays the scorer handed to Article 2.
+A larger study then trained SASRec (a causal transformer over the same tokens), TabM on the Q6 features, an untuned larger GRU (GRU-L), a feature-level hybrid (XGBoost-GPU Q6 plus the SASRec representation) and a late fusion with LightGBM Q6. An arm has value if r against LightGBM Q6 is at least +6.4% with the lower bound above 0 (Holm over 11 comparisons). **No arm reaches it on any outcome, on validation or on test, and every sequence or tabular arm is below LightGBM Q6** (Table 09). The late fusion is the closest on A1 and its interval on the test just contains 0 (on validation -3.8% [-6.2%, -1.2%]); the hybrid is not determined against its own XGBoost-GPU base, which is itself -12.2% [-16.2%, -8.5%] against LightGBM Q6.
 
 | Arm (r against) | A1 | B1 | B2 |
 | --- | --- | --- | --- |
@@ -219,25 +277,29 @@ The GRU was not shown to beat Q6 and is shown worse only for B1. This concerns o
 | Late fusion with Q6 (LightGBM Q6) | -3.4% [-6.3%, +0.1%] | not run | not run |
 | Hybrid (XGBoost-GPU Q6) | +2.0% [-0.2%, +4.4%] | not run | not run |
 
-*Table 4. X1 against the reference, locked test, tier S3, seed 17. Values are r = AP_arm / AP_reference - 1; no row meets the value rule.*
+*Table 09. Sequence and tabular arms against the reference, locked test, tier S3, seed 17. Values are r = AP_arm / AP_reference - 1; no row meets the value rule.*
 
-**The cross-domain signal survives a change of representation.** The same SASRec was trained on target-domain events only and on events of all three services (each with its own tuning). On the test the all-domain model is above the target-only one: A1 +34.7% [+25.5%, +41.8%], B1 +16.2% [+13.3%, +19.1%] and B2 +11.8% [+10.2%, +13.5%], all CIs above 0 (val +43.6% [+33.6%, +53.4%], +6.8% [+3.3%, +10.2%] and +10.7% [+9.2%, +12.3%]). In the naive cohort the A1 contrast is +354.0% [+331.4%, +394.4%]. These sizes are **not comparable** with the LightGBM contrast Q2 to Q5 (+10.5% on A1): a target-only sequence is almost empty for users with no target history, while Q2 already contains total activity, so the two contrasts start from different baselines. They are a direction and robustness result (the gain has the same sign under another representation and learner family), not a larger effect.
+**The cross-domain signal survives a change of representation.** The same SASRec was trained on target-domain events only and on events of all three services, each with its own tuning. On the test the all-domain model is above the target-only one: A1 +34.7% [+25.5%, +41.8%], B1 +16.2% [+13.3%, +19.1%] and B2 +11.8% [+10.2%, +13.5%], all intervals above 0 (validation +43.6% [+33.6%, +53.4%], +6.8% [+3.3%, +10.2%] and +10.7% [+9.2%, +12.3%]).  These sizes are not comparable with the LightGBM contrast Q2 to Q5: a target-only sequence is almost empty for users with no target history, while Q2 already contains total activity. They show a direction, not a larger effect.
 
-**Event order adds little.** Shuffling the order of the events in the window, with the same tokens and a separate tuning, gives nearly the same AP as the ordered model: shuffled to ordered is A1 -1.7% [-6.0%, +2.5%] on the test (not determined), B1 +3.6% [+2.1%, +5.4%] and B2 +1.2% [+0.3%, +2.2%]. The two B differences have CIs above 0 on the test but are below the MME of 5% and are absent on val (B1 -0.4% [-2.3%, +1.7%], B2 +0.0% [-0.8%, +0.9%]). In this setup the signal is carried mostly by which domains and actions occur (a bag of events), not by their order.
+**Event order adds little.** Shuffling the order of the events in the window, with the same tokens and a separate tuning, gives nearly the same AP as the ordered model: shuffled to ordered is A1 -1.7% [-6.0%, +2.5%] on the test (not determined), B1 +3.6% [+2.1%, +5.4%] and B2 +1.2% [+0.3%, +2.2%]. The two B differences are below the MME and absent on validation (B1 -0.4% [-2.3%, +1.7%], B2 +0.0% [-0.8%, +0.9%]). In this setup the signal is carried mostly by which domains and actions occur, a bag of events, and little by their order (Figure 13).
 
-**What X1 does not show.** SASRec was tuned with about 9 trials per study (the cost rule; the GPU budget cap was hit in 3 of the 9 studies) against 50 for LightGBM, XGBoost and TabM; GRU-L was not tuned; the hybrid uses XGBoost-GPU rather than LightGBM (a substitution registered on 05/12/2026); the fusion weight was chosen on inner-val with an XGBoost-GPU proxy, because no LightGBM Q6 fit exists on those origins; and the tokens carry no amounts or prices, unlike richer event representations. The claim is therefore that these sequence models, in this setup, did not beat LightGBM, not a statement about sequence models in general. Calibration is not studied here (the large calibration error of the fusion only reflects that standardised logits are not probabilities).
+![anim:tokens](anim:tokens)
 
-### 4.7 Replication on Zvuk and MegaMarket
+*Figure 13. What the sequence models read. A target-only stream is empty for a user with no retail history; an all-domain stream is not. Shuffling the tokens changes the order but not the bag. Test results: all-domain over target-only A1 +34.7% [+25.5%, +41.8%]; shuffled to ordered A1 -1.7% [-6.0%, +2.5%], not determined. Tokens are illustrative.*
 
-The replication uses Zvuk (music listening) as source and first MegaMarket order as target, for Zvuk-active users with no MegaMarket event before the cutoff, W = B = 30 days, test origins 96 and 103, and the comparison R1 (Zvuk volume) to R5 (plus listening semantics). The test has 156,793 rows and 3,342 positives. The result is r = +3.9% [-2.7%, +10.6%], p = 0.28: **inconclusive**. The CI contains 0, and the 90% CI [-1.8%, +9.4%] is not inside ±5%, so equivalence is not shown either. The val run of the same design was also inconclusive (+1.2% [-4.0%, +6.9%]). Point values by seed 17, 23 and 42 are +3.9%, +5.5% and +6.6% (descriptive; no CI is reported for seeds 23 and 42).
+**What this does not show.** SASRec was tuned with about 9 trials per study (the cost rule) against 50 for the tabular models, GRU-L was not tuned, and the tokens carry no amounts or prices. The claim is that these sequence models, in this setup, did not beat LightGBM; it is not a statement about sequence models in general.
 
-The replication models are close to random (AUC 0.52 on val), so a relative AP difference between two almost random rankings has little to detect, and data, outcome, windows and population differ from T-ECD. It neither reproduces nor contradicts the A1 result.
+## 08 Does it travel?
 
-### 4.8 Payments as a source block (X5)
+A replication uses Zvuk (music listening) as source and first MegaMarket order as target [39], for Zvuk-active users with no MegaMarket event before the cutoff, W = B = 30 days, test origins 96 and 103, comparing R1 (Zvuk volume) with R5 (plus listening semantics). The test has 156,793 rows and 3,342 positives. The result is r = +3.9% [-2.7%, +10.6%], p = 0.28: **inconclusive**. The interval contains 0, and the 90% interval [-1.8%, +9.4%] is not inside ±5%, so equivalence is not shown either. The validation run of the same design was also inconclusive (+1.2% [-4.0%, +6.9%]); point values by seed are +3.9%, +5.5% and +6.6% (descriptive).
 
-X5 asks whether payments add to Q5. T-ECD Small has no payments, but its users are a subset of the users of T-ECD Full with the same ids, so we use the Full payment events of Small users (days 1089 to 1291, filtered). A payment row has a user, a time, an anonymised price and a brand id, with no type, MCC or category. The new source block P has 59 columns (counts, sums, recency and brand concentration over 7, 30 and 60 days, windows ending at the cutoff *c*). Both arms, Q5 and Q5 + P, are XGBoost on GPU with the same tuning protocol (50 trials, trial 0 the X4 Q5 configuration), seeds 17, 23, 42; r = AP(Q5 + P) / AP(Q5) − 1 on the same S3 rows, 1,000 paired user-cluster replicates, Holm over the three outcomes; "payments add value" needs r ≥ +5% and a lower bound above 0. The boosters that scored val scored the test, once. The test is the confirmatory read and val supports it.
+The replication models are close to random (AUC 0.52 on validation), so a relative AP difference between two almost random rankings has little to detect, and data, outcome, windows and population differ from T-ECD. The replication neither reproduces nor contradicts the A1 result.
 
-**Leakage check, registered before any result.** A payment at a retail-catalogue brand just before an order could be the payment of the order itself. On train origins only, with no model, the share of A1 positives with a retail-brand payment in the 24 h before the cutoff is 24.54% against 15.99% for negatives, a risk ratio of 1.53 [1.46, 1.60]. This is below the registered switch rule (ratio at least 3 with lower bound at least 2), so P stayed the primary block and P_noretail (retail-brand payments removed) is a sensitivity arm. Only 22 of 7,085 positives had a retail-brand payment in the 24 h before the order that was also before the cutoff.
+## 09 Do payments add more?
+
+T-ECD Small has no payments, but its users are a subset of the users of T-ECD Full with the same ids, so the Full payment events of Small users (days 1089 to 1291, filtered) are used. A payment row has a user, a time, an anonymised price and a brand id, with no type or category. The new source block P has 59 columns (counts, sums, recency and brand concentration over 7, 30 and 60 days). Both arms, Q5 and Q5 + P, are XGBoost on GPU with the same tuning protocol; r = AP(Q5 + P) / AP(Q5) − 1 on the same rows, with Holm over the three outcomes. "Payments add value" needs r at least +5% and a lower bound above 0. The validation boosters scored the test once. The payments are T-ECD data, not a new dataset.
+
+**Leakage check, registered before any result.** A payment at a retail-catalogue brand just before an order could be the payment of the order itself. On train origins only, with no model, the share of A1 positives with a retail-brand payment in the 24 h before the cutoff is 24.54% against 15.99% for negatives, a risk ratio of 1.53 [1.46, 1.60]. This is below the registered switch rule (ratio at least 3 with lower bound at least 2), so P stayed the primary block and P_noretail (retail-brand payments removed) is a sensitivity arm.
 
 | Outcome | AP Q5 | AP Q5 + P | Test r [95% CI] | Val r [95% CI] |
 | --- | --- | --- | --- | --- |
@@ -245,49 +307,86 @@ X5 asks whether payments add to Q5. T-ECD Small has no payments, but its users a
 | B1 | 0.02127 | 0.02056 | -3.3% [-5.0%, -1.7%] | -2.0% [-4.0%, +0.3%] |
 | B2 | 0.03955 | 0.04083 | +3.2% [+2.5%, +4.0%] | +2.1% [+1.4%, +2.8%] |
 
-*Table 5. X5, Q5 to Q5 + P (XGBoost-GPU), seed 17; AP values are test. A1 is primary.*
+*Table 10. Q5 to Q5 + P (XGBoost-GPU), seed 17; AP values are test. A1 is primary.*
 
-**A1.** On the test the A1 result is +6.5% [+2.1%, +11.9%] (Holm p 0.004). It meets the registered rule (r at least +5%, lower bound above 0), with the lower bound below the MME, and by seed the point values are +4.6% (seed 23) and +7.7% (seed 42). Validation did not show it (+2.2% [-2.3%, +6.4%], inconclusive). The evidence for A1 is therefore positive but weaker and less stable than the core cross-domain result (+10.5% [+6.4%, +15.2%], lower bound above the MME). **B1** is negative, -3.3% [-5.0%, -1.7%], and practically equivalent (90% CI inside ±5%); **B2** is +3.2% [+2.5%, +4.0%], below the MME and practically equivalent.
+**A1.** On the test the result is +6.5% [+2.1%, +11.9%] (Holm p 0.004). It meets the registered rule, with the lower bound below the MME, and by seed the point values are +4.6% (seed 23) and +7.7% (seed 42). Validation did not show it (+2.2% [-2.3%, +6.4%], inconclusive). The evidence is therefore positive but weaker and less stable than the core cross-domain result (+10.5% [+6.4%, +15.2%], lower bound above the MME). **B1** is negative, -3.3% [-5.0%, -1.7%], and practically equivalent; **B2** is +3.2% [+2.5%, +4.0%], below the MME and practically equivalent.
 
-**Sensitivity arm P_noretail (descriptive; no claim is made from it).** Without retail-brand payments the A1 result is +8.6% [+4.2%, +12.7%] on the test and +5.5% [+1.2%, +9.5%] on val, and B1 is about 0 (+0.8% on both). Removing retail-brand payments does not shrink the A1 gain, which fits the leakage check: the gain is not carried by retail-brand payments just before the order. It is not promoted to the primary result.
+**Sensitivity arm and naive users (descriptive; no claim from them).** Without retail-brand payments the A1 result is +8.6% [+4.2%, +12.7%] on the test and +5.5% [+1.2%, +9.5%] on validation, so removing them does not shrink the A1 gain, which fits the leakage check. In the naive cohort A1 is +10.3% [+4.3%, +15.8%] and B2 +28.5% [+15.5%, +37.7%]: the payment gain is largest where the user has no target history, in line with the core finding.
 
-**Naive users (descriptive).** In the naive cohort, users with no target-domain event in the window, the A1 point value is +10.3% [+4.3%, +15.8%] on the test (+10.3% on val) and for B2 +28.5% [+15.5%, +37.7%] (+28.5% on val); B1 is inconclusive (-1.8% [-9.4%, +5.3%]). The payment gain is largest where the user has no target history (A1 and B2), in line with the core finding; the sizes are not comparable with the core contrast, which starts from Q2.
+X5 is an extension read against its own XGBoost Q5; it does not change the core claim, and LightGBM Q5 stays the scorer handed to Article 2.
 
-**What X5 does not show.** The learner is XGBoost-GPU, not the LightGBM of the core, so X5 is an extension read against its own Q5 and does not change the core claim; "LightGBM Q5 stays the scorer handed to Article 2". The payment schema is poor (anonymised price, brand id, no type or category), and it is still one dataset. The result is a predictive association, not a causal one.
+## 10 Key takeaways
 
-## 5 Discussion
+::: takeaways
+**What worked**
 
-**What is claimed.** On T-ECD Small, other-service features raise AP for the first retail purchase event by +10.5% [+6.4%, +15.2%] over a tuned LightGBM with activity and target history, on a locked, pre-registered test, with the lower bound above the MME. The gain is concentrated in users with no retail history, comes mainly from the offers source, lies in the composition of source events rather than their volume (val), keeps its sign in every calendar, appears under two other learner classes (val) and under a sequence model over event tokens (all-domain against target-only SASRec, test). At a fixed event budget, swapping target events for source events gives no reliable gain. Payments (X5) add a smaller and less stable A1 gain on the test (+6.5%, lower bound below the MME; inconclusive on val), read against an XGBoost Q5 rather than the locked LightGBM.
+1. A pre-registered, leakage-controlled design measured the cross-domain gain at +10.5% [+6.4%, +15.2%] for the first retail order, with the lower bound above the minimal meaningful effect.
+2. The gain is concentrated where a user has no retail history (+40.1% [+34.7%, +46.5%]), comes mainly from the offers service, and lies in the composition of source events rather than their volume.
+3. The direction holds under two other learner classes on validation and under a sequence model that reads all services.
+4. Order adds little: a bag of events carries most of what the sequence models read.
 
-**What is not claimed.** We do not claim that cross-domain behaviour causes adoption or that an intervention would change it, nor generality beyond this dataset (the one replication is inconclusive and near random), nor that B1 or B2 gains matter in practice, that sequence models cannot help, or any direction for the marketplace source on A1.
+**What still falls short**
 
-**B1 is fragile.** The B1 gain is +2.6% [+1.3%, +3.9%] on the test, but its sign flips in three smaller calendars, the val-refit interval touches 0, and under TabM and XGBoost its CI contains 0 on val. We do not interpret it. A marketplace clickout is an intent signal, not a purchase. A first purchase may differ because it has the least target history, so the cross-domain block has the most room; this fits the cohort pattern but was not tested.
+1. One ecosystem confirms the result. The Zvuk to MegaMarket replication is inconclusive and its models are near random; payments are T-ECD data, not a new dataset; a second cross-service dataset (X3) is not done.
+2. The marketplace and offers gains are below the minimal meaningful effect, and the B1 gain is fragile: its sign flips in three smaller calendars, the validation-refit interval touches 0, and under TabM and XGBoost its interval contains 0.
+3. Sensitivity calendars use 20% of users, so several A1 cells there are inconclusive. The cohort finding was discovered on validation, the newer-user stratum has 285 positives, and the matched-budget analysis is a small subpopulation.
+4. The learner study is validation-only, with no confirmatory holdout, and the source-importance analysis explains the model, not behaviour.
+5. The sequence comparison used fewer tuning trials than the tabular models and tokens without amounts or prices, so it does not show that sequence models cannot help.
+6. The payments gain is weaker: its lower bound is below the minimal meaningful effect, validation was inconclusive, and the schema has only anonymised price and brand.
+:::
 
-## 6 Limitations and deferred work
+::: callout Practical conclusion
+In T-ECD, adding source-service volume and event composition to activity and target history is worth +10.5% AP on the first retail order, and much more for users with no retail history. The sequence and deep tabular models tried here did not beat the tabular model, so LightGBM Q5 stays the scorer handed to Article 2.
+:::
 
-- **One dataset, one primary outcome.** The replication is inconclusive and near random; other datasets (X3) are not done. SBOL was probed and withdrawn from X3 (a sale exists only inside a bank offer, so first adoption is entangled with the bank's targeting; it is parked for the decision and causal articles), so X3 needs another cross-service dataset with a time-stamped first adoption.
-- **Unused and deferred holdouts.** Gap origin 1256 is unused (X4 section 8, a confirmatory origin, is deferred), so X4 is validation-only. A T-ECD Full user holdout is deferred as well.
-- **X1 caveats and a gap.** SASRec has about 9 tuning trials per study against 50 for the tabular learners, GRU-L is untuned, the hybrid uses XGBoost-GPU, the fusion weight comes from an XGBoost-GPU proxy, and the tokens carry no amounts or prices (section 4.6). The TabM test stage was killed at the memory guard after 7 of 9 cells and its retry failed on a run-id collision; the two missing seed-42 cells (B1, B2) were scored once afterwards with unchanged parameters (AP 0.02034 and 0.03996, in the range of seeds 17 and 23; addendum of 06/12/2026 in `x1_test_report.md`), and the seed-17 results of all arms were complete before that. X2b (categories as source features) and X3 are not done, and X2 is validation-only.
-- **X5 caveats.** X5 uses XGBoost-GPU for both arms (its own Q5, not the core LightGBM), the payment table has only anonymised price and brand (no type, MCC or category), the A1 lower bound is below the MME and val was inconclusive, and the data are one dataset (T-ECD; the payments come from T-ECD Full, for the Small users). Receipts were not used.
-- **Small runs.** Non-main calendars use 20% of users, so several A1 cells there contain 0. K1 is a val discovery, the new-user stratum has 285 positives, and the matched-budget analysis is a subpopulation.
-- **Q0 and single-rung CIs on test** are not in the test report (Fig 1 shows points and val step CIs).
-- **Deviations (dated 05/12/2026 and 06/12/2026 in the registration file).** The first test attempt was killed at 26.2 GB of RAM before any metric existed; the core test then ran once, serially. Test runs carry code shas `90717d3` and `9f72a55` instead of the tag commit `1fcde92` (queue scripts only; nothing under `src/`, `configs/` or `docs/prereg/` differs). Some run directories end in `-dirty` (uncommitted changes of unrecorded nature), including the Track M hybrid test run and the validation runs behind the transfer matrix. One replication parameter file was re-derived with a hash equal to the locked one. An untuned GRU run on val preceded the tuned one. Two X1 test stages were killed at the 10 GB memory guard: the hybrid was retried at 28 GB and succeeded, and the TabM stage lost its retry to a run-id collision after 7 of 9 cells.
-- **Noise and data.** On val the seed standard deviation of the A1 gain is 3.2 points. X4 ensemble weights were chosen on the tuning inner-val. Results are predictive associations on observational data. The planned Pareto figure (cost against accuracy) is omitted: no committed report compares learners that way.
+::: callout Scope of inference
+Results are predictive associations on observational data from one confirmed ecosystem. They do not show that cross-domain behaviour brings adoption about or that an intervention would change it, they are not evidence about other platforms, and the B1 and B2 gains are not claimed to matter in practice. No direction is claimed for the marketplace source on A1.
+:::
 
-## 7 Reproducibility
+## Status and provenance
 
-Tags: `a1-prereg` (commit `1fcde92`, frozen design), `a1-x4-prereg` (learner study), `a1-x5-prereg` and `a1-x5-amend1` (payments study) and `a1-v1.0` (core results and regression numbers). Data are not redistributed: T-ECD, Zvuk and MegaMarket are CC BY-NC-SA 4.0, used for personal non-commercial research, and derived tables keep the licence. The pipeline is a set of `csr` commands driven by a serial queue; `sha256sum -c docs/prereg/locked_artifacts.sha256` checks the six locked parameter files. `uv run pytest tests/regression` checks the headline numbers and figure data against the reports; `docs/articles/01-signal/make_figures.py` regenerates the figures. The core test took 1 h 36 min on one machine (Intel Core i7-13700, 20 threads; 40 GB RAM under WSL2; one NVIDIA RTX 5070 Ti) with a summed-RSS peak of 28.57 GB. LightGBM and CatBoost ran on CPU; TabM, XGBoost, the GRU and SASRec on GPU (torch 2.11.0, CUDA 12.8); the X1 models were not saved, only their scores, while the X5 boosters were.
+::: status
+The design is frozen at tag `a1-prereg`; the learner study has its own registration (`a1-x4-prereg`) and a futility amendment, and the payments study has `a1-x5-prereg` with an amendment (`a1-x5-amend1`) that registers the leakage check before any result. Core results are tagged `a1-v1.0`. Deviations from the plan, with dates, are recorded in the registration files under [`docs/prereg/`](https://github.com/anhnd3/cross-service-reco-signal-to-uplift/tree/main/docs/prereg) in the repository, not listed here. Every number in this article is copied from a committed report under `docs/results/` and checked by regression tests; the full technical report is `docs/articles/01-signal/technical_report.md`.
+:::
 
 ## References
 
-- Akiba, T., Sano, S., Yanase, T., Ohta, T., Koyama, M. (2019). Optuna: a next-generation hyperparameter optimization framework. *KDD '19*, pp. 2623-2631. DOI 10.1145/3292500.3330701.
-- Chen, T., Guestrin, C. (2016). XGBoost: a scalable tree boosting system. *KDD '16*, pp. 785-794. DOI 10.1145/2939672.2939785.
-- Cho, K., van Merrienboer, B., Gulcehre, C., Bahdanau, D., Bougares, F., Schwenk, H., Bengio, Y. (2014). Learning phrase representations using RNN encoder-decoder for statistical machine translation. *EMNLP 2014*, pp. 1724-1734. DOI 10.3115/v1/D14-1179.
-- Gorishniy, Y., Kotelnikov, A., Babenko, A. (2025). TabM: advancing tabular deep learning with parameter-efficient ensembling. *ICLR 2025*. arXiv 2410.24210.
-- Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics* 6(2), 65-70.
-- Kang, W.-C., McAuley, J. (2018). Self-attentive sequential recommendation. *ICDM 2018*, pp. 197-206. arXiv 1808.09781.
-- Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., Liu, T.-Y. (2017). LightGBM: a highly efficient gradient boosting decision tree. *NeurIPS 2017* (Advances in Neural Information Processing Systems 30).
-- Liakhnovich, et al. (2026). T-ECD. KDD '26, pp. 9382-9391. DOI 10.1145/3770855.3817588.
-- Prokhorenkova, L., Gusev, G., Vorobev, A., Dorogush, A. V., Gulin, A. (2018). CatBoost: unbiased boosting with categorical features. *NeurIPS 2018* (Advances in Neural Information Processing Systems 31), pp. 6638-6648.
-- Shevchenko, V., et al. (2024). From variability to stability: advancing RecSys benchmarking practices (Zvuk and MegaMarket datasets). KDD '24, arXiv 2402.09766.
-- van Houwelingen, H. C. (2007). Dynamic prediction by landmarking in event history analysis. *Scandinavian Journal of Statistics* 34(1), 70-85. DOI 10.1111/j.1467-9469.2006.00529.x.
+1. van Houwelingen, H. C. (2007). Dynamic prediction by landmarking in event history analysis. *Scandinavian Journal of Statistics* 34(1), 70-85. DOI 10.1111/j.1467-9469.2006.00529.x.
+2. Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. *Sociological Methodology* 13, 61-98.
+3. Singer, J. D., Willett, J. B. (1993). It's about time: using discrete-time survival analysis to study duration and the timing of events. *Journal of Educational Statistics* 18(2), 155-195. DOI 10.3102/10769986018002155.
+4. Tashman, L. J. (2000). Out-of-sample tests of forecasting accuracy: an analysis and review. *International Journal of Forecasting* 16(4), 437-450. DOI 10.1016/S0169-2070(00)00065-0.
+5. López de Prado, M. (2018). *Advances in Financial Machine Learning*. Wiley, chapter 7.
+6. Kaufman, S., Rosset, S., Perlich, C., Stitelman, O. (2012). Leakage in data mining: formulation, detection, and avoidance. *ACM TKDD* 6(4), article 15. DOI 10.1145/2382577.2382579.
+7. Gusak, D., Volodkevich, A., Klenitskiy, A., Vasilev, A., Frolov, E. (2025). Time to split: exploring data splitting strategies for offline evaluation of sequential recommenders. *RecSys '25*. arXiv 2507.16289.
+8. Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., Liu, T.-Y. (2017). LightGBM: a highly efficient gradient boosting decision tree. *NeurIPS 2017* (Advances in Neural Information Processing Systems 30).
+9. Chen, T., Guestrin, C. (2016). XGBoost: a scalable tree boosting system. *KDD '16*, pp. 785-794. DOI 10.1145/2939672.2939785.
+10. Prokhorenkova, L., Gusev, G., Vorobev, A., Dorogush, A. V., Gulin, A. (2018). CatBoost: unbiased boosting with categorical features. *NeurIPS 2018* (Advances in Neural Information Processing Systems 31), pp. 6638-6648.
+11. Grinsztajn, L., Oyallon, E., Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on tabular data? arXiv 2207.08815.
+12. Erickson, N., et al. (2025). TabArena: a living benchmark for machine learning on tabular data. *NeurIPS 2025*, Datasets and Benchmarks Track. arXiv 2506.16791.
+13. Gorishniy, Y., Kotelnikov, A., Babenko, A. (2025). TabM: advancing tabular deep learning with parameter-efficient ensembling. *ICLR 2025*. arXiv 2410.24210.
+14. Cho, K., van Merrienboer, B., Gulcehre, C., Bahdanau, D., Bougares, F., Schwenk, H., Bengio, Y. (2014). Learning phrase representations using RNN encoder-decoder for statistical machine translation. *EMNLP 2014*, pp. 1724-1734. DOI 10.3115/v1/D14-1179.
+15. Hidasi, B., Karatzoglou, A., Baltrunas, L., Tikk, D. (2016). Session-based recommendations with recurrent neural networks. *ICLR 2016*. arXiv 1511.06939.
+16. Kang, W.-C., McAuley, J. (2018). Self-attentive sequential recommendation. *ICDM 2018*, pp. 197-206. arXiv 1808.09781.
+17. Park, C., Kim, T., Choi, T., et al. (2023). Cracking the code of negative transfer: a cooperative game theoretic approach for cross-domain sequential recommendation (SyNCRec). *CIKM 2023*. arXiv 2311.13188.
+18. Bian, Q., de Carvalho, M. V., Li, T., Xu, J., Fang, H., Ke, Y. (2025). ABXI: invariant interest adaptation for task-guided cross-domain sequential recommendation. *WWW '25*. arXiv 2501.15118.
+19. Samra, A., Sukhorukov, N., Grishanov, A., Vasilev, A., Frolov, E. (2026). Cross-domain sequential recommendation with representation-level user transfer (FLADRec). *CIKM '26*. arXiv 2610.35550.
+20. de Vries, K. J., Radha, M., de Jong, M. (2026). SOHET: sequence of heterogeneous events transformer with self-supervised pre-training. arXiv 2606.21356.
+21. Babkin, A., Nikiforova, A., Liakhnovich, K., Kurdun, M., Lashinin, O., Ananyeva, M. (2026). Perseus: a demo of modular personalization over heterogeneous event sequences. *RecSys '26* (demo). DOI 10.1145/3773078.3841295. Code: github.com/perseus2026/perseus (Apache-2.0).
+22. Liakhnovich, et al. (2026). T-ECD. KDD '26, pp. 9382-9391. DOI 10.1145/3770855.3817588.
+23. Wolpert, D. H. (1992). Stacked generalization. *Neural Networks* 5(2), 241-259. DOI 10.1016/S0893-6080(05)80023-1.
+24. van der Laan, M. J., Polley, E. C., Hubbard, A. E. (2007). Super learner. *Statistical Applications in Genetics and Molecular Biology* 6(1). DOI 10.2202/1544-6115.1309.
+25. Braithwaite, D. T., et al. (2025). Your spending needs attention: modeling financial habits with transformers (nuFormer). Presented at the Machine Learning in Finance workshop at KDD 2026. arXiv 2507.23267.
+26. Relvas, C. E. M., Bernardo, G. di G. (2026). How much do foundation models add to gradient boosting on financial event sequences? (TBS). arXiv 2611.18914.
+27. Hollmann, N., et al. (2025). Accurate predictions on small data with a tabular foundation model. *Nature* 637, 319-326. DOI 10.1038/s41586-024-08328-6.
+28. Qu, J., Holzmüller, D., Varoquaux, G., Le Morvan, M. (2025). TabICL: a tabular foundation model for in-context learning on large data. *ICML 2025*. arXiv 2502.05564.
+29. Osin, D., Udovichenko, I., Moskvoretskii, V., Shvetsov, E., Burnaev, E. (2024). EBES: easy benchmarking for event sequences. arXiv 2410.03399.
+30. Mollaev, D., Kostin, A., Postnova, M., Karpukhin, I., Kireev, I., Gusev, G., Savchenko, A. (2025). Multimodal banking dataset: understanding client needs through event sequences. *KDD 2025*. arXiv 2409.17587.
+31. Davis, J., Goadrich, M. (2006). The relationship between precision-recall and ROC curves. *ICML 2006*, pp. 233-240. DOI 10.1145/1143844.1143874.
+32. Saito, T., Rehmsmeier, M. (2015). The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets. *PLoS ONE* 10(3), e0118432. DOI 10.1371/journal.pone.0118432.
+33. Efron, B., Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman and Hall.
+34. Field, C. A., Welsh, A. H. (2007). Bootstrapping clustered data. *Journal of the Royal Statistical Society, Series B* 69(3), 369-390. DOI 10.1111/j.1467-9868.2007.00593.x.
+35. Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics* 6(2), 65-70.
+36. Lakens, D. (2017). Equivalence tests: a practical primer for t tests, correlations, and meta-analyses. *Social Psychological and Personality Science* 8(4), 355-362. DOI 10.1177/1948550617697177.
+37. Nosek, B. A., Ebersole, C. R., DeHaven, A. C., Mellor, D. T. (2018). The preregistration revolution. *PNAS* 115(11), 2600-2606. DOI 10.1073/pnas.1708274114.
+38. Akiba, T., Sano, S., Yanase, T., Ohta, T., Koyama, M. (2019). Optuna: a next-generation hyperparameter optimization framework. *KDD '19*, pp. 2623-2631. DOI 10.1145/3292500.3330701.
+39. Shevchenko, V., et al. (2024). From variability to stability: advancing RecSys benchmarking practices (Zvuk and MegaMarket datasets). KDD '24, arXiv 2402.09766.

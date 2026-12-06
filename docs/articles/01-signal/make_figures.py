@@ -303,7 +303,7 @@ def fig1(plt):
         ax.text(0.98, 0.03, f"Q1 -> Q2 (val), off scale:\n{q['r']:+.1f}% [{q['lo']:+.1f}%, {q['hi']:+.1f}%]",
                 transform=ax.transAxes, ha="right", va="bottom", fontsize=7, color=BLUE)
     axes[1, 0].set_ylabel("")
-    fig.suptitle("Fig 1. Information ladder. Top: AP per rung on the locked test (Q0 is not reported on the test; point values, "
+    fig.suptitle("Information ladder. Top: AP per rung on the locked test (Q0 is not reported on the test; point values, "
                  "no CI in the report).\nBottom: ladder steps with 95% CI; blue = val (discovery), red = locked test; "
                  "shaded band = +-5% (MME).", fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
@@ -350,7 +350,7 @@ def fig2(plt):
     sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
     cax = fig.add_axes([0.92, 0.18, 0.015, 0.62])
     fig.colorbar(sm, cax=cax, label="relative AP change r (%)")
-    fig.suptitle("Fig 3. Transfer by source domain on the locked test, with 95% CI. Hatched and italic: the 95% CI contains 0 or "
+    fig.suptitle("Transfer by source domain on the locked test, with 95% CI. Hatched and italic: the 95% CI contains 0 or "
                  "Holm p >= 0.05, so no direction is claimed.\nIn the leave-one-out panel a negative value means that removing "
                  "the source lowers AP.", fontsize=9, y=0.98)
     fig.savefig(OUT / "fig3_transfer.png")
@@ -380,7 +380,7 @@ def fig3(plt):
                 xlabel="interaction (percentage points), 95% CI", ylabels=(j == 0))
         e = K1_INTERACTION[o]
         ax.set_xlim(min(e["lo"], 0) - 4, e["hi"] + 4)
-    fig.suptitle("Fig 2. Cohorts. Naive = no event in the target domain in the 60-day window. Red = locked test, blue/green = val "
+    fig.suptitle("Cohorts. Naive = no event in the target domain in the 60-day window. Red = locked test, blue/green = val "
                  "(the naive effect is a val discovery).\nShaded band = +-5% (MME); the interaction is read against 0 only. "
                  "No `aware` estimate is reported on the test.", fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
@@ -406,7 +406,7 @@ def fig4(plt):
         hi = max(e["hi"] for _, e, _, _ in rows)
         ax.set_xlim(min(lo, -5.5) - 1, max(hi, 5.5) + 1)
     axes[0, 0].set_ylabel("")
-    fig.suptitle("Fig 4. Controls on val. Top: the model does use the source columns (scoring Q5 with them missing or permuted lowers "
+    fig.suptitle("Controls on val. Top: the model does use the source columns (scoring Q5 with them missing or permuted lowers "
                  "AP).\nBottom: matched event budget E1.5 (half of the last N target events replaced by source events), "
                  "subpopulation only; blue = CI above 0, grey = CI contains 0.", fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
@@ -433,7 +433,7 @@ def fig5(plt):
         lo = min(e["lo"] for _, e, _, _ in rows)
         hi = max(e["hi"] for _, e, _, _ in rows)
         ax.set_xlim(min(lo, -5) - 2, max(hi, 5) + 2)  # always show 0 and the MME band
-    fig.suptitle("Fig 5. Robustness of the cross-domain gain r. Top: calendars and refit on the locked test (red = tier S3, orange = "
+    fig.suptitle("Robustness of the cross-domain gain r. Top: calendars and refit on the locked test (red = tier S3, orange = "
                  "tier S2 with 20% of users, wider CIs).\nBottom: other learner classes, val only (X4), r_L per learner against its "
                  "own Q2. Shaded band = +-5% (MME).", fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
@@ -451,8 +451,8 @@ def fig6(plt):
         lo = min(e["lo"] for _, e, _, _ in rows)
         ax.set_xlim(lo - 2, 8)
         ax.set_title(OUTCOME_NAMES[o])
-    fig.suptitle("Fig 6. Ceiling (reading 2 of X4, val only): no learner reaches LightGBM Q5 (dashed green line = +6.4%, the threshold for "
-                 "'better scorer').\nThis is a different reading from Fig 5 and does not say whether the cross-domain signal exists.",
+    fig.suptitle("Ceiling (reading 2 of X4, val only): no learner reaches LightGBM Q5 (dashed green line = +6.4%, the threshold for "
+                 "'better scorer').\nThis is a different reading from the robustness figure and does not say whether the cross-domain signal exists.",
                  fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
     fig.savefig(OUT / "fig6_ceiling.png")
