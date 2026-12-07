@@ -1,0 +1,1145 @@
+{
+ "revision": "79bcf78cd4699267f561ad3fd51fe7b52af53083",
+ "history_sizes_gb": {
+  "marketplace/events": {
+   "files_total": 793,
+   "gb_total": 20.599,
+   "gb_lt1082": 5.197,
+   "files_lt1082": 566,
+   "gb_1022_1081": 2.813,
+   "files_1022_1081": 60,
+   "gb_ge1082": 15.402,
+   "files_ge1082": 227,
+   "est_filtered_gb_lt1082": 0.413,
+   "est_filtered_gb_1022_1081": 0.224,
+   "est_filtered_gb_ge1082": 1.225
+  },
+  "offers/events": {
+   "files_total": 944,
+   "gb_total": 222.677,
+   "gb_lt1082": 159.875,
+   "files_lt1082": 717,
+   "gb_1022_1081": 17.865,
+   "files_1022_1081": 60,
+   "gb_ge1082": 62.801,
+   "files_ge1082": 227,
+   "est_filtered_gb_lt1082": 12.718,
+   "est_filtered_gb_1022_1081": 1.421,
+   "est_filtered_gb_ge1082": 4.996
+  },
+  "payments/events": {
+   "files_total": 1309,
+   "gb_total": 1589.067,
+   "gb_lt1082": 1196.454,
+   "files_lt1082": 1082,
+   "gb_1022_1081": 98.938,
+   "files_1022_1081": 60,
+   "gb_ge1082": 392.613,
+   "files_ge1082": 227,
+   "est_filtered_gb_lt1082": 95.177,
+   "est_filtered_gb_1022_1081": 7.87,
+   "est_filtered_gb_ge1082": 31.232
+  },
+  "payments/receipts": {
+   "files_total": 1017,
+   "gb_total": 895.033,
+   "gb_lt1082": 556.624,
+   "files_lt1082": 790,
+   "gb_1022_1081": 82.741,
+   "files_1022_1081": 60,
+   "gb_ge1082": 338.409,
+   "files_ge1082": 227,
+   "est_filtered_gb_lt1082": 44.279,
+   "est_filtered_gb_1022_1081": 6.582,
+   "est_filtered_gb_ge1082": 26.92
+  },
+  "retail/events": {
+   "files_total": 579,
+   "gb_total": 26.625,
+   "gb_lt1082": 3.368,
+   "files_lt1082": 352,
+   "gb_1022_1081": 1.064,
+   "files_1022_1081": 60,
+   "gb_ge1082": 23.257,
+   "files_ge1082": 227,
+   "est_filtered_gb_lt1082": 0.268,
+   "est_filtered_gb_1022_1081": 0.085,
+   "est_filtered_gb_ge1082": 1.85
+  },
+  "reviews": {
+   "files_total": 1309,
+   "gb_total": 10.995,
+   "gb_lt1082": 9.97,
+   "files_lt1082": 1082,
+   "gb_1022_1081": 0.721,
+   "files_1022_1081": 60,
+   "gb_ge1082": 1.025,
+   "files_ge1082": 227,
+   "est_filtered_gb_lt1082": 0.793,
+   "est_filtered_gb_1022_1081": 0.057,
+   "est_filtered_gb_ge1082": 0.081
+  },
+  "_small_user_share": 0.07955
+ },
+ "brands": {
+  "rows": 251439,
+  "schema": {
+   "brand_id": "UInt64",
+   "embedding": "Array(Float32, shape=(300,))"
+  },
+  "distinct_brand_id": 251392,
+  "brand_id_min_max": [
+   0,
+   251392
+  ],
+  "duplicate_brand_ids": 6,
+  "null_share": {
+   "brand_id": 0.0,
+   "embedding": 0.5952
+  },
+  "embedding_dim": 300,
+  "rows_with_embedding": 101776,
+  "embedding_norm_first20000_quantiles": [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0
+  ],
+  "small_brands_rows": 29485,
+  "small_brands_with_embedding": 7048,
+  "small_brand_ids_subset_of_full": true,
+  "categorical_columns": [],
+  "category_like_field": false,
+  "payments_small_by_day": {
+   "1150": {
+    "rows": 5314222,
+    "users": 1148745,
+    "distinct_brands": 40112,
+    "rows_brand_in_full_brands": 1.0,
+    "rows_brand_with_embedding": 0.3858,
+    "users_with_>=1_embedded_brand_row": 0.5068,
+    "abs_price_share_embedded": 0.1917
+   },
+   "1185": {
+    "rows": 5623336,
+    "users": 1134248,
+    "distinct_brands": 42731,
+    "rows_brand_in_full_brands": 1.0,
+    "rows_brand_with_embedding": 0.3914,
+    "users_with_>=1_embedded_brand_row": 0.5386,
+    "abs_price_share_embedded": 0.2051
+   },
+   "1220": {
+    "rows": 6049692,
+    "users": 1182738,
+    "distinct_brands": 47077,
+    "rows_brand_in_full_brands": 1.0,
+    "rows_brand_with_embedding": 0.3892,
+    "users_with_>=1_embedded_brand_row": 0.5323,
+    "abs_price_share_embedded": 0.1987
+   }
+  }
+ },
+ "receipts": {
+  "catalogues": {
+   "retail": {
+    "items": 250856,
+    "distinct_item_id": 250856,
+    "category_null_share": 0.0383,
+    "category_levels": 20,
+    "subcategory_levels": 174
+   },
+   "marketplace": {
+    "items": 2325409,
+    "distinct_item_id": 2325409,
+    "category_null_share": 0.4156,
+    "category_levels": 22,
+    "subcategory_levels": 192
+   }
+  },
+  "days": {
+   "1150": {
+    "schema": {
+     "timestamp": "duration[us]",
+     "user_id": "uint64",
+     "brand_id": "uint64",
+     "approximate_item_id": "large_string",
+     "count": "double",
+     "price": "double",
+     "transaction_hash": "large_string"
+    },
+    "full_rows": 57967687,
+    "full_users": 9818513,
+    "small_rows": 4482952,
+    "small_users": 778740,
+    "small_row_share_of_full": 0.0773,
+    "payments_small_rows": 5314222,
+    "payments_small_users": 1148745,
+    "share_pay_users_with_receipt": 0.512,
+    "share_receipt_users_with_payment": 0.7553,
+    "share_pay_rows_with_receipt_same_user_ts": 0.0,
+    "receipt_rows_per_transaction_hash": {
+     "hashes": 1091730,
+     "mean": 4.106,
+     "max": 2303521,
+     "hashes_multi_user": 31810
+    },
+    "sentinel_hash": {
+     "hash": "55cc577396e77d0e",
+     "rows": 2303521,
+     "row_share": 0.5138,
+     "users": 559750,
+     "second_largest_hash_rows": 110,
+     "non_sentinel_rows": 2179431,
+     "non_sentinel_hashes": 1091729,
+     "non_sentinel_users": 570226,
+     "share_pay_users_with_non_sentinel_receipt": 0.4163,
+     "non_sentinel_rows_per_hash_mean": 1.996,
+     "non_sentinel_hashes_per_pay_row_upper_bound": 0.2054
+    },
+    "receipt_rows_per_user_quantiles": {
+     "0.01": 1.0,
+     "0.25": 1.0,
+     "0.5": 3.0,
+     "0.75": 7.0,
+     "0.99": 38.0
+    },
+    "null_share_small": {
+     "user_id": 0.0,
+     "brand_id": 0.847,
+     "approximate_item_id": 0.0,
+     "count": 0.0,
+     "price": 0.013,
+     "transaction_hash": 0.0,
+     "ts": 0.0
+    },
+    "brand_id_non_null_in_brands_pq": 1.0,
+    "price": {
+     "neg_share": 0.9781,
+     "quantiles": {
+      "0.01": -7.2346,
+      "0.25": -4.8487,
+      "0.5": -3.9283,
+      "0.75": -2.8519,
+      "0.99": 0.937
+     }
+    },
+    "count": {
+     "quantiles": {
+      "0.01": 0.25,
+      "0.25": 1.0,
+      "0.5": 1.0,
+      "0.75": 1.0,
+      "0.99": 10.98
+     },
+     "non_integer_share": 0.0537
+    },
+    "full_item_prefix_rows": {
+     "fmcg": 22343972,
+     "nfmcg": 35623715
+    },
+    "small_item_prefix_rows": {
+     "nfmcg": 2775240,
+     "fmcg": 1707712
+    },
+    "item_match_by_prefix": [
+     {
+      "prefix": "fmcg",
+      "rows": 1707712,
+      "rows_matched": 533512,
+      "rows_with_category": 514504
+     },
+     {
+      "prefix": "nfmcg",
+      "rows": 2775240,
+      "rows_matched": 321030,
+      "rows_with_category": 188349
+     }
+    ],
+    "item_match_by_catalogue": [
+     {
+      "cat_domain": "marketplace",
+      "rows": 321030,
+      "rows_with_category": 188349
+     },
+     {
+      "cat_domain": null,
+      "rows": 3628410,
+      "rows_with_category": 0
+     },
+     {
+      "cat_domain": "retail",
+      "rows": 533512,
+      "rows_with_category": 514504
+     }
+    ],
+    "distinct_items": 528483,
+    "distinct_items_matched": 89291,
+    "row_match_rate_any_catalogue": 0.1906,
+    "row_with_category_rate": 0.1568,
+    "categories_in_receipts": 22,
+    "category_distribution": [
+     {
+      "category": "Foodstuffs and Beverages",
+      "rows": 481924,
+      "items": 32101
+     },
+     {
+      "category": "Miscellaneous Goods (Uncategorized)",
+      "rows": 64244,
+      "items": 7601
+     },
+     {
+      "category": "Cosmetics, Personal Care, and Health Maintenance Products",
+      "rows": 33185,
+      "items": 8382
+     },
+     {
+      "category": "Home Improvement and Countryside Retreat Essentials",
+      "rows": 22804,
+      "items": 2778
+     },
+     {
+      "category": "Electronic Devices and Gadgets",
+      "rows": 17101,
+      "items": 2958
+     },
+     {
+      "category": "Children's Products and Childcare Items",
+      "rows": 16609,
+      "items": 1671
+     },
+     {
+      "category": "Pharmaceuticals and Medical Supplies",
+      "rows": 9691,
+      "items": 818
+     },
+     {
+      "category": "Construction and Renovation Materials, Tools, and Equipment",
+      "rows": 7810,
+      "items": 1958
+     },
+     {
+      "category": "Pet Supplies: Food, Accessories, and Grooming Products",
+      "rows": 7686,
+      "items": 1136
+     },
+     {
+      "category": "Cleaning Supplies and Everyday Household Items",
+      "rows": 7172,
+      "items": 1537
+     },
+     {
+      "category": "Automotive Accessories, Spare Parts, and Car Care Products",
+      "rows": 6251,
+      "items": 616
+     },
+     {
+      "category": "Outerwear, Casual Apparel, and Specialized Workwear",
+      "rows": 4769,
+      "items": 1159
+     },
+     {
+      "category": "Household Electrical Appliances",
+      "rows": 4759,
+      "items": 1072
+     },
+     {
+      "category": "Fashion Accessories, Tech Add-ons, and Style Enhancements",
+      "rows": 4656,
+      "items": 1060
+     },
+     {
+      "category": "Sports Equipment, Gear, and Outdoor Activity Accessories",
+      "rows": 4359,
+      "items": 947
+     },
+     {
+      "category": "Hobby, Creative, and Leisure Products",
+      "rows": 3252,
+      "items": 430
+     },
+     {
+      "category": "Other",
+      "rows": 2658,
+      "items": 303
+     },
+     {
+      "category": "Home/Office Furniture and Interior Decor",
+      "rows": 1557,
+      "items": 559
+     },
+     {
+      "category": "Office Supplies and Educational Materials",
+      "rows": 1540,
+      "items": 440
+     },
+     {
+      "category": "Footwear of All Types",
+      "rows": 455,
+      "items": 213
+     },
+     {
+      "category": "Printed Media: Publications, Textbooks, and Fiction",
+      "rows": 335,
+      "items": 76
+     },
+     {
+      "category": "Professional-Grade Tools and Industrial Equipment",
+      "rows": 36,
+      "items": 21
+     }
+    ],
+    "category_by_catalogue_top": [
+     {
+      "cat_domain": "retail",
+      "category": "Foodstuffs and Beverages",
+      "len": 452821
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Miscellaneous Goods (Uncategorized)",
+      "len": 64244
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Foodstuffs and Beverages",
+      "len": 29103
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Cosmetics, Personal Care, and Health Maintenance Products",
+      "len": 17449
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Electronic Devices and Gadgets",
+      "len": 16825
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Cosmetics, Personal Care, and Health Maintenance Products",
+      "len": 15736
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Home Improvement and Countryside Retreat Essentials",
+      "len": 14157
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Children's Products and Childcare Items",
+      "len": 10507
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Home Improvement and Countryside Retreat Essentials",
+      "len": 8647
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Pharmaceuticals and Medical Supplies",
+      "len": 8296
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Construction and Renovation Materials, Tools, and Equipment",
+      "len": 7032
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Children's Products and Childcare Items",
+      "len": 6102
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Pet Supplies: Food, Accessories, and Grooming Products",
+      "len": 6059
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Automotive Accessories, Spare Parts, and Car Care Products",
+      "len": 5753
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Cleaning Supplies and Everyday Household Items",
+      "len": 5196
+     }
+    ]
+   },
+   "1185": {
+    "schema": {
+     "timestamp": "duration[us]",
+     "user_id": "uint64",
+     "brand_id": "uint64",
+     "approximate_item_id": "large_string",
+     "count": "double",
+     "price": "double",
+     "transaction_hash": "large_string"
+    },
+    "full_rows": 4368184,
+    "full_users": 2173215,
+    "small_rows": 339099,
+    "small_users": 173254,
+    "small_row_share_of_full": 0.0776,
+    "payments_small_rows": 5623336,
+    "payments_small_users": 1134248,
+    "share_pay_users_with_receipt": 0.1201,
+    "share_receipt_users_with_payment": 0.7861,
+    "share_pay_rows_with_receipt_same_user_ts": 0.0,
+    "receipt_rows_per_transaction_hash": {
+     "hashes": 108183,
+     "mean": 3.134,
+     "max": 188542,
+     "hashes_multi_user": 218
+    },
+    "sentinel_hash": {
+     "hash": "55cc577396e77d0e",
+     "rows": 188542,
+     "row_share": 0.556,
+     "users": 98585,
+     "second_largest_hash_rows": 26,
+     "non_sentinel_rows": 150557,
+     "non_sentinel_hashes": 108182,
+     "non_sentinel_users": 94479,
+     "share_pay_users_with_non_sentinel_receipt": 0.0736,
+     "non_sentinel_rows_per_hash_mean": 1.392,
+     "non_sentinel_hashes_per_pay_row_upper_bound": 0.0192
+    },
+    "receipt_rows_per_user_quantiles": {
+     "0.01": 1.0,
+     "0.25": 1.0,
+     "0.5": 1.0,
+     "0.75": 2.0,
+     "0.99": 11.0
+    },
+    "null_share_small": {
+     "user_id": 0.0,
+     "brand_id": 0.82,
+     "approximate_item_id": 0.0,
+     "count": 0.0,
+     "price": 0.0139,
+     "transaction_hash": 0.0,
+     "ts": 0.0
+    },
+    "brand_id_non_null_in_brands_pq": 1.0,
+    "price": {
+     "neg_share": 0.9799,
+     "quantiles": {
+      "0.01": -7.1728,
+      "0.25": -4.8317,
+      "0.5": -3.9174,
+      "0.75": -2.8085,
+      "0.99": 0.7599
+     }
+    },
+    "count": {
+     "quantiles": {
+      "0.01": 0.28,
+      "0.25": 1.0,
+      "0.5": 1.0,
+      "0.75": 1.0,
+      "0.99": 13.0
+     },
+     "non_integer_share": 0.0438
+    },
+    "full_item_prefix_rows": {
+     "nfmcg": 2888984,
+     "fmcg": 1479200
+    },
+    "small_item_prefix_rows": {
+     "nfmcg": 225552,
+     "fmcg": 113547
+    },
+    "item_match_by_prefix": [
+     {
+      "prefix": "nfmcg",
+      "rows": 225552,
+      "rows_matched": 23491,
+      "rows_with_category": 13932
+     },
+     {
+      "prefix": "fmcg",
+      "rows": 113547,
+      "rows_matched": 34954,
+      "rows_with_category": 33617
+     }
+    ],
+    "item_match_by_catalogue": [
+     {
+      "cat_domain": null,
+      "rows": 280654,
+      "rows_with_category": 0
+     },
+     {
+      "cat_domain": "retail",
+      "rows": 34954,
+      "rows_with_category": 33617
+     },
+     {
+      "cat_domain": "marketplace",
+      "rows": 23491,
+      "rows_with_category": 13932
+     }
+    ],
+    "distinct_items": 117687,
+    "distinct_items_matched": 21975,
+    "row_match_rate_any_catalogue": 0.1724,
+    "row_with_category_rate": 0.1402,
+    "categories_in_receipts": 22,
+    "category_distribution": [
+     {
+      "category": "Foodstuffs and Beverages",
+      "rows": 33150,
+      "items": 10236
+     },
+     {
+      "category": "Miscellaneous Goods (Uncategorized)",
+      "rows": 3348,
+      "items": 1519
+     },
+     {
+      "category": "Cosmetics, Personal Care, and Health Maintenance Products",
+      "rows": 2520,
+      "items": 1691
+     },
+     {
+      "category": "Electronic Devices and Gadgets",
+      "rows": 1578,
+      "items": 469
+     },
+     {
+      "category": "Home Improvement and Countryside Retreat Essentials",
+      "rows": 1155,
+      "items": 451
+     },
+     {
+      "category": "Construction and Renovation Materials, Tools, and Equipment",
+      "rows": 939,
+      "items": 303
+     },
+     {
+      "category": "Children's Products and Childcare Items",
+      "rows": 811,
+      "items": 412
+     },
+     {
+      "category": "Pharmaceuticals and Medical Supplies",
+      "rows": 668,
+      "items": 252
+     },
+     {
+      "category": "Pet Supplies: Food, Accessories, and Grooming Products",
+      "rows": 657,
+      "items": 299
+     },
+     {
+      "category": "Cleaning Supplies and Everyday Household Items",
+      "rows": 508,
+      "items": 354
+     },
+     {
+      "category": "Sports Equipment, Gear, and Outdoor Activity Accessories",
+      "rows": 432,
+      "items": 190
+     },
+     {
+      "category": "Outerwear, Casual Apparel, and Specialized Workwear",
+      "rows": 414,
+      "items": 234
+     },
+     {
+      "category": "Household Electrical Appliances",
+      "rows": 405,
+      "items": 151
+     },
+     {
+      "category": "Fashion Accessories, Tech Add-ons, and Style Enhancements",
+      "rows": 216,
+      "items": 147
+     },
+     {
+      "category": "Automotive Accessories, Spare Parts, and Car Care Products",
+      "rows": 172,
+      "items": 121
+     },
+     {
+      "category": "Other",
+      "rows": 134,
+      "items": 69
+     },
+     {
+      "category": "Hobby, Creative, and Leisure Products",
+      "rows": 126,
+      "items": 73
+     },
+     {
+      "category": "Office Supplies and Educational Materials",
+      "rows": 108,
+      "items": 77
+     },
+     {
+      "category": "Footwear of All Types",
+      "rows": 91,
+      "items": 63
+     },
+     {
+      "category": "Home/Office Furniture and Interior Decor",
+      "rows": 84,
+      "items": 59
+     },
+     {
+      "category": "Printed Media: Publications, Textbooks, and Fiction",
+      "rows": 24,
+      "items": 10
+     },
+     {
+      "category": "Professional-Grade Tools and Industrial Equipment",
+      "rows": 9,
+      "items": 4
+     }
+    ],
+    "category_by_catalogue_top": [
+     {
+      "cat_domain": "retail",
+      "category": "Foodstuffs and Beverages",
+      "len": 30263
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Miscellaneous Goods (Uncategorized)",
+      "len": 3348
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Foodstuffs and Beverages",
+      "len": 2887
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Cosmetics, Personal Care, and Health Maintenance Products",
+      "len": 1652
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Electronic Devices and Gadgets",
+      "len": 1562
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Construction and Renovation Materials, Tools, and Equipment",
+      "len": 927
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Cosmetics, Personal Care, and Health Maintenance Products",
+      "len": 868
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Home Improvement and Countryside Retreat Essentials",
+      "len": 692
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Children's Products and Childcare Items",
+      "len": 569
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Pharmaceuticals and Medical Supplies",
+      "len": 514
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Pet Supplies: Food, Accessories, and Grooming Products",
+      "len": 509
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Home Improvement and Countryside Retreat Essentials",
+      "len": 463
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Outerwear, Casual Apparel, and Specialized Workwear",
+      "len": 379
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Sports Equipment, Gear, and Outdoor Activity Accessories",
+      "len": 365
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Cleaning Supplies and Everyday Household Items",
+      "len": 324
+     }
+    ]
+   },
+   "1220": {
+    "schema": {
+     "timestamp": "duration[us]",
+     "user_id": "uint64",
+     "brand_id": "uint64",
+     "approximate_item_id": "large_string",
+     "count": "double",
+     "price": "double",
+     "transaction_hash": "large_string"
+    },
+    "full_rows": 64168619,
+    "full_users": 10624605,
+    "small_rows": 5015717,
+    "small_users": 843814,
+    "small_row_share_of_full": 0.0782,
+    "payments_small_rows": 6049692,
+    "payments_small_users": 1182738,
+    "share_pay_users_with_receipt": 0.5427,
+    "share_receipt_users_with_payment": 0.7606,
+    "share_pay_rows_with_receipt_same_user_ts": 0.0,
+    "receipt_rows_per_transaction_hash": {
+     "hashes": 1229925,
+     "mean": 4.078,
+     "max": 2546581,
+     "hashes_multi_user": 32687
+    },
+    "sentinel_hash": {
+     "hash": "55cc577396e77d0e",
+     "rows": 2546581,
+     "row_share": 0.5077,
+     "users": 621311,
+     "second_largest_hash_rows": 98,
+     "non_sentinel_rows": 2469136,
+     "non_sentinel_hashes": 1229924,
+     "non_sentinel_users": 615167,
+     "share_pay_users_with_non_sentinel_receipt": 0.4403,
+     "non_sentinel_rows_per_hash_mean": 2.008,
+     "non_sentinel_hashes_per_pay_row_upper_bound": 0.2033
+    },
+    "receipt_rows_per_user_quantiles": {
+     "0.01": 1.0,
+     "0.25": 1.0,
+     "0.5": 3.0,
+     "0.75": 7.0,
+     "0.99": 37.0
+    },
+    "null_share_small": {
+     "user_id": 0.0,
+     "brand_id": 0.8321,
+     "approximate_item_id": 0.0,
+     "count": 0.0,
+     "price": 0.0153,
+     "transaction_hash": 0.0,
+     "ts": 0.0
+    },
+    "brand_id_non_null_in_brands_pq": 1.0,
+    "price": {
+     "neg_share": 0.9779,
+     "quantiles": {
+      "0.01": -7.4727,
+      "0.25": -4.8647,
+      "0.5": -3.9319,
+      "0.75": -2.8251,
+      "0.99": 0.9177
+     }
+    },
+    "count": {
+     "quantiles": {
+      "0.01": 0.248,
+      "0.25": 1.0,
+      "0.5": 1.0,
+      "0.75": 1.0,
+      "0.99": 18.11
+     },
+     "non_integer_share": 0.0557
+    },
+    "full_item_prefix_rows": {
+     "nfmcg": 42409372,
+     "fmcg": 21759247
+    },
+    "small_item_prefix_rows": {
+     "nfmcg": 3320068,
+     "fmcg": 1695649
+    },
+    "item_match_by_prefix": [
+     {
+      "prefix": "fmcg",
+      "rows": 1695649,
+      "rows_matched": 550864,
+      "rows_with_category": 530648
+     },
+     {
+      "prefix": "nfmcg",
+      "rows": 3320068,
+      "rows_matched": 483100,
+      "rows_with_category": 330985
+     }
+    ],
+    "item_match_by_catalogue": [
+     {
+      "cat_domain": "marketplace",
+      "rows": 483100,
+      "rows_with_category": 330985
+     },
+     {
+      "cat_domain": null,
+      "rows": 3981753,
+      "rows_with_category": 0
+     },
+     {
+      "cat_domain": "retail",
+      "rows": 550864,
+      "rows_with_category": 530648
+     }
+    ],
+    "distinct_items": 526169,
+    "distinct_items_matched": 93462,
+    "row_match_rate_any_catalogue": 0.2061,
+    "row_with_category_rate": 0.1718,
+    "categories_in_receipts": 23,
+    "category_distribution": [
+     {
+      "category": "Foodstuffs and Beverages",
+      "rows": 525867,
+      "items": 27891
+     },
+     {
+      "category": "Miscellaneous Goods (Uncategorized)",
+      "rows": 82500,
+      "items": 9624
+     },
+     {
+      "category": "Children's Products and Childcare Items",
+      "rows": 47108,
+      "items": 1605
+     },
+     {
+      "category": "Cosmetics, Personal Care, and Health Maintenance Products",
+      "rows": 41789,
+      "items": 10390
+     },
+     {
+      "category": "Construction and Renovation Materials, Tools, and Equipment",
+      "rows": 35234,
+      "items": 2789
+     },
+     {
+      "category": "Home Improvement and Countryside Retreat Essentials",
+      "rows": 33612,
+      "items": 3011
+     },
+     {
+      "category": "Electronic Devices and Gadgets",
+      "rows": 28787,
+      "items": 3689
+     },
+     {
+      "category": "Pharmaceuticals and Medical Supplies",
+      "rows": 13972,
+      "items": 1022
+     },
+     {
+      "category": "Cleaning Supplies and Everyday Household Items",
+      "rows": 8669,
+      "items": 1679
+     },
+     {
+      "category": "Pet Supplies: Food, Accessories, and Grooming Products",
+      "rows": 8359,
+      "items": 1153
+     },
+     {
+      "category": "Sports Equipment, Gear, and Outdoor Activity Accessories",
+      "rows": 5593,
+      "items": 1195
+     },
+     {
+      "category": "Fashion Accessories, Tech Add-ons, and Style Enhancements",
+      "rows": 5250,
+      "items": 1221
+     },
+     {
+      "category": "Outerwear, Casual Apparel, and Specialized Workwear",
+      "rows": 5185,
+      "items": 1324
+     },
+     {
+      "category": "Household Electrical Appliances",
+      "rows": 5079,
+      "items": 1589
+     },
+     {
+      "category": "Automotive Accessories, Spare Parts, and Car Care Products",
+      "rows": 3996,
+      "items": 949
+     },
+     {
+      "category": "Hobby, Creative, and Leisure Products",
+      "rows": 3222,
+      "items": 443
+     },
+     {
+      "category": "Other",
+      "rows": 2397,
+      "items": 263
+     },
+     {
+      "category": "Home/Office Furniture and Interior Decor",
+      "rows": 1569,
+      "items": 560
+     },
+     {
+      "category": "Footwear of All Types",
+      "rows": 1437,
+      "items": 347
+     },
+     {
+      "category": "Office Supplies and Educational Materials",
+      "rows": 1406,
+      "items": 424
+     },
+     {
+      "category": "Printed Media: Publications, Textbooks, and Fiction",
+      "rows": 512,
+      "items": 96
+     },
+     {
+      "category": "Professional-Grade Tools and Industrial Equipment",
+      "rows": 89,
+      "items": 32
+     },
+     {
+      "category": "Personal and Intimate Care Products",
+      "rows": 1,
+      "items": 1
+     }
+    ],
+    "category_by_catalogue_top": [
+     {
+      "cat_domain": "retail",
+      "category": "Foodstuffs and Beverages",
+      "len": 472666
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Miscellaneous Goods (Uncategorized)",
+      "len": 82500
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Foodstuffs and Beverages",
+      "len": 53201
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Children's Products and Childcare Items",
+      "len": 35831
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Construction and Renovation Materials, Tools, and Equipment",
+      "len": 34880
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Cosmetics, Personal Care, and Health Maintenance Products",
+      "len": 29394
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Electronic Devices and Gadgets",
+      "len": 28493
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Home Improvement and Countryside Retreat Essentials",
+      "len": 16911
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Home Improvement and Countryside Retreat Essentials",
+      "len": 16701
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Cosmetics, Personal Care, and Health Maintenance Products",
+      "len": 12395
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Pharmaceuticals and Medical Supplies",
+      "len": 12201
+     },
+     {
+      "cat_domain": "retail",
+      "category": "Children's Products and Childcare Items",
+      "len": 11277
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Household Electrical Appliances",
+      "len": 4959
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Fashion Accessories, Tech Add-ons, and Style Enhancements",
+      "len": 4842
+     },
+     {
+      "cat_domain": "marketplace",
+      "category": "Outerwear, Casual Apparel, and Specialized Workwear",
+      "len": 4823
+     }
+    ]
+   }
+  }
+ },
+ "download_throughput": {
+  "dataset/full/brands.pq": {
+   "bytes": 113498227,
+   "seconds": 0.0,
+   "MB_per_s": 34181.5
+  },
+  "dataset/full/payments/receipts/01150.pq": {
+   "bytes": 1401193689,
+   "seconds": 71.4,
+   "MB_per_s": 19.6
+  },
+  "dataset/full/payments/receipts/01185.pq": {
+   "bytes": 103203313,
+   "seconds": 10.4,
+   "MB_per_s": 9.9
+  },
+  "dataset/full/payments/receipts/01220.pq": {
+   "bytes": 1566324639,
+   "seconds": 231.9,
+   "MB_per_s": 6.8
+  }
+ },
+ "download_estimate_receipts_days_1082_1308": {
+  "files": 227,
+  "raw_gb": 338.41,
+  "median_file_gb": 1.58,
+  "files_below_0.8GB": 16,
+  "filtered_ratio_measured_zstd_no_hash": {
+   "1150": 0.0487,
+   "1220": 0.049,
+   "1185": 0.0531
+  },
+  "filtered_gb_no_hash": 16.6,
+  "filtered_gb_if_hash_kept_rough": "20-25",
+  "throughput_MB_s": {
+   "clean_single_file_1220": 6.8,
+   "three_days_pooled": 9.8,
+   "m1a_events_probe": "17-28"
+  },
+  "hours_at": {
+   "6.8": 13.8,
+   "9.8": 9.6,
+   "17": 5.5,
+   "28": 3.4
+  }
+ }
+}
