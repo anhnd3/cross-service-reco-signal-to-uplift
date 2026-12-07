@@ -45,7 +45,7 @@ Day 1185 is thin (4.4 M rows against 58 to 64 M). 16 of the 227 files for days >
 
 **Join key and coverage of payment rows.** The receipt `timestamp` and `price` do not equal the event's (exact `(user_id, ts)` match with payments_small: 0.0%; same-user same-price: 0.006%), so the only usable key is `transaction_hash`. The local `payments_small` has no hash (dropped at ingestion), and the local raw events with hashes are days 1082 to 1088 only, so **the share of Small payment rows that have a receipt could not be measured** without one more download (the events file of one of the three days, 1.7 GB, or a receipts day in 1082 to 1088). Bounds: the number of distinct non-sentinel hashes in the Small receipts is 20.5% (1150), 1.9% (1185), 20.3% (1220) of the payment rows of that day; receipts have on average 2.0 rows per hash.
 
-**Sentinel hash.** One hash, `55cc577396e77d0e`, carries 51.4% (1150), 55.6% (1185), 50.8% (1220) of the Small receipt rows (2.30 M rows, 559,750 users on 1150; the next largest hash has 110 rows). It is a placeholder for receipts that have no transaction (cannot be linked to an event). Without it: 2.18 M rows, 570,226 users (1150); 41.6%, 7.4%, 44.0% of Small payment users have a non-sentinel receipt. Roughly 1 in 3 receipt-holders only appears under the sentinel (user level: 51.2% with any receipt vs 41.6% with a linkable one).
+**Sentinel hash.** One hash, `55cc577396e77d0e`, carries 51.4% (1150), 55.6% (1185), 50.8% (1220) of the Small receipt rows (2.30 M rows, 559,750 users on 1150; the next largest hash has 110 rows). It is a placeholder for receipts that have no transaction (cannot be linked to an event). Without it: 2.18 M rows, 570,226 users (1150); 41.6%, 7.4%, 44.0% of Small payment users have a non-sentinel receipt. About 19% of receipt-holding payment users appear only under the sentinel (51.2% with any receipt vs 41.6% with a linkable one, day 1150).
 
 Other fields: `brand_id` is 82 to 85% null (the non-null ones are all in brands.pq); `price` 1.3 to 1.5% null; prices are on the same anonymised scale as the catalogues (97.8 to 98.0% negative, median -3.93); `count` median 1, 4.4 to 5.6% non-integer.
 
@@ -80,7 +80,7 @@ Estimated Small size = Full size x 3,500,000 / 43,997,878 = 0.0795 (uniform user
 | payments events (from 0) | 1,082, 1,196.45, 95.18 | 98.94, 7.87 | 392.61 |
 | payments receipts (from 0, 790 files) | 790, 556.62, 44.28 | 82.74, 6.58 | 338.41 |
 
-The retail and marketplace history is cheap (0.27 and 0.41 GB filtered for the whole pre-window); offers history is the large part (160 GB raw). The 60 days 1022 to 1081 of the four interaction domains together are 22.5 GB raw (marketplace + offers + retail + reviews), about 1.8 GB for Small users; adding payments events and receipts, 204 GB raw, about 16 GB filtered.
+The retail and marketplace history is cheap (0.27 and 0.41 GB filtered for the whole pre-window); offers history is the large part (160 GB raw). The 60 days 1022 to 1081 of the four interaction domains together are 22.5 GB raw (marketplace + offers + retail + reviews), about 1.8 GB for Small users; adding payments events and receipts, 182 GB raw, about 14.5 GB filtered.
 
 ## 4. Estimate: receipts for days 1082 to 1308
 
