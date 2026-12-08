@@ -92,7 +92,7 @@ fi
 DATA_SRC="$CSR_SRC/data"
 KEEP_DEST="$CSR_DEST/data-keep"
 KEEP_PATHS=(
-  interim/payments_small
+  interim/payments_small interim/history_small interim/receipts_small
   interim/m1a/integrity.parquet interim/m1a/origin_stats.parquet
   processed/a1/index
   processed/a1/S1/features processed/a1/S2/features processed/a1/S3/features
