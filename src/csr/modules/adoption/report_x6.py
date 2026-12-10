@@ -216,6 +216,7 @@ def lattice_block(out: Path, split: str, oid: str, n_boot: int, seed: int, force
                  "contrasts": {k: float(v) for k, v in LAT.contrasts(v0).items()}}
     mode = "fallback" if force_fallback else "full"
     if mode == "full":
+        bt = None
         try:
             import torch
 
@@ -229,12 +230,17 @@ def lattice_block(out: Path, split: str, oid: str, n_boot: int, seed: int, force
         except (RuntimeError, MemoryError) as e:  # torch.cuda.OutOfMemoryError is a RuntimeError
             if "out of memory" not in str(e).lower() and not isinstance(e, MemoryError):
                 raise
+            mode = "fallback"
+            res["fallback_reason"] = f"{type(e).__name__}: {str(e)[:200]}"
+        if mode == "fallback":  # outside the except block: the traceback (which holds the frames of the 32-column bootstrap) is gone, so its GPU tensors can be freed before the 12-column fallback
+            bt = None
+            import gc
+
+            gc.collect()
             try:
                 torch.cuda.empty_cache()
             except Exception:
                 pass
-            mode = "fallback"
-            res["fallback_reason"] = f"{type(e).__name__}: {str(e)[:200]}"
     if mode == "fallback":
         ms = LAT.contrast_masks()
         bt = GBoot(df, [f"s{m}" for m in ms], None)

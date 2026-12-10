@@ -10,5 +10,5 @@ for i in 1 2 3 4 5; do   # another agent may hold the index lock for a moment
 done
 [[ -n ${ok:-} ]] || { echo "x6_commit_e0a: git commit failed" >&2; exit 1; }
 git log -1 --format='x6_commit_e0a: committed %h'
-git push -q origin "$(git branch --show-current)" 2>&1 || echo "x6_commit_e0a: push not done (rejected or offline); the local commit exists"
+GIT_TERMINAL_PROMPT=0 timeout 120 git push -q origin "$(git branch --show-current)" 2>&1 || echo "x6_commit_e0a: push not done (rejected or offline); the local commit exists"
 exit 0

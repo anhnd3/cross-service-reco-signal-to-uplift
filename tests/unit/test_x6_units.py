@@ -188,6 +188,13 @@ def test_receipt_catalog_checks_the_registered_hashes(tmp_path):
     sets["retail"]["sha256"] = "0" * 64
     with pytest.raises(AssertionError, match="registered"):
         B.load_receipt_catalog(small, cat, sets)
+    # a duplicated item id in a catalogue must not duplicate receipt rows in the join (one catalogue row per id)
+    pl.DataFrame({"item_id": ["fmcg_0", "fmcg_0", "fmcg_1"], "category": [None, "B", "A"]}).write_parquet(small / "retail" / "items.pq")
+    cat2, sets2 = B.build_receipt_configs(small)
+    c2 = B.load_receipt_catalog(small, cat2, sets2)
+    assert c2["item_id"].n_unique() == c2.height and c2.filter(pl.col("item_id") == "fmcg_0")["m_retail"].item() and c2.filter(pl.col("item_id") == "fmcg_0")["cat"].item() is not None
+    rc = pl.DataFrame({"approximate_item_id": ["fmcg_0", "fmcg_1", "nfmcg_3"]})
+    assert rc.join(c2, left_on="approximate_item_id", right_on="item_id", how="left").height == 3
 
 
 # ------------------------------------------------------------------------------------------------ block S, k-means
@@ -442,3 +449,27 @@ def test_core_run_manifest_hash_is_checked(tmp_path):
         AU.check_core_run(d, None)
     real = json.loads((Path(__file__).resolve().parents[2] / "configs" / "x6" / "core_runs.json").read_text())
     assert real["val"]["run"] == "20261129-140148_a1-ladder-s3_96808d5" and real["test"]["run"] == "20261203-144104_a1-ladder-s3_90717d3" and len(real["val"]["manifest_sha256"]) == 64
+
+
+def test_e0a_burn_in_counts_do_not_see_users_first_seen_in_the_test_days(tmp_path):
+    """The core `first_event` index spans every Small day; the dev-scope burn-in count cuts it at the end of the scope (no user who first appears at or after day 1264 enters E0a)."""
+    from csr.modules.adoption import x6_audit as AU
+    from csr.modules.adoption import x6_data as D
+    from csr.modules.adoption.store import Store
+
+    store = Store(tmp_path / "interim", tmp_path / "processed")
+    store.index_dir.mkdir(parents=True)
+    end = 1264
+    # users 1, 2 first seen in the dev days (1 also has an earlier history event), user 3 first seen in the test days (and has a history event)
+    pl.DataFrame({"user_id": [1, 2, 3], "first_ts": [1100 * D_US, 1200 * D_US, 1270 * D_US]}).write_parquet(D.index_path(store, "first_event"))
+    for dom in D.INTERACTION:
+        pl.DataFrame({"user_id": [1, 3], "first_ts_hist": [900 * D_US, 950 * D_US], "first_ts_small": [1100 * D_US, None]}, schema={"user_id": pl.Int64, "first_ts_hist": pl.Int64, "first_ts_small": pl.Int64}
+                     ).write_parquet(D.index_path(store, f"first_event_{dom}", "dev"))
+    lay = D.Layout(store)
+    cut = AU.burn_in_counts(lay, "dev", end)
+    assert cut["core_first_event_users"] == 2 and cut["users_first_event_earlier_in_history"] == 1
+    full = AU.burn_in_counts(lay, "dev", None)
+    assert full["core_first_event_users"] == 3 and full["users_first_event_earlier_in_history"] == 2
+
+
+D_US = DAY_US

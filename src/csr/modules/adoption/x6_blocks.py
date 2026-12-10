@@ -294,7 +294,10 @@ def l_spec(win, lspec: LSpec = LSPEC) -> dict:
             "sources": {"history": "data/interim/history_small (days before 1082)", "small": "interim events from day 1082 (reviews: raw Small reviews)"}}
 
 
-def run_long_features(lay: D.Layout, cfg, tier: str, origins: list[int], lspec: LSpec = LSPEC, log=lambda s: None) -> list[dict]:
+L_CHUNK = 25  # uhash buckets per slice: the whole tier S3 (all Small users, up to ~300 M event rows for the 305-day retail / marketplace range) in one slice would hold the collected events in RAM
+
+
+def run_long_features(lay: D.Layout, cfg, tier: str, origins: list[int], lspec: LSpec = LSPEC, log=lambda s: None, chunk: int | None = L_CHUNK) -> list[dict]:
     assert lspec.w_days == cfg.win.W_days, "block L is defined relative to W"
 
     def compute(ctx: Ctx, u: pl.DataFrame, lo: int, hi: int) -> pl.DataFrame:
@@ -318,7 +321,7 @@ def run_long_features(lay: D.Layout, cfg, tier: str, origins: list[int], lspec: 
                 st[f"rows__{dom}__{tag}"], st[f"users__{dom}__{tag}"] = int(n.sum()), int((n > 0).sum())
         return st
 
-    return run_block(lay.store, cfg, tier, origins, VERSIONS["L"], l_spec(cfg.win, lspec), compute, None, stat, log, pre=lambda ctx: assert_long_coverage(lay, ctx, lspec))
+    return run_block(lay.store, cfg, tier, origins, VERSIONS["L"], l_spec(cfg.win, lspec), compute, chunk, stat, log, pre=lambda ctx: assert_long_coverage(lay, ctx, lspec))
 
 
 # ------------------------------------------------------------------------------------------------ R: receipts
@@ -383,7 +386,10 @@ def load_receipt_catalog(small: Path, cat_json: dict, sets_json: dict) -> pl.Dat
         f = pl.read_parquet(small / d / "items.pq", columns=["item_id", "category"])
         assert sha_list(sorted(f["item_id"].to_list())) == sets_json[d]["sha256"], f"the {d} item-id list differs from the registered one (configs/x6/receipt_item_sets.json)"
         frames.append(f.select("item_id", pl.lit(mr).alias("m_retail"), pl.lit(mm).alias("m_mkt"), pl.col("category").replace_strict(cats, list(range(len(cats))), default=None, return_dtype=pl.UInt8).alias("cat")))
-    return pl.concat(frames)
+    # one row per item id: a duplicated id (inside or across the two catalogues) would duplicate receipt rows in the left join; the flags of a duplicated id are OR-ed, the category is the first
+    # non-null one (no effect when the ids are unique, which the registered lists are expected to be)
+    cat = pl.concat(frames).group_by("item_id", maintain_order=True).agg(pl.col("m_retail").any(), pl.col("m_mkt").any(), pl.col("cat").drop_nulls().first().alias("cat"))
+    return cat.with_columns(pl.col("cat").cast(pl.UInt8))
 
 
 def r_spec(win, nocat: bool, cat_json: dict, sets_json: dict) -> dict:

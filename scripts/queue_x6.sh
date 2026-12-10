@@ -8,7 +8,7 @@
 #   -> s14 blocks (test) -> s15 test scoring once (saved boosters) -> s16 full-scope index and E0b -> s17 test report -> GPU-idle check -> queue_x6.finished.
 # The test stages start only after the val report is committed (the code refuses otherwise). Compute rule: GPU only for models, k-means and the bootstrap; XGBoost cuda; no LightGBM.
 # CPU steps: 6 threads, nice 19. Every stage runs under run_guarded (summed RSS, no swap): indexes 12 GB, features 20, receipts features 20, tuning 16, final fits / lattice / test 20, reports 12;
-# one retry with 28 GB after an exit 137 on a GPU stage. A failure skips only its dependents; the val report never waits for the optional arms and states which arms are missing.
+# one retry with 28 GB after an exit 137 (every stage except the git commits; cstage for CPU stages, gstage for GPU stages). A failure skips only its dependents; the val report never waits for the optional arms and states which arms are missing.
 # Timed stages run alone (this queue is serial): the receipts build wall time and peak RSS are in artifacts/x6/stage_*.json and the .time files, and are reported in the val report.
 # ALERT_x6.md is (re)written when a stage fails or is skipped and at the end. Restart = rerun the same command: stages with a .done marker are skipped. The notes file is appended, never truncated.
 # Dry run: QUEUE_MOCK_DIR=<dir> bash scripts/queue_x6.sh  runs against a fake `uv` and fake commits (markers and logs go to <dir>/x6); MOCK_FAIL / MOCK_137 are regexes on the command line.
@@ -82,6 +82,18 @@ gstage() {
   [[ -f $D/$n.done ]] || { write_alert "stage $n failed or was skipped (independent stages continue)"; echo "$(date +%T) $n not done: ALERT_x6.md updated" | tee -a "$LOG"; }
 }
 
+# CPU stage with the same exit-137 rule as a GPU stage (prereg section 13: "one retry at 28 GB after an exit 137" applies to every stage): cstage NAME LIMIT_GB "DEPS" -- command...
+# (no ALERT of its own: a CPU failure is reported by the dependents check, the end-of-queue alert and the notes). Env assignments in front of the call (thread caps) are kept for the retry.
+cstage() {
+  local n=$1 lim=$2; shift 2
+  LIM=$lim stage "$n" "$@"
+  if [[ ! -f $D/$n.done ]] && grep -q '^exit 137' "$D/$n.failed" 2>/dev/null && [[ $lim -lt 28 ]]; then
+    echo "$(date +%T) $n killed at $lim GB: one retry with 28 GB" | tee -a "$LOG"; echo "$n: exit 137 at $lim GB, retried once with 28 GB" >> "$NOTES"
+    LIM=28 stage "$n" "$@"
+    [[ -f $D/$n.done ]] && echo "$n: retry at 28 GB succeeded" >> "$NOTES"
+  fi
+}
+
 # ---- gates (before anything else)
 git tag --list a1-x6-prereg | grep -qx a1-x6-prereg || { lane_fail gate "tag a1-x6-prereg missing: queue not started"; write_alert "queue not started: tag a1-x6-prereg missing"; touch "$D/queue_x6.finished"; exit 2; }
 sha256sum -c docs/prereg/locked_artifacts.sha256 > "$D/queue_x6_locked_artifacts_start.log" 2>&1 || { lane_fail gate "locked artifact hash mismatch"; write_alert "queue not started: locked artifact hash mismatch"; touch "$D/queue_x6.finished"; exit 2; }
@@ -91,35 +103,35 @@ echo "$(date +%T) stages: x6_s0_registry_check, x6_s0b_coverage -> x6_s1_index -
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null | tee -a "$LOG"
 
 # ======================= s0 to s1: checks, indexes, E0a (CPU) =======================
-LIM=4 stage x6_s0_registry_check "" -- uv run $CLI registry-check
-LIM=6 stage x6_s0b_coverage "" -- uv run $CLI coverage-check
-LIM=12 stage x6_s1_index "x6_s0b_coverage" -- uv run $CLI index --scope dev
-LIM=12 stage x6_s1b_e0a "x6_s1_index" -- uv run $CLI e0a
+cstage x6_s0_registry_check 4 "" -- uv run $CLI registry-check
+cstage x6_s0b_coverage 6 "" -- uv run $CLI coverage-check
+cstage x6_s1_index 12 "x6_s0b_coverage" -- uv run $CLI index --scope dev
+cstage x6_s1b_e0a 12 "x6_s1_index" -- uv run $CLI e0a
 LIM=2 stage x6_s1c_commit_e0a "x6_s1b_e0a" -- "${COMMIT_E0A[@]}"
 
 # ======================= s2 / s3: blocks V and L (train S2, val S3) =======================
-LIM=20 stage x6_s2_v_train "x6_s0b_coverage x6_s1c_commit_e0a" -- uv run $CLI features --block V --split train
-LIM=20 stage x6_s2b_l_train "x6_s0b_coverage x6_s1c_commit_e0a" -- uv run $CLI features --block L --split train
-LIM=20 stage x6_s3_v_val "x6_s2_v_train" -- uv run $CLI features --block V --split val
-LIM=20 stage x6_s3b_l_val "x6_s2b_l_train" -- uv run $CLI features --block L --split val
+cstage x6_s2_v_train 20 "x6_s0b_coverage x6_s1c_commit_e0a" -- uv run $CLI features --block V --split train
+cstage x6_s2b_l_train 20 "x6_s0b_coverage x6_s1c_commit_e0a" -- uv run $CLI features --block L --split train
+cstage x6_s3_v_val 20 "x6_s2_v_train" -- uv run $CLI features --block V --split val
+cstage x6_s3b_l_val 20 "x6_s2b_l_train" -- uv run $CLI features --block L --split val
 
 # ======================= s4: receipts leakage diagnostic (before any receipts feature), decision, commit =======================
-POLARS_MAX_THREADS=4 OMP_NUM_THREADS=4 LIM=10 stage x6_s4_leak_diag "x6_s0b_coverage" -- uv run $CLI leak-diag
+POLARS_MAX_THREADS=4 OMP_NUM_THREADS=4 cstage x6_s4_leak_diag 10 "x6_s0b_coverage" -- uv run $CLI leak-diag
 LIM=4 stage x6_s4b_decide "x6_s0b_coverage" -- uv run $CLI decide --reason-file "$D/x6_s4_leak_diag.failed"
 [[ -f $D/x6_s4b_decide.done && ! -f $D/x6_s4_leak_diag.done ]] && echo "leakage diagnostic not computed: R stays primary (section 7.1), R_nocat is the sensitivity arm; see docs/results/x6_leak_diagnostic.md" >> "$NOTES"
 LIM=2 stage x6_s4c_commit_diag "x6_s4b_decide" -- "${COMMIT_DIAG[@]}"
 [[ -f $D/primary_receipts_block.txt ]] && echo "primary receipts block: $(cat "$D/primary_receipts_block.txt")" | tee -a "$LOG"
 
 # ======================= s5 / s6: receipts blocks R and R_nocat (train, val) =======================
-LIM=20 stage x6_s5_r_train "x6_s4c_commit_diag" -- uv run $CLI features --block R --split train
-LIM=20 stage x6_s5n_rn_train "x6_s4c_commit_diag" -- uv run $CLI features --block R_nocat --split train
-LIM=20 stage x6_s6_r_val "x6_s5_r_train" -- uv run $CLI features --block R --split val
-LIM=20 stage x6_s6n_rn_val "x6_s5n_rn_train" -- uv run $CLI features --block R_nocat --split val
+cstage x6_s5_r_train 20 "x6_s4c_commit_diag" -- uv run $CLI features --block R --split train
+cstage x6_s5n_rn_train 20 "x6_s4c_commit_diag" -- uv run $CLI features --block R_nocat --split train
+cstage x6_s6_r_val 20 "x6_s5_r_train" -- uv run $CLI features --block R --split val
+cstage x6_s6n_rn_val 20 "x6_s5n_rn_train" -- uv run $CLI features --block R_nocat --split val
 
 # ======================= s7: pseudo-sectors (k-means on the GPU, stored assignment), block S =======================
-GPU_STAGE=1 LIM=8 stage x6_s7_kmeans "x6_s0b_coverage" -- uv run $CLI kmeans
-LIM=20 stage x6_s7b_s_train "x6_s7_kmeans" -- uv run $CLI features --block S --split train
-LIM=20 stage x6_s7c_s_val "x6_s7b_s_train" -- uv run $CLI features --block S --split val
+gstage x6_s7_kmeans 8 "x6_s0b_coverage" -- uv run $CLI kmeans
+cstage x6_s7b_s_train 20 "x6_s7_kmeans" -- uv run $CLI features --block S --split train
+cstage x6_s7c_s_val 20 "x6_s7b_s_train" -- uv run $CLI features --block S --split val
 for s in x6_s0b_coverage x6_s1c_commit_e0a x6_s3_v_val x6_s3b_l_val x6_s4c_commit_diag x6_s6_r_val x6_s6n_rn_val x6_s7c_s_val; do [[ -f $D/$s.done ]] || { write_alert "stage $s failed or was skipped: dependent arms wait (independent arms continue)"; break; }; done
 
 # ======================= GPU: s8 reuse check, s9 tune, s10 final fits, s11 lattice, s12 val report =======================
@@ -139,19 +151,19 @@ gstage x6_s12_report_val 12 "x6_s10_run_e1" -- uv run $CLI report
 
 # ======================= s13: commit the val report (the test guard needs it committed), then the test =======================
 LIM=2 stage x6_s13_commit_val "x6_s12_report_val" -- "${COMMIT_VAL[@]}"
-LIM=20 stage x6_s14_v_test "x6_s13_commit_val" -- uv run $CLI features --block V --split test
-LIM=20 stage x6_s14b_l_test "x6_s13_commit_val" -- uv run $CLI features --block L --split test
-LIM=20 stage x6_s14c_r_test "x6_s13_commit_val x6_s6_r_val" -- uv run $CLI features --block R --split test
-LIM=20 stage x6_s14d_rn_test "x6_s13_commit_val x6_s6n_rn_val" -- uv run $CLI features --block R_nocat --split test
-LIM=20 stage x6_s14e_s_test "x6_s13_commit_val x6_s7c_s_val" -- uv run $CLI features --block S --split test
+cstage x6_s14_v_test 20 "x6_s13_commit_val" -- uv run $CLI features --block V --split test
+cstage x6_s14b_l_test 20 "x6_s13_commit_val" -- uv run $CLI features --block L --split test
+cstage x6_s14c_r_test 20 "x6_s13_commit_val x6_s6_r_val" -- uv run $CLI features --block R --split test
+cstage x6_s14d_rn_test 20 "x6_s13_commit_val x6_s6n_rn_val" -- uv run $CLI features --block R_nocat --split test
+cstage x6_s14e_s_test 20 "x6_s13_commit_val x6_s7c_s_val" -- uv run $CLI features --block S --split test
 NO_RETRY=1 gstage x6_s15_test_e1 20 "x6_s13_commit_val x6_s14_v_test x6_s14b_l_test x6_s10_run_e1" -- uv run $CLI test --group e1
 NO_RETRY=1 gstage x6_s15_test_ref 20 "x6_s13_commit_val x6_s10_run_ref" -- uv run $CLI test --group ref
 NO_RETRY=1 gstage x6_s15_test_rcpt 20 "x6_s13_commit_val x6_s14c_r_test x6_s14d_rn_test x6_s10_run_rcpt" -- uv run $CLI test --group rcpt
 NO_RETRY=1 gstage x6_s15_test_s 20 "x6_s13_commit_val x6_s14e_s_test x6_s10_run_s" -- uv run $CLI test --group s
-NO_RETRY=1 gstage x6_s15_test_top 20 "x6_s13_commit_val x6_s14_v_test x6_s14b_l_test x6_s14c_r_test x6_s10_run_top" -- uv run $CLI test --group top
+NO_RETRY=1 gstage x6_s15_test_top 20 "x6_s13_commit_val x6_s14_v_test x6_s14b_l_test x6_s14c_r_test x6_s14d_rn_test x6_s10_run_top" -- uv run $CLI test --group top
 NO_RETRY=1 gstage x6_s15_test_lattice 20 "x6_s15_test_top x6_s11_lattice" -- uv run $CLI test-lattice
-LIM=12 stage x6_s16_index_full "x6_s13_commit_val x6_s1_index" -- uv run $CLI index --scope full
-LIM=12 stage x6_s16b_e0b "x6_s16_index_full" -- uv run $CLI e0b
+cstage x6_s16_index_full 12 "x6_s13_commit_val x6_s1_index" -- uv run $CLI index --scope full
+cstage x6_s16b_e0b 12 "x6_s16_index_full" -- uv run $CLI e0b
 NO_RETRY=1 gstage x6_s17_test_report 12 "x6_s15_test_e1" -- uv run $CLI test-report
 
 # ======================= end =======================

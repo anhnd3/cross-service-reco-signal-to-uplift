@@ -66,10 +66,13 @@ def summarize_e0(rows: pl.DataFrame) -> dict:
             "lapsed_pos": int((y & lap).sum()), "rate_lapsed": rate(lap), "naive_inconsistent_rows": int(rows["_incons"].sum()) if "_incons" in rows.columns else None}
 
 
-def burn_in_counts(lay: D.Layout, scope: str) -> dict:
+def burn_in_counts(lay: D.Layout, scope: str, end_day: int | None = None) -> dict:
     """Users whose first event in the full history (history files plus Small files) is earlier than their first event in the Small files (the core ``first_event`` index), per domain and over the
-    three interaction domains. Descriptive: the size of the burn-in ambiguity."""
+    three interaction domains. Descriptive: the size of the burn-in ambiguity. ``end_day``: exclusive end of the scope; the core ``first_event`` index covers every Small day (up to 1308), so for
+    scope ``dev`` it is cut at ``end_day`` (a first event is a minimum, so the cut keeps exactly the users first seen before ``end_day``): E0a must not see users who first appear in the test days."""
     core = pl.read_parquet(D.index_path(lay.store, "first_event"), columns=["user_id", "first_ts"])
+    if end_day is not None:
+        core = core.filter(pl.col("first_ts") < end_day * DAY_US)
     out: dict = {"core_first_event_users": core.height, "per_domain": {}}
     hist_min = None
     for dom in D.INTERACTION:
@@ -100,7 +103,7 @@ def run_e0(lay: D.Layout, cfg, splits: dict[str, tuple[str, list[int]]], scope: 
                 flags_dir.mkdir(parents=True, exist_ok=True)
                 rows.select("user_id", "origin", "returning", "never", "lapsed").write_parquet(flags_dir / f"{name}_{oid}.parquet", compression="zstd")
     if with_burn_in:
-        res["burn_in"] = burn_in_counts(lay, scope)
+        res["burn_in"] = burn_in_counts(lay, scope, D.scope_end(scope, cfg.dev_end, cfg.t_end) if scope == "dev" else None)
     return res
 
 
