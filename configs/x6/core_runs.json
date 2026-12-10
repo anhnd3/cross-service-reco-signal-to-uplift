@@ -1,0 +1,5 @@
+{
+ "val": {"run": "20261129-140148_a1-ladder-s3_96808d5", "manifest_sha256": "b7603ea3af3519a628c1b4c1be39c22f2db86b318827998c2322e7fefede9535"},
+ "test": {"run": "20261203-144104_a1-ladder-s3_90717d3", "manifest_sha256": "1cf0a2860a3a7e5ce9387ff7309be82c7192e0073195bd2c08a0d93b52e39ae2"},
+ "note": "sha256 of manifest.json of the saved core LightGBM runs (val and test), checked at the start of E0b; only the manifests were hashed, no prediction was read"
+}

@@ -1,0 +1,30 @@
+{
+ "categories": [
+  "Automotive Accessories, Spare Parts, and Car Care Products",
+  "Children's Products and Childcare Items",
+  "Cleaning Supplies and Everyday Household Items",
+  "Construction and Renovation Materials, Tools, and Equipment",
+  "Cosmetics, Personal Care, and Health Maintenance Products",
+  "Electronic Devices and Gadgets",
+  "Fashion Accessories, Tech Add-ons, and Style Enhancements",
+  "Foodstuffs and Beverages",
+  "Footwear of All Types",
+  "Hobby, Creative, and Leisure Products",
+  "Home Improvement and Countryside Retreat Essentials",
+  "Home/Office Furniture and Interior Decor",
+  "Household Electrical Appliances",
+  "Miscellaneous Goods (Uncategorized)",
+  "Office Supplies and Educational Materials",
+  "Other",
+  "Outerwear, Casual Apparel, and Specialized Workwear",
+  "Personal and Intimate Care Products",
+  "Pet Supplies: Food, Accessories, and Grooming Products",
+  "Pharmaceuticals and Medical Supplies",
+  "Printed Media: Publications, Textbooks, and Fiction",
+  "Professional-Grade Tools and Industrial Equipment",
+  "Sports Equipment, Gear, and Outdoor Activity Accessories"
+ ],
+ "n": 23,
+ "sha256": "1bbe93fc58064884df760d3293836a173c0aebb19cfcac649659f49cfcfa6d62",
+ "rule": "sorted union of the non-null `category` levels of the Small retail and marketplace items.pq; category index = position in this list"
+}
