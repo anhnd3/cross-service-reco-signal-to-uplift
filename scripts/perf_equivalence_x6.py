@@ -88,12 +88,13 @@ def cmp_fit(root: Path, out: Path, oid: str, fs: str, seed: int, tol: float, exa
     r["booster_bytes_identical"] = a.read_bytes() == b.read_bytes()
     pa, pb = np.asarray(__import__("polars").read_parquet(x6.preds_path(sx, "val", fs, oid, seed))["logit"]), np.asarray(__import__("polars").read_parquet(x6.preds_path(out, "val", fs, oid, seed))["logit"])
     r["preds_identical"], r["max_abs_logit_diff"] = bool(len(pa) == len(pb) and np.array_equal(pa, pb)), float(np.max(np.abs(pa - pb))) if len(pa) == len(pb) else float("inf")
+    r["pred_corr"] = float(np.corrcoef(pa, pb)[0, 1]) if len(pa) == len(pb) and np.std(pa) > 0 and np.std(pb) > 0 else float("nan")
     ra, rb = json.loads((sx / "runs" / f"{fs}_{oid}_s{seed}.json").read_text()), json.loads((out / "runs" / f"{fs}_{oid}_s{seed}.json").read_text())
     r["best_round"] = [ra["best_round"], rb["best_round"]]
     r["ap_val"] = [ra["ap_val"], rb["ap_val"]]
     r["inner_val_ap"] = [ra["inner_val_ap"], rb["inner_val_ap"]]
     r["fit_s"], r["refit_s"], r["score_s"] = [ra["fit_s"], rb["fit_s"]], [ra["refit_s"], rb["refit_s"]], [ra["score_s"], rb["score_s"]]
-    r["ok"] = bool(ra["best_round"] == rb["best_round"] and r["max_abs_logit_diff"] <= tol and abs(ra["ap_val"] - rb["ap_val"]) <= tol and (not exact or (r["booster_bytes_identical"] and r["preds_identical"])))
+    r["ok"] = bool(ra["best_round"] == rb["best_round"] and r["max_abs_logit_diff"] <= tol and abs(ra["ap_val"] - rb["ap_val"]) <= tol and r["pred_corr"] >= 0.99999 and (not exact or (r["booster_bytes_identical"] and r["preds_identical"])))
     return r
 
 
@@ -104,7 +105,7 @@ def main() -> int:
     ap.add_argument("--studies", default="A1/q2,B1/q2l", help="X6 studies to re-tune (outcome/feature set); '' = none")
     ap.add_argument("--fits", default="A1/q2,B1/q2l", help="cells to re-fit (outcome/feature set); '' = none")
     ap.add_argument("--seeds", default="17,23,42")
-    ap.add_argument("--lattice", default="", help="outcome of the lattice check, e.g. A1 ('' = none; loads the 400-column top table)")
+    ap.add_argument("--lattice", default="", help="outcome(s) of the lattice check, e.g. A1 or A1,B1 ('' = none; the parallel variant runs one worker per outcome; loads the 400-column top table)")
     ap.add_argument("--masks", default="0,5,31")
     ap.add_argument("--variants", default=",".join(VARIANTS))
     ap.add_argument("--workers", type=int, default=2, help="workers of the _par variant (2 to 4)")
@@ -151,20 +152,22 @@ def main() -> int:
             report["ok"] &= all(c["ok"] for c in cmp.values())
         if fits:
             t0 = time.perf_counter()
-            for o, f in fits:
-                x6.run_x6(env, saved_params, out, outcomes=(o,), fsets=(f,), seeds=seeds, tier_train="S2", tier_eval="S3", log=LOG, workers=workers if len(fits) > 1 else 1, fast=v["fast"])
+            f_outs, f_sets = tuple(dict.fromkeys(o for o, _ in fits)), tuple(dict.fromkeys(f for _, f in fits))
+            assert sorted(fits) == sorted((o, f) for o in f_outs for f in f_sets), "--fits must be the full product outcomes x feature sets (one run_x6 call, so that the cells can run in parallel)"
+            x6.run_x6(env, saved_params, out, outcomes=f_outs, fsets=f_sets, seeds=seeds, tier_train="S2", tier_eval="S3", log=LOG, workers=workers, fast=v["fast"])
             wall = time.perf_counter() - t0
             cmp = [cmp_fit(root, out, o, f, s, tol, exact) for o, f in fits for s in seeds]
             rv["fits"] = {"wall_s": round(wall, 1), "vs_saved_x6": cmp}
             report["ok"] &= all(c["ok"] for c in cmp)
         if a.lattice:
             masks = [int(m) for m in a.masks.split(",")]
+            louts = tuple(o for o in a.lattice.split(",") if o)
             t0 = time.perf_counter()
-            x6.run_lattice(env, saved_params, out, outcomes=(a.lattice,), masks=masks, tier_train="S2", tier_eval="S3", log=LOG, workers=1, fast=v["fast"])
+            x6.run_lattice(env, saved_params, out, outcomes=louts, masks=masks, tier_train="S2", tier_eval="S3", log=LOG, workers=workers, fast=v["fast"])
             wall = time.perf_counter() - t0
             from csr.modules.adoption import x6_arms as A
 
-            cmp = [cmp_fit(root, out, a.lattice, A.lattice_name(m), 17, tol, exact) for m in masks]
+            cmp = [cmp_fit(root, out, o, A.lattice_name(m), 17, tol, exact) for o in louts for m in masks]
             rv["lattice"] = {"wall_s": round(wall, 1), "vs_saved_x6": cmp}
             report["ok"] &= all(c["ok"] for c in cmp)
         report["variants"][name] = rv
