@@ -17,6 +17,8 @@ import torch
 
 from csr.core.eval.gpuboot import gpu_macro_ap, require_cuda
 from csr.core.models import lgbm
+from csr.modules.adoption import perf_sched
+from csr.modules.adoption import perf_xgb as PX
 from csr.modules.adoption import x6_arms as A
 from csr.modules.adoption.experiments import x4
 from csr.modules.adoption.experiments.track_m import torch_info
@@ -119,13 +121,46 @@ def gpu_hours_spent(out: Path, params_json: Path) -> float:
     return round(t + r, 4)
 
 
+def _tune_one(env: A.Env, oid: str, fs: str, tier: str, x4_params: Path, x5_params: Path, p_fs: str, max_trials: int, cap_h: float, log, fast: bool | None = None) -> dict:
+    """One Optuna study (loads the train table, runs the study, returns the study dict). The body of the sequential loop of ``tune_x6`` and of a worker job."""
+    key = f"{oid}/{fs}"
+    d = XArmData(env, oid, fs, tier, "S3", x4.NEG_W, 17, "val", load_train=True)
+    L = x4.XGBLearner(d, fast=fast)
+    probe, src = trial0(oid, fs, x4_params, x5_params, p_fs)
+
+    def objective(p, d=d, L=L):
+        f = L.fit_inner(d, p, 17)
+        return f["best_ap"], {"best": f["best"], "fit_s": round(f["train_s"], 1), **({"timing": f["timing"]} if f.get("fast") or PX.timing_enabled() else {})}
+
+    with x4.Mon() as mon:
+        st = x4.tune_study(f"x6 {key}", x4.XGB_SPACE, probe, objective, 17, max_trials, cap_h, log)
+    st["trial0_source"], st["device"], st["monitor"], st["n_columns"] = src, torch_info()["device"], mon.summary(), len(d.cols)
+    L.close()
+    return st
+
+
+def _tune_study_job(env: A.Env, oid: str, fs: str, tier: str, x4_params: Path, x5_params: Path, p_fs: str, max_trials: int, cap_h: float, fast: bool | None) -> dict:
+    """Worker job: one study in its own process (own CUDA context)."""
+    require_cuda()
+    st = _tune_one(env, oid, fs, tier, x4_params, x5_params, p_fs, max_trials, cap_h, x4.say, fast)
+    torch.cuda.empty_cache()
+    return {"key": f"{oid}/{fs}", "study": st}
+
+
 def tune_x6(env: A.Env, studies: list[tuple[str, str]], out_json: Path, max_trials: int = x4.MAX_TRIALS, cap_h: float = x4.CAP_GPU_H, tier: str = "S2", x4_params: Path = X4_PARAMS,
-            x5_params: Path = X5_PARAMS, p_fs: str = "q5p", total_cap_h: float = TOTAL_CAP_H, log=x4.say) -> dict:
-    """One Optuna study per (outcome, feature set); restartable. Stops (error) when the total GPU-hour cap would be exceeded."""
+            x5_params: Path = X5_PARAMS, p_fs: str = "q5p", total_cap_h: float = TOTAL_CAP_H, log=x4.say, *, workers: int | None = None, fast: bool | None = None) -> dict:
+    """One Optuna study per (outcome, feature set); restartable. Stops (error) when the total GPU-hour cap would be exceeded.
+
+    ``fast`` (``CSR_XGB_FAST``) switches the fit to the fast path; ``workers`` > 1 (``CSR_XGB_WORKERS``) runs different studies in that many worker processes (never the trials of one study),
+    results merged in the order of ``studies`` so the output file has the sequential layout. The total GPU-hour cap is checked before each study starts (running studies are not yet counted).
+    """
     require_cuda()
     split_guard("val")
     res = json.loads(out_json.read_text()) if out_json.exists() else {"arm": "xgb", "protocol": "TPE seed 17; objective macro AP of inner-val {1213,1220}; trial 0 = matching X4 / X5 tuned configuration", "studies": {}, **torch_info()}
     out = out_json.parent.parent
+    n = PX.n_workers(workers)
+    if n > 1:
+        return _tune_x6_parallel(env, studies, out_json, res, out, n, max_trials, cap_h, tier, x4_params, x5_params, p_fs, total_cap_h, log, fast)
     for oid, fs in studies:
         key = f"{oid}/{fs}"
         if key in res["studies"]:
@@ -134,35 +169,79 @@ def tune_x6(env: A.Env, studies: list[tuple[str, str]], out_json: Path, max_tria
         spent = gpu_hours_spent(out, out_json)
         if spent >= total_cap_h:
             raise RuntimeError(f"x6 total GPU cap of {total_cap_h} GPU-h reached ({spent} spent) before study {key}: stopped, record in Deviations")
-        d = XArmData(env, oid, fs, tier, "S3", x4.NEG_W, 17, "val", load_train=True)
-        L = x4.XGBLearner(d)
-        probe, src = trial0(oid, fs, x4_params, x5_params, p_fs)
-
-        def objective(p, d=d, L=L):
-            f = L.fit_inner(d, p, 17)
-            return f["best_ap"], {"best": f["best"], "fit_s": round(f["train_s"], 1)}
-
-        with x4.Mon() as mon:
-            st = x4.tune_study(f"x6 {key}", x4.XGB_SPACE, probe, objective, 17, max_trials, cap_h, log)
-        st["trial0_source"], st["device"], st["monitor"], st["n_columns"] = src, torch_info()["device"], mon.summary(), len(d.cols)
+        st = _tune_one(env, oid, fs, tier, x4_params, x5_params, p_fs, max_trials, cap_h, log, fast)
         res["studies"][key] = st
         out_json.parent.mkdir(parents=True, exist_ok=True)
         out_json.write_text(json.dumps(res, indent=1, default=float))
-        del d, L
         torch.cuda.empty_cache()
     res["gpu_hours_total"] = round(sum(s["gpu_hours"] for s in res["studies"].values()), 4)
     out_json.write_text(json.dumps(res, indent=1, default=float))
     return res
 
 
+def _tune_x6_parallel(env, studies, out_json, res, out, n, max_trials, cap_h, tier, x4_params, x5_params, p_fs, total_cap_h, log, fast) -> dict:
+    todo = []
+    for oid, fs in studies:
+        if f"{oid}/{fs}" in res["studies"]:
+            log(f"x6 {oid}/{fs}: study already done, skipped")
+        else:
+            todo.append((oid, fs))
+    if not todo:
+        res["gpu_hours_total"] = round(sum(s["gpu_hours"] for s in res["studies"].values()), 4)
+        out_json.write_text(json.dumps(res, indent=1, default=float))
+        return res
+    order = {f"{o}/{f}": i for i, (o, f) in enumerate(studies)}
+    new: set[str] = set()
+
+    def merge(key: str, val: dict) -> None:  # canonical layout: the studies that were already there, then the new ones in the order of ``studies``
+        res["studies"][val["key"]] = val["study"]
+        new.add(val["key"])
+        old = {k: v for k, v in res["studies"].items() if k not in new}
+        res["studies"] = {**old, **{k: res["studies"][k] for k in sorted(new, key=order.get)}}
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        out_json.write_text(json.dumps(res, indent=1, default=float))
+
+    def gate(job: perf_sched.Job) -> None:
+        spent = gpu_hours_spent(out, out_json)
+        if spent >= total_cap_h:
+            raise RuntimeError(f"x6 total GPU cap of {total_cap_h} GPU-h reached ({spent} spent) before study {job.key}: stopped, record in Deviations")
+
+    jobs = [perf_sched.Job(f"{o}/{f}", f"{__name__}:_tune_study_job", dict(env=env, oid=o, fs=f, tier=tier, x4_params=x4_params, x5_params=x5_params, p_fs=p_fs, max_trials=max_trials, cap_h=cap_h, fast=fast))
+            for o, f in todo]
+    try:
+        perf_sched.run_jobs(jobs, n, on_result=merge, gate=gate, log=log)
+    finally:
+        res["gpu_hours_total"] = round(sum(s["gpu_hours"] for s in res["studies"].values()), 4)
+        out_json.write_text(json.dumps(res, indent=1, default=float))
+    return res
+
+
 # ------------------------------------------------------------------------------------------------ final fits (val) and test scoring
-def fit_arm(d: XArmData, p: dict, seed: int, idx: np.ndarray | None = None) -> tuple[object, dict]:
-    """Early stopping on inner-val (macro AP), then the refit on all train origins for the chosen rounds. ``idx``: a column subset (lattice nodes)."""
-    sub = (lambda a: a) if idx is None else (lambda a: a[:, idx])
-    f = x4.xgb_fit_es(sub(d.x[d.it]), d.y[d.it], sub(d.x[d.iv]), d.y[d.iv], d.org[d.iv], p, seed)
+def fit_arm(d: XArmData, p: dict, seed: int, idx: np.ndarray | None = None, fast: bool | None = None) -> tuple[object, dict]:
+    """Early stopping on inner-val (macro AP), then the refit on all train origins for the chosen rounds. ``idx``: a column subset (lattice nodes).
+
+    Fast path (``fast`` / ``CSR_XGB_FAST``): the columns are sliced once per node (``d.x[:, idx]``) and the rows then taken from that narrow matrix, instead of copying the full-width rows of
+    each of the three row sets first; the values are the same, so is the fit. The per-fit timing is added to the returned info.
+    """
+    fast_on = PX.fast_enabled(fast)
+    if fast_on and idx is not None:
+        xn = np.ascontiguousarray(d.x[:, idx])
+        xs = {k: (lambda rows=rows: xn[rows]) for k, rows in (("it", d.it), ("iv", d.iv), ("keep", d.keep))}
+    elif fast_on:
+        xs = {k: (lambda rows=rows: d.x[rows]) for k, rows in (("it", d.it), ("iv", d.iv), ("keep", d.keep))}
+    else:
+        sub = (lambda a: a) if idx is None else (lambda a: a[:, idx])
+        xs = {k: (lambda rows=rows: sub(d.x[rows])) for k, rows in (("it", d.it), ("iv", d.iv), ("keep", d.keep))}
+    if fast_on:
+        f = x4.xgb_fit_es(xs["it"], d.y[d.it], xs["iv"], d.y[d.iv], d.org[d.iv], p, seed, fast=True)
+    else:
+        f = x4.xgb_fit_es(xs["it"](), d.y[d.it], xs["iv"](), d.y[d.iv], d.org[d.iv], p, seed, fast=False)
     t0 = time.perf_counter()
-    m = x4.xgb_refit(sub(d.x[d.keep]), d.y[d.keep], f["best_round"], p, seed)
-    return m, {"best_round": f["best_round"], "inner_val_ap": float(f["best_ap"]), "fit_s": round(f["train_s"], 1), "refit_s": round(time.perf_counter() - t0, 1), "n_train_rows": len(d.keep)}
+    m = x4.xgb_refit(xs["keep"](), d.y[d.keep], f["best_round"], p, seed)
+    info = {"best_round": f["best_round"], "inner_val_ap": float(f["best_ap"]), "fit_s": round(f["train_s"], 1), "refit_s": round(time.perf_counter() - t0, 1), "n_train_rows": len(d.keep)}
+    if fast_on or PX.timing_enabled():
+        info["timing"] = f["timing"]
+    return m, info
 
 
 def save_columns(out: Path, fs: str, oid: str, cols: list[str]) -> None:
@@ -171,47 +250,71 @@ def save_columns(out: Path, fs: str, oid: str, cols: list[str]) -> None:
     p.write_text(json.dumps({"fs": fs, "outcome": oid, "n": len(cols), "sha256": A.sha_cols(cols), "columns": cols}))
 
 
-def run_x6(env: A.Env, params_json: Path, out: Path, outcomes=OUTCOMES, fsets=A.TUNED, seeds=SEEDS, tier_train: str = "S2", tier_eval: str = "S3", log=x4.say) -> list[dict]:
-    """Val: per (outcome, feature set, seed): fit on inner-train (early stopping on inner-val), refit on all train origins, save the booster, then score the S3 val rows."""
+def _run_cell(env: A.Env, p: dict, out: Path, oid: str, fs: str, seeds, tier_train: str, tier_eval: str, log, fast: bool | None = None, concurrent: bool = False) -> list[dict]:
+    """One (outcome, feature set) cell: fit on inner-train per seed, refit, save the booster, score the S3 val rows once, write the predictions and run records. Body of the sequential loop
+    of ``run_x6`` and of a worker job (``concurrent`` is recorded in the run files)."""
+    d17 = XArmData(env, oid, fs, tier_train, tier_eval, x4.NEG_W, 17, "val")
+    save_columns(out, fs, oid, d17.cols)
+    models, info, results = {}, {}, []
+    with x4.Mon() as mon:
+        for seed in seeds:
+            d = d17 if seed == 17 else XArmData(env, oid, fs, tier_train, tier_eval, x4.NEG_W, seed, "val")
+            m, info[seed] = fit_arm(d, p, seed, None, fast)
+            mp = model_path(out, fs, oid, seed)
+            mp.parent.mkdir(parents=True, exist_ok=True)
+            m.save_model(str(mp))
+            models[seed] = (m, None)
+            info[seed]["n_columns"] = len(d.cols)
+            if d is not d17:
+                del d
+        t0 = time.perf_counter()
+        meta, lg = score_models(d17, models)
+        t_score = time.perf_counter() - t0
+    for seed in seeds:
+        assert np.isfinite(lg[seed]).all(), f"x6 {oid} {fs} seed {seed}: non-finite scores"
+        write_preds(preds_path(out, "val", fs, oid, seed), meta, lg[seed])
+        r = {"arm": "xgb", "outcome": oid, "fs": fs, "seed": seed, "params": p, **info[seed], "n_eval_rows": meta.height, "score_s": round(t_score, 1),
+             "ap_val": float(gpu_macro_ap(meta["y"].to_numpy(), lg[seed], meta["origin"].to_numpy())), "gpu_hours": round((info[seed]["fit_s"] + info[seed]["refit_s"]) / 3600, 4),
+             **mon.summary(), "device": torch_info()["device"], "concurrent": concurrent}
+        (out / "runs").mkdir(parents=True, exist_ok=True)
+        (out / "runs" / f"{fs}_{oid}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
+        results.append(r)
+    log(f"x6 {oid} {fs}: done, {len(seeds)} seeds, score {t_score:.0f} s, {len(d17.cols)} columns")
+    del d17, models
+    torch.cuda.empty_cache()
+    return results
+
+
+def _run_cell_job(env: A.Env, p: dict, out: Path, oid: str, fs: str, seeds, tier_train: str, tier_eval: str, fast: bool | None) -> list[dict]:
+    require_cuda()
+    return _run_cell(env, p, out, oid, fs, seeds, tier_train, tier_eval, x4.say, fast, True)
+
+
+def run_x6(env: A.Env, params_json: Path, out: Path, outcomes=OUTCOMES, fsets=A.TUNED, seeds=SEEDS, tier_train: str = "S2", tier_eval: str = "S3", log=x4.say, *, workers: int | None = None,
+           fast: bool | None = None) -> list[dict]:
+    """Val: per (outcome, feature set, seed): fit on inner-train (early stopping on inner-val), refit on all train origins, save the booster, then score the S3 val rows.
+
+    ``workers`` > 1 (``CSR_XGB_WORKERS``): the cells run in that many worker processes (each cell, with its three seeds and its scoring, is one job and writes its own files, which are the
+    same files as in the sequential run; ``concurrent`` is true in the run records). The returned list is in the sequential order."""
     require_cuda()
     split_guard("val")
     studies = json.loads(params_json.read_text())["studies"]
     results = []
+    todo = []
     for oid in outcomes:
         for fs in fsets:
             if all(preds_path(out, "val", fs, oid, s).exists() and model_path(out, fs, oid, s).exists() for s in seeds):
                 log(f"x6 {oid} {fs}: already done, skipped")
                 continue
-            p = studies[f"{oid}/{fs}"]["best_params"]
-            d17 = XArmData(env, oid, fs, tier_train, tier_eval, x4.NEG_W, 17, "val")
-            save_columns(out, fs, oid, d17.cols)
-            models, info = {}, {}
-            with x4.Mon() as mon:
-                for seed in seeds:
-                    d = d17 if seed == 17 else XArmData(env, oid, fs, tier_train, tier_eval, x4.NEG_W, seed, "val")
-                    m, info[seed] = fit_arm(d, p, seed)
-                    mp = model_path(out, fs, oid, seed)
-                    mp.parent.mkdir(parents=True, exist_ok=True)
-                    m.save_model(str(mp))
-                    models[seed] = (m, None)
-                    info[seed]["n_columns"] = len(d.cols)
-                    if d is not d17:
-                        del d
-                t0 = time.perf_counter()
-                meta, lg = score_models(d17, models)
-                t_score = time.perf_counter() - t0
-            for seed in seeds:
-                assert np.isfinite(lg[seed]).all(), f"x6 {oid} {fs} seed {seed}: non-finite scores"
-                write_preds(preds_path(out, "val", fs, oid, seed), meta, lg[seed])
-                r = {"arm": "xgb", "outcome": oid, "fs": fs, "seed": seed, "params": p, **info[seed], "n_eval_rows": meta.height, "score_s": round(t_score, 1),
-                     "ap_val": float(gpu_macro_ap(meta["y"].to_numpy(), lg[seed], meta["origin"].to_numpy())), "gpu_hours": round((info[seed]["fit_s"] + info[seed]["refit_s"]) / 3600, 4),
-                     **mon.summary(), "device": torch_info()["device"], "concurrent": False}
-                (out / "runs").mkdir(parents=True, exist_ok=True)
-                (out / "runs" / f"{fs}_{oid}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
-                results.append(r)
-            log(f"x6 {oid} {fs}: done, {len(seeds)} seeds, score {t_score:.0f} s, {len(d17.cols)} columns")
-            del d17, models
-            torch.cuda.empty_cache()
+            todo.append((oid, fs))
+    n = PX.n_workers(workers)
+    if n > 1 and todo:
+        jobs = [perf_sched.Job(f"{o}/{f}", f"{__name__}:_run_cell_job", dict(env=env, p=studies[f"{o}/{f}"]["best_params"], out=out, oid=o, fs=f, seeds=tuple(seeds), tier_train=tier_train,
+                                                                                tier_eval=tier_eval, fast=fast)) for o, f in todo]
+        done = perf_sched.run_jobs(jobs, n, log=log)
+        return [r for j in jobs for r in done[j.key]]
+    for oid, fs in todo:
+        results += _run_cell(env, studies[f"{oid}/{fs}"]["best_params"], out, oid, fs, seeds, tier_train, tier_eval, log, fast, False)
     return results
 
 
@@ -244,44 +347,68 @@ def run_test(env: A.Env, out: Path, outcomes=OUTCOMES, fsets=A.TUNED, seeds=SEED
 
 
 # ------------------------------------------------------------------------------------------------ the lattice (E4)
-def run_lattice(env: A.Env, params_json: Path, out: Path, outcomes=OUTCOMES, masks=range(32), seed: int = 17, tier_train: str = "S2", tier_eval: str = "S3", log=x4.say) -> list[dict]:
-    """Val: 32 subsets per outcome with the tuned configuration of the top arm (rounds per subset from inner-val, refit on all train origins); boosters and val scores saved."""
+def _lattice_outcome(env: A.Env, p: dict, out: Path, oid: str, todo: list[int], seed: int, tier_train: str, tier_eval: str, log, fast: bool | None = None) -> list[dict]:
+    """The lattice nodes ``todo`` of one outcome: the train / inner-val / val matrices of the top arm are loaded once, the columns of each node are sliced from them (see ``fit_arm``), the nodes
+    are fitted one after the other, then scored together in one pass over the val rows."""
+    tdom = env.cfg.outcomes[oid].domain
+    d = XArmData(env, oid, "top", tier_train, tier_eval, x4.NEG_W, seed, "val")
+    idxs = {m: np.array(A.lattice_columns(d.cols, tdom, m)) for m in range(32)}
+    models, info, results = {}, {}, []
+    with x4.Mon() as mon:
+        for m in todo:
+            mod, info[m] = fit_arm(d, p, seed, idxs[m], fast)
+            mp = model_path(out, A.lattice_name(m), oid, seed)
+            mp.parent.mkdir(parents=True, exist_ok=True)
+            mod.save_model(str(mp))
+            models[m] = (mod, idxs[m])
+            info[m]["n_columns"] = len(idxs[m])
+        t0 = time.perf_counter()
+        meta, lg = score_models(d, models)
+        t_score = time.perf_counter() - t0
+    for m in todo:
+        assert np.isfinite(lg[m]).all(), f"x6 lattice {oid} node {m}: non-finite scores"
+        write_preds(preds_path(out, "val", A.lattice_name(m), oid, seed), meta, lg[m])
+        r = {"arm": "xgb", "outcome": oid, "fs": A.lattice_name(m), "mask": m, "seed": seed, "params_of": f"{oid}/top", **info[m], "n_eval_rows": meta.height, "score_s": round(t_score, 1),
+             "ap_val": float(gpu_macro_ap(meta["y"].to_numpy(), lg[m], meta["origin"].to_numpy())), "gpu_hours": round((info[m]["fit_s"] + info[m]["refit_s"]) / 3600, 4), **mon.summary(), "device": torch_info()["device"]}
+        (out / "runs").mkdir(parents=True, exist_ok=True)
+        (out / "runs" / f"{A.lattice_name(m)}_{oid}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
+        results.append(r)
+    log(f"x6 lattice {oid}: {len(todo)} subsets done, score {t_score:.0f} s")
+    del d, models
+    torch.cuda.empty_cache()
+    return results
+
+
+def _lattice_outcome_job(env: A.Env, p: dict, out: Path, oid: str, todo: list[int], seed: int, tier_train: str, tier_eval: str, fast: bool | None) -> list[dict]:
+    require_cuda()
+    return _lattice_outcome(env, p, out, oid, todo, seed, tier_train, tier_eval, x4.say, fast)
+
+
+def run_lattice(env: A.Env, params_json: Path, out: Path, outcomes=OUTCOMES, masks=range(32), seed: int = 17, tier_train: str = "S2", tier_eval: str = "S3", log=x4.say, *, workers: int | None = None,
+                fast: bool | None = None) -> list[dict]:
+    """Val: 32 subsets per outcome with the tuned configuration of the top arm (rounds per subset from inner-val, refit on all train origins); boosters and val scores saved.
+
+    ``workers`` > 1 (``CSR_XGB_WORKERS``): one worker process per outcome (each loads the top-arm matrices once and fits its subsets sequentially, its scoring pass included); the run records
+    and prediction files are the sequential ones."""
     require_cuda()
     split_guard("val")
     studies = json.loads(params_json.read_text())["studies"]
     results = []
+    todos = {}
     for oid in outcomes:
         todo = [m for m in masks if not (preds_path(out, "val", A.lattice_name(m), oid, seed).exists() and model_path(out, A.lattice_name(m), oid, seed).exists())]
         if not todo:
             log(f"x6 lattice {oid}: already done, skipped")
             continue
-        p = studies[f"{oid}/top"]["best_params"]
-        tdom = env.cfg.outcomes[oid].domain
-        d = XArmData(env, oid, "top", tier_train, tier_eval, x4.NEG_W, seed, "val")
-        idxs = {m: np.array(A.lattice_columns(d.cols, tdom, m)) for m in range(32)}
-        models, info = {}, {}
-        with x4.Mon() as mon:
-            for m in todo:
-                mod, info[m] = fit_arm(d, p, seed, idxs[m])
-                mp = model_path(out, A.lattice_name(m), oid, seed)
-                mp.parent.mkdir(parents=True, exist_ok=True)
-                mod.save_model(str(mp))
-                models[m] = (mod, idxs[m])
-                info[m]["n_columns"] = len(idxs[m])
-            t0 = time.perf_counter()
-            meta, lg = score_models(d, models)
-            t_score = time.perf_counter() - t0
-        for m in todo:
-            assert np.isfinite(lg[m]).all(), f"x6 lattice {oid} node {m}: non-finite scores"
-            write_preds(preds_path(out, "val", A.lattice_name(m), oid, seed), meta, lg[m])
-            r = {"arm": "xgb", "outcome": oid, "fs": A.lattice_name(m), "mask": m, "seed": seed, "params_of": f"{oid}/top", **info[m], "n_eval_rows": meta.height, "score_s": round(t_score, 1),
-                 "ap_val": float(gpu_macro_ap(meta["y"].to_numpy(), lg[m], meta["origin"].to_numpy())), "gpu_hours": round((info[m]["fit_s"] + info[m]["refit_s"]) / 3600, 4), **mon.summary(), "device": torch_info()["device"]}
-            (out / "runs").mkdir(parents=True, exist_ok=True)
-            (out / "runs" / f"{A.lattice_name(m)}_{oid}_s{seed}.json").write_text(json.dumps(r, indent=1, default=float))
-            results.append(r)
-        log(f"x6 lattice {oid}: {len(todo)} subsets done, score {t_score:.0f} s")
-        del d, models
-        torch.cuda.empty_cache()
+        todos[oid] = todo
+    n = PX.n_workers(workers)
+    if n > 1 and todos:
+        jobs = [perf_sched.Job(oid, f"{__name__}:_lattice_outcome_job", dict(env=env, p=studies[f"{oid}/top"]["best_params"], out=out, oid=oid, todo=todo, seed=seed, tier_train=tier_train,
+                                                                              tier_eval=tier_eval, fast=fast)) for oid, todo in todos.items()]
+        done = perf_sched.run_jobs(jobs, n, log=log)
+        return [r for j in jobs for r in done[j.key]]
+    for oid, todo in todos.items():
+        results += _lattice_outcome(env, studies[f"{oid}/top"]["best_params"], out, oid, todo, seed, tier_train, tier_eval, log, fast)
     return results
 
 

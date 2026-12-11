@@ -19,6 +19,7 @@ import torch
 
 from csr.core.eval.gpuboot import gpu_macro_ap, require_cuda
 from csr.core.models import lgbm
+from csr.modules.adoption import perf_xgb as P
 from csr.modules.adoption.config_a1 import A1Config
 from csr.modules.adoption.experiments import x4
 from csr.modules.adoption.experiments.track_m import torch_info
@@ -114,7 +115,7 @@ def tune_x5(store: Store, cfg: A1Config, studies: list[tuple[str, str]], out_jso
 
         def objective(p, d=d, L=L):
             f = L.fit_inner(d, p, 17)
-            return f["best_ap"], {"best": f["best"], "fit_s": round(f["train_s"], 1)}
+            return f["best_ap"], {"best": f["best"], "fit_s": round(f["train_s"], 1), **({"timing": f["timing"]} if f.get("fast") or P.timing_enabled() else {})}
 
         with x4.Mon() as mon:
             st = x4.tune_study(f"x5 {key}", x4.XGB_SPACE, probe, objective, 17, max_trials, cap_h, log)
@@ -122,6 +123,7 @@ def tune_x5(store: Store, cfg: A1Config, studies: list[tuple[str, str]], out_jso
         res["studies"][key] = st
         out_json.parent.mkdir(parents=True, exist_ok=True)
         out_json.write_text(json.dumps(res, indent=1, default=float))
+        L.close()
         del d, L
         torch.cuda.empty_cache()
     res["gpu_hours_total"] = round(sum(s["gpu_hours"] for s in res["studies"].values()), 4)

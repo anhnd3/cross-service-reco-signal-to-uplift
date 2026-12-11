@@ -48,6 +48,30 @@ def _stage(name: str, t0: float, **extra) -> None:
                                                            "time": time.strftime("%F %T"), **extra}, indent=1))
 
 
+def _perf_opts(fast: bool, workers: int) -> None:
+    """``--fast`` / ``--workers N`` set the environment switches of ``csr.modules.adoption.perf_xgb`` (also read by the worker processes). Nothing set = the old code path."""
+    import os
+
+    if fast:
+        os.environ["CSR_XGB_FAST"] = "1"
+    if workers:
+        os.environ["CSR_XGB_WORKERS"] = str(workers)
+
+
+def _perf_extra(timings=None, studies=None, keys=None) -> dict:
+    """Stage-JSON block of the speed-up switches and the summed per-fit timing (data build / train / eval); empty on the default path."""
+    from csr.modules.adoption import perf_xgb as PX
+
+    if not (PX.timing_enabled() or PX.n_workers() > 1):
+        return {}
+    t = PX.summarize_studies(studies, keys) if studies is not None else PX.summarize(timings or [])
+    return {"perf": {**PX.config_summary(), "timing_sum": t}}
+
+
+FAST_OPT = typer.Option(False, "--fast", help="Fast XGBoost path (DMatrix cache, incremental inner-val margins, per-trial timing); sets CSR_XGB_FAST=1")
+WORKERS_OPT = typer.Option(0, "--workers", help="Worker processes for independent studies / cells / lattice outcomes (2 or 3; 0 = CSR_XGB_WORKERS or sequential); sets CSR_XGB_WORKERS")
+
+
 def _refuse(fn, *a, **k):
     try:
         return fn(*a, **k)
@@ -331,35 +355,37 @@ def check_reuse() -> None:
 
 
 @app.command("tune")
-def tune(group: str = "all", max_trials: int = 50, cap_h: float = 0.5) -> None:
+def tune(group: str = "all", max_trials: int = 50, cap_h: float = 0.5, fast: bool = FAST_OPT, workers: int = WORKERS_OPT) -> None:
     """Optuna studies for the arms of a group (e1: q2, q2l, q5l; ref: q5, q5p only if the X5 reuse failed; rcpt: q5pr, q5prs; s: q5ps; top). Trial 0 as in section 10."""
     from csr.modules.adoption.experiments import x6
     from csr.modules.adoption.x6_guards import X5_BLOCKS, x5_primary
 
     split_g("val")
+    _perf_opts(fast, workers)
     names = arms_of(group)
     env = make_env(receipts=any(a in ("q5pr", "q5prs", "top") for a in names))
     t0 = time.perf_counter()
     res = x6.tune_x6(env, [(o, a) for a in names for o in x6.OUTCOMES], X6_PARAMS, max_trials, cap_h, "S2", X4_PARAMS, X5_PARAMS, X5_BLOCKS[x5_primary()], log=typer.echo)
     typer.echo(json.dumps({"gpu_hours_total": res["gpu_hours_total"], "n_done": {k: v["n_done"] for k, v in res["studies"].items()}}))
-    _stage(f"tune_{group}", t0)
+    _stage(f"tune_{group}", t0, **_perf_extra(studies=res["studies"], keys=[f"{o}/{a}" for a in names for o in x6.OUTCOMES]))
 
 
 @app.command("run")
-def run(group: str = "all", seeds: str = "17,23,42") -> None:
+def run(group: str = "all", seeds: str = "17,23,42", fast: bool = FAST_OPT, workers: int = WORKERS_OPT) -> None:
     """Final fits (seeds 17, 23, 42) of the arms of a group, boosters saved, S3 val scores."""
     from csr.modules.adoption.experiments import x6
 
     split_g("val")
+    _perf_opts(fast, workers)
     names = arms_of(group)
     env = make_env(receipts=any(a in ("q5pr", "q5prs", "top") for a in names))
     t0 = time.perf_counter()
-    x6.run_x6(env, X6_PARAMS, X6_DIR, fsets=tuple(names), seeds=tuple(int(x) for x in seeds.split(",")), log=typer.echo)
-    _stage(f"run_{group}", t0)
+    rs = x6.run_x6(env, X6_PARAMS, X6_DIR, fsets=tuple(names), seeds=tuple(int(x) for x in seeds.split(",")), log=typer.echo)
+    _stage(f"run_{group}", t0, **_perf_extra(timings=[r.get("timing") for r in rs]))
 
 
 @app.command("lattice")
-def lattice() -> None:
+def lattice(fast: bool = FAST_OPT, workers: int = WORKERS_OPT) -> None:
     """E4: 32 subsets x 3 targets with the tuned configuration of the top arm (registry check first), boosters and val scores saved."""
     from csr.modules.adoption.experiments import x6
 
@@ -367,10 +393,11 @@ def lattice() -> None:
     if not (X6_DIR / "registry_check.json").exists():
         typer.echo("refused: artifacts/x6/registry_check.json is missing (the lattice needs the registry check)")
         raise typer.Exit(4)
+    _perf_opts(fast, workers)
     env = make_env(receipts=True)
     t0 = time.perf_counter()
-    x6.run_lattice(env, X6_PARAMS, X6_DIR, log=typer.echo)
-    _stage("lattice", t0)
+    rs = x6.run_lattice(env, X6_PARAMS, X6_DIR, log=typer.echo)
+    _stage("lattice", t0, **_perf_extra(timings=[r.get("timing") for r in rs]))
 
 
 def _costs() -> dict:
