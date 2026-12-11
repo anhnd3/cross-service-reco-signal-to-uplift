@@ -107,7 +107,7 @@ def main() -> int:
     ap.add_argument("--lattice", default="", help="outcome of the lattice check, e.g. A1 ('' = none; loads the 400-column top table)")
     ap.add_argument("--masks", default="0,5,31")
     ap.add_argument("--variants", default=",".join(VARIANTS))
-    ap.add_argument("--workers", type=int, default=2, help="workers of the _par variant (2 or 3)")
+    ap.add_argument("--workers", type=int, default=2, help="workers of the _par variant (2 to 4)")
     ap.add_argument("--max-trials", type=int, default=50)
     ap.add_argument("--tol", type=float, default=1e-9, help="largest AP / logit difference accepted for the tolerance-level variants (cache, chunk); the bit-identical ones must be 0")
     ap.add_argument("--force", action="store_true", help="run although the GPU is in use / another X6 process is running (wall times are then meaningless)")

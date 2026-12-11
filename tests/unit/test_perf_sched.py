@@ -50,7 +50,7 @@ def test_thread_split_nice_and_session():
         assert v["omp"] == v["xgb"] == v["polars"] == "3" and v["nice"] == 19 and v["ppid"] == os.getpid() and v["sid"] == os.getsid(0)  # same session: run_guarded counts and kills it
     r3 = S.run_jobs([S.Job(f"c{i}", f"{J}:env_probe") for i in range(3)], 3, total_threads=6)
     assert {v["omp"] for v in r3.values()} == {"2"}
-    assert S.clamp_workers(9) == 3 and S.clamp_workers(None) == 2 and S.threads_per_worker(2, 6) == 3 and S.threads_per_worker(3, 6) == 2 and S.threads_per_worker(5, 6) == 1
+    assert S.clamp_workers(9) == 4 and S.clamp_workers(None) == 2 and S.threads_per_worker(2, 6) == 3 and S.threads_per_worker(3, 6) == 2 and S.threads_per_worker(5, 6) == 1
 
 
 def test_parent_environment_is_restored_after_start():
@@ -65,6 +65,29 @@ def test_failure_does_not_stop_the_other_jobs_and_is_reported():
     with pytest.raises(S.JobFailed) as e:
         S.run_jobs(js, 2, on_result=lambda k, v: got.append(k))
     assert set(e.value.errors) == {"bad"} and "boom" in e.value.errors["bad"] and sorted(got) == ["ok1", "ok2"]  # the finished jobs were merged before the error
+
+
+def test_oom_in_a_worker_fails_only_that_job_which_is_retried_alone(tmp_path):
+    """A simulated CUDA OOM while several workers run: the other jobs are merged, the failed one is retried alone in a fresh worker and succeeds; the run does not fail."""
+    js = [S.Job("ok1", f"{J}:square", {"x": 2, "delay": 0.5}), S.Job("oom", f"{J}:oom_once", {"marker": str(tmp_path / "m")}), S.Job("ok2", f"{J}:square", {"x": 3})]
+    done = []
+    got = S.run_jobs(js, 3, on_result=lambda k, v: done.append(k))
+    assert list(got) == ["ok1", "oom", "ok2"] and got["oom"]["attempt"] == 2 and sorted(done) == ["ok1", "ok2", "oom"] and done[-1] == "oom"  # the retry ran after the pool had drained
+    assert got["ok1"]["sq"] == 4 and got["ok2"]["sq"] == 9
+
+
+def test_oom_that_repeats_alone_fails_the_run_but_not_the_other_jobs(tmp_path):
+    js = [S.Job("ok", f"{J}:square", {"x": 5}), S.Job("oom", f"{J}:oom_always", {})]
+    done = []
+    with pytest.raises(S.JobFailed) as e:
+        S.run_jobs(js, 2, on_result=lambda k, v: done.append(k))
+    assert set(e.value.errors) == {"oom"} and "retry alone also failed" in e.value.errors["oom"] and done == ["ok"]
+
+
+def test_non_oom_errors_are_not_retried(tmp_path):
+    with pytest.raises(S.JobFailed) as e:
+        S.run_jobs([S.Job("bad", f"{J}:fail", {"msg": "boom"}), S.Job("ok", f"{J}:square", {"x": 1})], 2)
+    assert "retry alone" not in e.value.errors["bad"]
 
 
 def test_gate_stops_launching_but_lets_running_jobs_finish():
@@ -170,7 +193,7 @@ def test_switches(monkeypatch):
     monkeypatch.setenv("CSR_XGB_FAST", "1")
     monkeypatch.setenv("CSR_XGB_WORKERS", "9")
     monkeypatch.setenv("CSR_XGB_NTHREAD", "3")
-    assert PX.fast_enabled() and PX.timing_enabled() and PX.n_workers() == 3 and PX.nthread() == 3 and PX.fast_enabled(False) is False and PX.n_workers(2) == 2
+    assert PX.fast_enabled() and PX.timing_enabled() and PX.n_workers() == 4 and PX.nthread() == 3 and PX.fast_enabled(False) is False and PX.n_workers(2) == 2
     with pytest.raises(ValueError):
         PX.margin_mode("nope")
 

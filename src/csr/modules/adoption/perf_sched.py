@@ -4,7 +4,7 @@ Rules (they keep the results identical to the sequential run):
 
 * One job = one function call in a **fresh worker process** (``spawn``, so each worker has its own CUDA context). Trials of one study are never split: a study is one job, its Optuna TPE
   sequence runs inside one process exactly as before (same seed, same trial order).
-* The jobs are started in the order given, at most ``n_workers`` (default 2, at most 3) at a time; results are returned **in job order** whatever the completion order, and ``on_result``
+* The jobs are started in the order given, at most ``n_workers`` (default 2, at most 4) at a time; results are returned **in job order** whatever the completion order, and ``on_result``
   (called in the parent as each job finishes) lets the caller write its restart files; callers merge into a fixed canonical order.
 * CPU: the total thread budget (default 6) is split, ``threads = total // n_workers`` per worker (``OMP_NUM_THREADS``, ``CSR_XGB_NTHREAD`` and the other BLAS / polars variables are set in the
   worker environment before the interpreter starts). Workers are ``nice 19``.
@@ -14,8 +14,9 @@ Rules (they keep the results identical to the sequential run):
 * A job function is named ``"package.module:function"``, takes keyword arguments and returns something picklable (plain data). ``n_workers == 1`` runs the jobs in-process, in order, with
   the same ``on_result`` calls (the sequential reference of the equivalence tests).
 
-Failure policy: a failing job (exception, worker killed) does not stop the others; they finish and are merged, then ``JobFailed`` is raised with every error. The RSS breach of the parent
-kills everything at once.
+Failure policy: a failing job (exception, worker killed) does not stop the others; they finish and are merged. A job that failed with an out-of-memory-like error (CUDA / host OOM, worker killed
+without a result) while several workers ran is **retried once, alone, in a fresh worker process** (all CPU threads, nothing else on the GPU) after the pool has drained; it fails the run only if the
+retry fails too (``retry_oom=False`` switches the retry off). Then ``JobFailed`` is raised with the remaining errors. The RSS breach of the parent kills everything at once.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-MAX_WORKERS = 3
+MAX_WORKERS = 4
 DEFAULT_WORKERS = 2
 TOTAL_THREADS = 6
 ENV_TOTAL_THREADS, ENV_WORKER_RSS, ENV_TOTAL_RSS = "CSR_THREADS_TOTAL", "CSR_WORKER_RSS_GB", "CSR_GUARD_LIMIT_GB"
@@ -147,6 +148,14 @@ class _Run:
     t0: float
 
 
+OOM_MARKERS = ("out of memory", "outofmemory", "cudamalloc", "bad_alloc", "cuda error", "memoryerror", "cannot allocate memory", "exited with code")
+
+
+def looks_like_oom(err: str) -> bool:
+    e = err.lower()
+    return any(m in e for m in OOM_MARKERS)
+
+
 def assert_picklable(jobs: list[Job]) -> None:
     for j in jobs:
         try:
@@ -156,7 +165,7 @@ def assert_picklable(jobs: list[Job]) -> None:
 
 
 def run_jobs(jobs: list[Job], n_workers: int | None = DEFAULT_WORKERS, *, total_threads: int | None = None, rss_limit_gb: float | None = None, total_rss_limit_gb: float | None = None,
-             nice: int = 19, on_result: Callable[[str, object], None] | None = None, gate: Callable[[Job], None] | None = None, extra_env: dict | None = None, log: Callable[[str], None] = print,
+             nice: int = 19, retry_oom: bool = True, isolate: bool = False, on_result: Callable[[str, object], None] | None = None, gate: Callable[[Job], None] | None = None, extra_env: dict | None = None, log: Callable[[str], None] = print,
              poll: float = 0.2) -> dict[str, object]:
     """Run ``jobs`` and return ``{key: result}`` in job order.
 
@@ -177,7 +186,7 @@ def run_jobs(jobs: list[Job], n_workers: int | None = DEFAULT_WORKERS, *, total_
             except Exception:
                 errors[f"{key} (merge)"] = traceback.format_exc()
 
-    if n == 1:  # in-process reference: same order, same callbacks
+    if n == 1 and not isolate:  # in-process reference: same order, same callbacks
         for j in jobs:
             if gate is not None:
                 try:
@@ -203,7 +212,7 @@ def run_jobs(jobs: list[Job], n_workers: int | None = DEFAULT_WORKERS, *, total_
     pending, running = deque(jobs), {}
     stop_launch = False
     try:
-        while pending or running:
+        while running or (pending and not stop_launch):  # a gate refusal stops the launching: the pending jobs are dropped once the running ones finished
             while pending and len(running) < n and not stop_launch:
                 job = pending[0]
                 if gate is not None:
@@ -263,6 +272,17 @@ def run_jobs(jobs: list[Job], n_workers: int | None = DEFAULT_WORKERS, *, total_
         for r in running.values():  # interrupted: no orphan workers
             if r.proc.is_alive():
                 r.proc.kill()
+    if retry_oom and n > 1 and "(parent)" not in errors:
+        by_key = {j.key: j for j in jobs}
+        for key in [k for k in list(errors) if k in by_key and looks_like_oom(errors[k])]:
+            log(f"perf_sched: retrying {key} alone in a fresh worker (first error: {errors[key].strip().splitlines()[-1][:160]})")
+            try:
+                got = run_jobs([by_key[key]], 1, isolate=True, total_threads=total_threads, rss_limit_gb=rss_limit_gb, nice=nice, retry_oom=False, extra_env=extra_env, log=log, poll=poll)
+            except JobFailed as e:
+                errors[key] = errors[key] + f"\n--- retry alone also failed:\n{next(iter(e.errors.values()))}"
+                continue
+            del errors[key]
+            done(key, got[key])
     if errors:
         raise JobFailed(errors)
     return {k: results[k] for k in keys}

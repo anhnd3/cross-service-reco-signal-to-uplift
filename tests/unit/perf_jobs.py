@@ -75,3 +75,18 @@ def study_xgb(seed: int, fast: bool, n_trials: int = 5) -> dict:
     r = x4.tune_study("t", space, probe, obj, 17, max_trials=n_trials, cap_h=1.0, log=lambda m: None)
     L.close()
     return {"best_params": r["best_params"], "trials": [(t["params"], t["ap"], t["best"]) for t in r["trials"]]}
+
+
+def oom_once(marker: str) -> dict:
+    """Fails with a CUDA out-of-memory message the first time (marker file absent), succeeds when it is run again."""
+    from pathlib import Path
+
+    m = Path(marker)
+    if not m.exists():
+        m.write_text("1")
+        raise RuntimeError("CUDA error: out of memory (simulated)")
+    return {"attempt": 2, "pid": os.getpid()}
+
+
+def oom_always() -> None:
+    raise RuntimeError("cudaMalloc failed: out of memory (simulated)")

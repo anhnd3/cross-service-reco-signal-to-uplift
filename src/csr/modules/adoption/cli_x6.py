@@ -69,7 +69,7 @@ def _perf_extra(timings=None, studies=None, keys=None) -> dict:
 
 
 FAST_OPT = typer.Option(False, "--fast", help="Fast XGBoost path (DMatrix cache, incremental inner-val margins, per-trial timing); sets CSR_XGB_FAST=1")
-WORKERS_OPT = typer.Option(0, "--workers", help="Worker processes for independent studies / cells / lattice outcomes (2 or 3; 0 = CSR_XGB_WORKERS or sequential); sets CSR_XGB_WORKERS")
+WORKERS_OPT = typer.Option(0, "--workers", help="Worker processes for independent studies / cells / lattice outcomes (2 to 4; 0 = CSR_XGB_WORKERS or sequential); sets CSR_XGB_WORKERS")
 
 
 def _refuse(fn, *a, **k):

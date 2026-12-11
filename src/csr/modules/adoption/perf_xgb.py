@@ -11,7 +11,7 @@ environment variable of the same meaning):
     ``full``  = the old call ``predict(iteration_range=(0, n))`` (bit-identical to the default path, still O(n^2) trees over a fit);
     ``cache`` = the Booster is created with the inner-val DMatrix in its cache list and the whole model is predicted: XGBoost adds only the new trees to its prediction cache;
     ``chunk`` = the margins of the trees ``(n-check, n)`` are predicted and added in float64 after subtracting the base margin (independent of XGBoost internals; tolerance-level equal).
-``CSR_XGB_WORKERS=N``  (default 1 = sequential, at most 3)
+``CSR_XGB_WORKERS=N``  (default 1 = sequential, at most 4)
     ``perf_sched.run_jobs``: independent studies / final fits / lattice outcomes run in N worker processes (see ``perf_sched``).
 ``CSR_XGB_NTHREAD=k``  (default 6)
     CPU threads of one XGBoost process (the scheduler sets it to ``6 // N`` in the workers).
@@ -35,7 +35,7 @@ import numpy as np
 ENV_FAST, ENV_MARGIN, ENV_WORKERS, ENV_NTHREAD, ENV_DMCACHE, ENV_TIMING = "CSR_XGB_FAST", "CSR_XGB_MARGIN", "CSR_XGB_WORKERS", "CSR_XGB_NTHREAD", "CSR_XGB_DMCACHE", "CSR_XGB_TIMING"
 MARGIN_MODES = ("cache", "chunk", "full")
 DEFAULT_NTHREAD = 6
-MAX_WORKERS = 3
+MAX_WORKERS = 4
 
 
 def _truthy(v) -> bool:
