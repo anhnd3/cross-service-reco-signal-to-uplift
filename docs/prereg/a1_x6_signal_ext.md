@@ -129,3 +129,5 @@ No causal language: every statement is about prediction and association, not abo
 
 ## Deviations
 (append dated entries only)
+
+- **2026-12-12 (E0b reader fix).** In the queue run, stage `x6_s16b_e0b` crashed with a TypeError because the reader of `configs/x6/core_runs.json` iterated over its free-text `note` key as if it were a run (reader/format mismatch; the registered JSON is unchanged). Fixed after the queue with commit 5fbcced (the reader returns only the `val` and `test` entries; no analysis change). E0b (first attempt killed by the 12 GB guard at 12.3 GB, rerun once at 28 GB per the registered retry rule; peak 12.98 GB) and the test report were re-run on the saved predictions with no refit and no rescoring. All previously reported numbers in `docs/results/x6_test_report.md` are unchanged (verified by diff against the pre-E0b report); the never / lapsed / true-first cells of the E1 secondary table and the E0b section were filled by this re-run.
