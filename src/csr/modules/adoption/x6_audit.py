@@ -216,4 +216,5 @@ def render_reanalysis(res: dict, split: str, run: dict) -> str:
 
 
 def core_runs_cfg(path: Path) -> dict:
-    return json.loads(path.read_text())
+    """The registered core runs by split (``{"val": {"run", "manifest_sha256"}, "test": {...}}``); the file also carries a free-text ``note`` key, which is not a run."""
+    return {k: v for k, v in json.loads(path.read_text()).items() if isinstance(v, dict)}

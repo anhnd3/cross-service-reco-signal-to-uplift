@@ -449,6 +449,9 @@ def test_core_run_manifest_hash_is_checked(tmp_path):
         AU.check_core_run(d, None)
     real = json.loads((Path(__file__).resolve().parents[2] / "configs" / "x6" / "core_runs.json").read_text())
     assert real["val"]["run"] == "20261129-140148_a1-ladder-s3_96808d5" and real["test"]["run"] == "20261203-144104_a1-ladder-s3_90717d3" and len(real["val"]["manifest_sha256"]) == 64
+    # the file also holds a free-text "note"; the reader must return only the split entries (E0b crashed on it with a TypeError)
+    cfg = AU.core_runs_cfg(Path(__file__).resolve().parents[2] / "configs" / "x6" / "core_runs.json")
+    assert list(cfg) == ["val", "test"] and all({"run", "manifest_sha256"} <= set(v) for v in cfg.values())
 
 
 def test_e0a_burn_in_counts_do_not_see_users_first_seen_in_the_test_days(tmp_path):

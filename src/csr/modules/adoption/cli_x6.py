@@ -205,7 +205,7 @@ def e0b(n_boot: int = 1000) -> None:
     cfg, _ = _ctx()
     lay = D.real_layout()
     t0 = time.perf_counter()
-    runs = json.loads(CORE_RUNS.read_text())
+    runs = AU.core_runs_cfg(CORE_RUNS)
     checked = {sp: AU.check_core_run(ROOT / "artifacts" / "runs" / v["run"], v["manifest_sha256"]) for sp, v in runs.items()}
     res = AU.run_e0(lay, cfg, {"test": ("S3", list(cfg.cal.test))}, "full", X6_DIR / "flags", with_burn_in=False)
     md = [AU.render_e0(res, "E0 table, test origins", "Labels of the existing S3 sample tables (descriptive, not new test evidence).")]
