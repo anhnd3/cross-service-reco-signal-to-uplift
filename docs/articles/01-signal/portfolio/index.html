@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/><style>
+/* Layout: one reading column with a sticky contents rail; wide figures and tables scroll inside their own box */
+:root{
+  --bg:#f6f7f9; --fg:#18202b; --muted:#566170; --rule:#d8dde4; --card:#ffffff; --soft:#e6eef9;
+  --accent:#1f5fa8; --th:#eceff3; --code:#eceff3;
+  --c-blue:#1f5fa8; --c-blue-soft:#dce8f6; --c-amber:#a86400; --c-amber-soft:#f6e8cf;
+  --c-green:#1b7a57; --c-green-soft:#d8eee4; --c-violet:#7048a8; --c-violet-soft:#e8def5;
+  --c-red:#b23a2e; --c-red-soft:#f6dedb; --c-grey:#6b7480; --c-grey-soft:#e5e8ec;
+  --ok:#1b7a57; --warn:#a86400;
+  --font-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-body:"Source Serif 4",Charter,"Iowan Old Style","Sitka Text",Cambria,Georgia,serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161d; --fg:#e4e8ee; --muted:#9ba6b5; --rule:#2b3441; --card:#171e27; --soft:#1d2c44;
+    --accent:#80b3f2; --th:#202833; --code:#202833;
+    --c-blue:#80b3f2; --c-blue-soft:#1d2c44; --c-amber:#e8ab4c; --c-amber-soft:#3a2d16;
+    --c-green:#62c49c; --c-green-soft:#173126; --c-violet:#b99ce8; --c-violet-soft:#2c2342;
+    --c-red:#ee8d82; --c-red-soft:#3e2220; --c-grey:#9aa4b2; --c-grey-soft:#242c37;
+    --ok:#62c49c; --warn:#e8ab4c; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161d; --fg:#e4e8ee; --muted:#9ba6b5; --rule:#2b3441; --card:#171e27; --soft:#1d2c44;
+  --accent:#80b3f2; --th:#202833; --code:#202833;
+  --c-blue:#80b3f2; --c-blue-soft:#1d2c44; --c-amber:#e8ab4c; --c-amber-soft:#3a2d16;
+  --c-green:#62c49c; --c-green-soft:#173126; --c-violet:#b99ce8; --c-violet-soft:#2c2342;
+  --c-red:#ee8d82; --c-red-soft:#3e2220; --c-grey:#9aa4b2; --c-grey-soft:#242c37;
+  --ok:#62c49c; --warn:#e8ab4c; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--fg);font:1.0625rem/1.68 var(--font-body);overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible,summary:focus-visible,button:focus-visible,.fig-scroll:focus-visible,.table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:8px;top:8px;background:var(--card);padding:.4rem .7rem;z-index:10}
+.layout{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 2rem;display:block}
+header.title{max-width:74ch;margin:0 auto;padding:2.4rem 0 1.2rem}
+.kicker{display:flex;flex-wrap:wrap;gap:.2rem .7rem;font:600 .74rem/1.3 var(--font-ui);letter-spacing:.09em;text-transform:uppercase;color:var(--accent);margin:0 0 .9rem}
+.kicker span+span::before{content:"/";margin-right:.7rem;color:var(--muted)}
+header.title h1{font:700 clamp(2rem,6vw,3.1rem)/1.08 var(--font-ui);letter-spacing:-.02em;margin:0 0 .8rem;text-wrap:balance}
+header.title h1 em{display:block;font-style:italic;font-weight:500;color:var(--accent);font-size:.62em;letter-spacing:-.01em;margin-top:.35rem}
+.deck{font:1.18rem/1.5 var(--font-body);color:var(--muted);margin:0 0 1rem;max-width:64ch}
+.meta{font:.88rem/1.5 var(--font-ui);color:var(--muted);margin:0}
+.meta span+span::before{content:"\00b7";margin:0 .5rem}
+main{max-width:74ch;margin:0 auto;min-width:0}
+.blk-label{font:700 .72rem/1.2 var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 .6rem}
+section.blk{margin:1.6rem 0}
+h2,h3{font-family:var(--font-ui);line-height:1.22;scroll-margin-top:1rem;text-wrap:balance}
+h2{font-size:1.65rem;font-weight:700;letter-spacing:-.01em;margin:3.2rem 0 .8rem;padding-top:1.1rem;border-top:1px solid var(--rule);display:flex;gap:.9rem;align-items:baseline}
+h2 .sec-num{font:600 .95rem/1 var(--font-mono);color:var(--accent);flex:none;padding-top:.15rem}
+h3{font-size:1.15rem;font-weight:650;margin:2rem 0 .5rem}
+p,ul,ol{margin:0 0 1rem}
+li{margin:.3rem 0}
+li::marker{color:var(--muted)}
+code{font:.86em/1.4 var(--font-mono);background:var(--code);padding:.08em .3em;border-radius:3px;overflow-wrap:anywhere}
+strong{font-weight:650}
+a.cite{text-decoration:none;font:.8em var(--font-ui);white-space:nowrap}
+a.cite:hover{text-decoration:underline}
+
+/* header blocks */
+.central{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:1.2rem 1.4rem;margin:1rem 0}
+.central h2{display:block;border:0;margin:0 0 .6rem;padding:0;font-size:clamp(1.3rem,3.6vw,1.7rem)}
+.central p:last-child{margin-bottom:0}
+.boundary{background:var(--c-amber-soft);border-radius:10px;padding:1rem 1.3rem;margin:1rem 0}
+.boundary p:last-child{margin-bottom:0}
+.boundary .blk-label{color:var(--warn)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11.5rem,1fr));gap:.7rem}
+.kpi{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:.85rem 1rem;display:flex;flex-direction:column;gap:.2rem;min-width:0}
+.kpi .kv{font:700 1.85rem/1.1 var(--font-ui);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi .kl{font:600 .84rem/1.3 var(--font-ui)}
+.kpi .kn{font:.8rem/1.4 var(--font-ui);color:var(--muted);font-variant-numeric:tabular-nums}
+.brief ul{padding-left:1.2rem}
+.callout{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:1rem 1.3rem;margin:1.4rem 0}
+.callout p:last-child{margin-bottom:0}
+.callout.readout .blk-label,.callout .blk-label{color:var(--accent)}
+.takeaways{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1rem;margin:1rem 0 1.6rem}
+.tk{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:1rem 1.2rem;min-width:0}
+.tk h3{margin:0 0 .6rem;font-size:.78rem;text-transform:uppercase;letter-spacing:.1em}
+.tk.ok h3{color:var(--ok)}
+.tk.warn h3{color:var(--warn)}
+.tk ol{padding-left:1.3rem;margin:0}
+.status{border-top:1px solid var(--rule);padding-top:.8rem;color:var(--muted);font:.92rem/1.6 var(--font-ui)}
+
+/* tables and figures */
+.table-wrap{overflow-x:auto;margin:1rem 0 .4rem;border:1px solid var(--rule);border-radius:8px;background:var(--card);-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font:.86rem/1.45 var(--font-ui);font-variant-numeric:tabular-nums}
+th,td{padding:.5rem .7rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}
+th{background:var(--th);font-weight:600;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+td{min-width:7ch}
+td.num{white-space:nowrap}
+p.caption,figcaption{font:.86rem/1.5 var(--font-ui);color:var(--muted);margin:.5rem 0 1.5rem}
+p.caption b,figcaption b{color:var(--fg);letter-spacing:.02em}
+figure{margin:1.8rem 0}
+figure.wide{margin-left:0;margin-right:0}
+.fig-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.fig-box{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:.9rem}
+figure img{display:block;max-width:100%;height:auto;background:#fff;border:1px solid var(--rule);border-radius:8px;padding:4px}
+@media (max-width:760px){figure img{min-width:720px}}
+.swipe{display:none;font:.76rem var(--font-ui);color:var(--muted);margin:.3rem 0 0}
+@media (max-width:760px){.swipe{display:block}}
+
+/* contents rail */
+nav.toc{font:.88rem/1.4 var(--font-ui)}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:.15rem 0}
+nav.toc a{display:flex;gap:.6rem;text-decoration:none;color:var(--muted);padding:.25rem .5rem;border-left:2px solid var(--rule)}
+nav.toc a:hover{color:var(--fg);border-left-color:var(--accent)}
+nav.toc a span.n{font-family:var(--font-mono);font-size:.78rem;color:var(--accent);flex:none;min-width:1.5rem}
+details.toc-top{max-width:74ch;margin:0 auto 1.2rem;border:1px solid var(--rule);border-radius:8px;background:var(--card);padding:.5rem 1rem}
+details.toc-top summary{cursor:pointer;font:600 .95rem var(--font-ui)}
+aside.toc-side{display:none}
+@media (min-width:1150px){
+  details.toc-top{display:none}
+  .layout{display:grid;grid-template-columns:minmax(0,230px) minmax(0,74ch);gap:3rem;justify-content:center}
+  header.title{grid-column:1 / -1;width:100%;max-width:none;margin:0}
+  aside.toc-side{display:block;position:sticky;top:1.5rem;align-self:start;max-height:calc(100vh - 3rem);overflow:auto}
+  main{margin:0}
+}
+footer{max-width:74ch;margin:3rem auto 2rem;min-width:0;padding:1.2rem 0 0;border-top:1px solid var(--rule);color:var(--muted)}
+footer h2{font-size:1rem;border:0;margin:0 0 .4rem;padding:0;display:block}
+footer p{margin:0 0 .7rem;font:.86rem/1.55 var(--font-ui)}
+@media (min-width:1150px){footer{grid-column:2;margin-left:0;margin-right:0;width:100%}}
+ol.refs{font:.88rem/1.55 var(--font-ui);padding-left:2.2rem}
+ol.refs li{margin:.35rem 0;padding-left:.2rem}
+@media print{
+  :root{--bg:#fff;--fg:#000;--muted:#333;--accent:#000;--rule:#999;--card:#fff;--th:#eee;--code:#eee}
+  body{font-size:11pt}
+  details.toc-top,aside.toc-side,.skip,.a-controls{display:none !important}
+  .layout{display:block}
+  h2,h3{break-after:avoid}
+  figure,.table-wrap,tr{break-inside:avoid}
+  .table-wrap,.fig-scroll{overflow:visible}
+  a{text-decoration:underline}
+}
+
+.a-fig{margin:0}
+.a-wide{min-width:620px}
+.a-wide2{min-width:660px}
+.a-svg svg,.a-wide svg{display:block;width:100%;height:auto}
+.a-fig svg text{font:12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--muted)}
+.a-fig svg .lbl,.a-fig svg .t-row,.a-fig svg .t-val{fill:var(--fg)}
+.a-fig svg .t-head{fill:var(--fg);font-weight:600;font-size:13px}
+.a-fig svg .t-note{font-size:11px}
+.a-fig svg .t-val{font-variant-numeric:tabular-nums;font-size:12px}
+.a-fig svg .axis{stroke:var(--rule);stroke-width:1.2;fill:none}
+.a-fig svg .tick{stroke:var(--muted);stroke-width:1}
+.a-fig svg .lead{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 2}
+.a-fig svg .mme{stroke:var(--c-amber);stroke-width:1.2;stroke-dasharray:4 3}
+.a-fig svg .zero{stroke:var(--fg);stroke-width:1;opacity:.55}
+.a-fig svg .l-train{fill:var(--c-blue)}.a-fig svg .l-val{fill:var(--c-violet)}.a-fig svg .l-test{fill:var(--c-red)}.a-fig svg .l-gap{fill:var(--c-grey)}
+.s-train{fill:var(--c-blue);background:var(--c-blue)}.s-val{fill:var(--c-violet);background:var(--c-violet)}
+.s-gap{fill:var(--c-grey);background:var(--c-grey)}.s-test{fill:var(--c-red);background:var(--c-red)}
+.k-drift{fill:var(--c-amber-soft)}
+.k-hb{fill:var(--c-grey-soft);stroke:var(--rule)}
+.k-span{opacity:.9}
+.k-inner{fill:none;stroke:var(--fg);stroke-width:1.2;stroke-dasharray:3 2}
+.a-lab{opacity:.38}
+.hatch-bg{fill:var(--card)}.hatch-ln{stroke:var(--c-violet);stroke-width:2.2}
+
+/* legends and controls */
+.a-legend{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin:.6rem 0 0;font:.8rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--muted)}
+.a-legend span{display:inline-flex;align-items:center;gap:.4rem}
+.a-legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:2px;border:1px solid var(--rule)}
+.a-legend i.k-hist{background:var(--c-blue-soft);border-color:var(--c-blue)}
+.a-legend i.k-emb{background:var(--c-amber);border-color:var(--c-amber)}
+.a-legend i.k-out{background:var(--c-green-soft);border-color:var(--c-green)}
+.a-legend i.k-ghost{background:transparent;border:1px dashed var(--c-green)}
+.a-legend i.k-driftkey{background:var(--c-amber-soft);border-color:var(--c-amber)}
+.a-legend i.b-offers{background:var(--c-amber);border-color:var(--c-amber)}
+.a-legend i.b-market{background:var(--c-violet);border-color:var(--c-violet)}
+.a-legend i.b-market.hatched{background:repeating-linear-gradient(45deg,var(--c-violet) 0 2px,var(--card) 2px 5px)}
+.a-legend i.b-sem{background:var(--c-green);border-color:var(--c-green)}
+.a-legend i.b-grey{background:var(--c-grey);border-color:var(--c-grey)}
+.a-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:.7rem 0 0;font:.85rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.a-btn{font:inherit;font-weight:600;color:var(--accent);background:var(--card);border:1px solid var(--accent);border-radius:6px;padding:.3rem .8rem;cursor:pointer;min-height:2.2rem}
+.a-btn:hover{background:var(--soft)}
+.a-btn:focus-visible,.a-range input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.a-range{display:flex;align-items:center;gap:.6rem;flex:1 1 12rem;min-width:0;color:var(--muted)}
+.a-range input{flex:1;min-width:0;accent-color:var(--accent)}
+.a-out{font-variant-numeric:tabular-nums;color:var(--fg);font-weight:600;min-width:9rem}
+.a-hint{color:var(--muted)}
+
+/* figure 01: ladder */
+.a-ladder{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
+.a-rung{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:.75rem .8rem;display:flex;flex-direction:column;gap:.5rem;min-width:0;animation:a-sweep 9s ease-in-out infinite;animation-delay:calc(var(--i)*1.5s)}
+.a-rung.is-here{border-color:var(--accent);background:var(--soft);animation:none}
+.a-rung p{margin:0;font:.84rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--muted);flex:1}
+.a-tag{font:700 .72rem/1.2 system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}
+.a-meter-row{display:flex;justify-content:space-between;align-items:center;gap:.5rem;font:.72rem/1.2 system-ui,sans-serif;color:var(--muted)}
+.a-meter{display:inline-flex;gap:3px}
+.a-meter i{display:block;width:.9rem;height:.4rem;border-radius:1px;background:var(--rule)}
+.a-meter i.on{background:var(--accent)}
+.a-badge{align-self:flex-start;font:700 .72rem/1.2 system-ui,sans-serif;color:var(--bg);background:var(--accent);border-radius:999px;padding:.2rem .6rem;animation:a-pulse 2.4s ease-in-out infinite}
+.a-axis{display:flex;align-items:center;gap:.7rem;margin:.6rem 0 0;font:.76rem/1.3 system-ui,sans-serif;color:var(--muted)}
+.a-axis-line{flex:1;height:1px;background:var(--muted);position:relative}
+.a-axis-line::after{content:"";position:absolute;right:0;top:-3px;border-left:6px solid var(--muted);border-top:3.5px solid transparent;border-bottom:3.5px solid transparent}
+@keyframes a-sweep{0%,14%{border-color:var(--accent);background:var(--soft)}26%,100%{border-color:var(--rule);background:var(--card)}}
+@keyframes a-pulse{0%,100%{opacity:1}50%{opacity:.65}}
+@media (max-width:640px){.a-ladder{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* figure 05: information ladder grid */
+.a-grid{display:grid;grid-template-columns:minmax(6.2rem,10rem) repeat(5,minmax(0,1fr)) 1.7rem;grid-auto-rows:2.5rem;gap:3px;align-items:stretch;font:.8rem/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.a-grid .g-h{grid-row:1;display:flex;align-items:flex-end;justify-content:center;text-align:center;color:var(--muted);font-size:.72rem;padding-bottom:.2rem}
+.a-grid .g-h{min-width:0;line-height:1.15}
+.a-grid .g-short{display:none}
+.a-grid .g-corner{justify-content:flex-start}
+.a-grid .g-l{display:flex;flex-direction:column;justify-content:center;padding:0 .4rem;color:var(--muted);min-width:0;border-radius:4px;animation:a-scan 10s ease-in-out infinite;animation-delay:calc(var(--r)*.8s)}
+.a-grid .g-l b{color:var(--fg);font-size:.9rem}
+.a-grid .g-l span{font-size:.7rem;line-height:1.2}
+.a-grid .g-l.prim b{color:var(--accent)}
+.a-grid .g-q0{grid-column:2 / 7;display:flex;align-items:center;padding:0 .6rem;border:1px dashed var(--rule);border-radius:4px;color:var(--muted);font-size:.74rem}
+.a-grid .g-c{border-radius:4px;background:var(--c-grey-soft);opacity:.55}
+.a-grid .g-c.on,.a-grid .g-c.same{opacity:1}
+.a-grid .c-act.on,.a-legend i.c-act.on{background:var(--c-grey);border-color:var(--c-grey)}
+.a-grid .c-tgt.on,.a-legend i.c-tgt.on{background:var(--c-blue);border-color:var(--c-blue)}
+.a-grid .c-vol.on,.a-legend i.c-vol.on{background:var(--c-amber);border-color:var(--c-amber)}
+.a-grid .c-sem.on,.a-legend i.c-sem.on{background:var(--c-green);border-color:var(--c-green)}
+.a-grid .c-trn.on,.a-legend i.c-trn.on{background:var(--c-violet);border-color:var(--c-violet)}
+.a-grid .c-vol.same,.a-legend i.c-vol.same{background:repeating-linear-gradient(45deg,var(--c-amber) 0 3px,var(--card) 3px 7px);border-color:var(--c-amber)}
+.a-grid .g-c.prim{box-shadow:0 0 0 1px var(--accent)}
+.a-grid .g-br{grid-column:7;grid-row:4 / 8;border:2px solid var(--accent);border-left:0;border-radius:0 6px 6px 0;display:flex;align-items:center;justify-content:center;margin:2px 0}
+.a-grid .g-br span{writing-mode:vertical-rl;transform:rotate(180deg);color:var(--accent);font-weight:700;font-size:.7rem;white-space:nowrap}
+@keyframes a-scan{0%,5%{background:var(--soft)}13%,100%{background:transparent}}
+@media (max-width:560px){.a-grid{grid-template-columns:minmax(4.6rem,6rem) repeat(5,minmax(0,1fr)) 1.4rem;font-size:.72rem}.a-grid .g-h{font-size:.64rem}.a-grid .g-long{display:none}.a-grid .g-short{display:inline}.a-grid .g-l span{font-size:.62rem}.a-grid .g-q0{font-size:.66rem}}
+
+/* figure 04 and 08: svg animations (play when the figure is visible; static otherwise) */
+.a-play-fig.is-play .a-orig{transform-box:fill-box;transform-origin:center bottom;animation:a-blip 9s ease-in-out infinite;animation-delay:calc(var(--k)*.22s)}
+.a-play-fig.is-play .a-lab{animation:a-labblip 9s ease-in-out infinite;animation-delay:calc(var(--k)*.22s)}
+@keyframes a-blip{0%,4%{transform:scaleY(1.45)}10%,100%{transform:scaleY(1)}}
+@keyframes a-labblip{0%,4%{opacity:.9}10%,100%{opacity:.38}}
+.a-bar{opacity:.92}
+.b-offers{fill:var(--c-amber);background:var(--c-amber)}.b-market{fill:var(--c-violet);background:var(--c-violet)}
+.b-sem{fill:var(--c-green);background:var(--c-green)}.b-grey{fill:var(--c-grey);background:var(--c-grey)}
+.a-bar.hatched{fill:url(#a-hatch);stroke:var(--c-violet);stroke-width:1.2}
+.a-wh{stroke:var(--fg);stroke-width:1.4}
+.a-play-fig.is-play .a-bar{transform-box:fill-box;animation:a-grow 1.1s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k)*.14s)}
+.a-play-fig.is-play .a-bar[data-o="left"]{transform-origin:left center}
+.a-play-fig.is-play .a-bar[data-o="right"]{transform-origin:right center}
+.a-play-fig.is-play .a-wh{animation:a-fade .6s ease-out both;animation-delay:calc(var(--k)*.14s + .9s)}
+@keyframes a-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes a-fade{from{opacity:0}to{opacity:1}}
+
+/* JS figures */
+.a-svg:empty{min-height:12rem}
+.a-svg svg .k-hist{fill:var(--c-blue-soft);stroke:var(--c-blue);stroke-width:1}
+.a-svg svg .k-emb{fill:var(--c-amber)}
+.a-svg svg .k-out{fill:var(--c-green-soft);stroke:var(--c-green);stroke-width:1}
+.a-svg svg .k-ghost{fill:none;stroke:var(--c-green);stroke-dasharray:4 3}
+.a-svg svg .u-line{stroke:var(--rule);stroke-width:1}
+.a-svg svg .u-risk{fill:var(--c-grey)}
+.a-svg svg .u-out{fill:none;stroke:var(--muted);stroke-width:1.6}
+.a-svg svg .u-emb{fill:var(--c-amber)}
+.a-svg svg .u-pos{fill:var(--c-green)}
+.a-svg svg .u-text{fill:var(--fg);font-size:12px}
+.a-svg svg .u-text.dim{fill:var(--muted)}
+.a-svg svg .t-cur{fill:var(--fg);font-weight:600;font-size:13px}
+.a-svg svg .o-train{fill:var(--c-blue)}.a-svg svg .o-val{fill:var(--c-violet)}.a-svg svg .o-gap{fill:var(--c-grey)}.a-svg svg .o-test{fill:var(--c-red)}
+.a-svg svg .vline{stroke:var(--fg);stroke-width:1;stroke-dasharray:3 3;opacity:.6}
+.a-bs svg .chip0{fill:var(--c-blue)}.a-bs svg .chip1{fill:var(--c-amber)}.a-bs svg .chip2{fill:var(--c-green)}
+.a-bs svg .chip3{fill:var(--c-violet)}.a-bs svg .chip4{fill:var(--c-red)}.a-bs svg .chip5{fill:var(--c-grey)}
+.a-bs svg .rl{stroke:var(--muted);stroke-width:1;opacity:.45}
+.a-bs svg .hbar{fill:var(--accent);opacity:.75}
+.a-bs svg .ciband{fill:var(--c-green);opacity:.16}
+.a-bs svg .ciline{stroke:var(--c-green);stroke-width:1.8}
+.a-bs svg .ptline{stroke:var(--fg);stroke-width:1.6}
+
+/* figure 13 */
+.a-tok{display:flex;flex-direction:column;gap:.9rem}
+.a-stream{display:flex;flex-direction:column;gap:.4rem}
+.a-slabel{font:600 .84rem/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg)}
+.a-state{margin-left:.4rem;font-weight:400;color:var(--accent)}
+.a-empty{border:1px dashed var(--rule);border-radius:6px;padding:.7rem .8rem;color:var(--muted);font:.84rem/1.3 system-ui,sans-serif;background:var(--card)}
+.a-chips{display:flex;flex-wrap:wrap;gap:.4rem;padding:.7rem;border:1px solid var(--rule);border-radius:6px;background:var(--card)}
+.a-chip{display:inline-flex;align-items:center;justify-content:center;gap:.25rem;width:2.7rem;height:2.1rem;border-radius:5px;font:600 .8rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--bg);will-change:transform}
+.a-chip b{font-weight:800}
+.a-chip.d-m{background:var(--c-violet)}.a-chip.d-o{background:var(--c-amber)}.a-chip.d-r{background:var(--c-blue)}
+.a-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.7rem}
+.a-tile{display:flex;flex-direction:column;gap:.15rem;background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:.7rem .9rem;min-width:0}
+.a-tv{font:700 1.5rem/1.1 system-ui,sans-serif;color:var(--fg);font-variant-numeric:tabular-nums}
+.a-tl{font:.8rem/1.35 system-ui,sans-serif;color:var(--muted)}
+.a-tn{font:.8rem/1.35 system-ui,sans-serif;color:var(--fg);font-variant-numeric:tabular-nums}
+
+@media (prefers-reduced-motion: reduce){
+  .a-fig *{animation:none !important;transition:none !important}
+}
+</style><title>Cross-Service Signal: Predicting First Adoption | Aiden</title><meta content="Aiden" name="author"/><meta content="A registered cross-service adoption study: where event composition improves ranking, where it does not, and a practical offline pilot using existing behavioural data. Predictive evidence, not conversion uplift." name="description"/><meta content="index,follow,max-image-preview:large" name="robots"/><meta content="summary_large_image" name="twitter:card"/><meta content="Cross-Service Signal: Predicting First Adoption" name="twitter:title"/><meta content="A registered cross-service adoption study: where event composition improves ranking, where it does not, and a practical offline pilot using existing behavioural data. Predictive evidence, not conversion uplift." name="twitter:description"/><meta content="https://anhnd3.github.io/research-portfolio/assets/research-signal-og.png" name="twitter:image"/><meta content="Cross-Service Signal research cover" name="twitter:image:alt"/><link href="https://anhnd3.github.io/research-portfolio/articles/cross-service-signal/" rel="canonical"/><meta content="article" property="og:type"/><meta content="Cross-Service Signal: Predicting First Adoption | Aiden" property="og:title"/><meta content="A registered cross-service adoption study: where event composition improves ranking, where it does not, and a practical offline pilot using existing behavioural data. Predictive evidence, not conversion uplift." property="og:description"/><meta content="https://anhnd3.github.io/research-portfolio/articles/cross-service-signal/" property="og:url"/><meta content="Aiden Research Portfolio" property="og:site_name"/><meta content="en_US" property="og:locale"/><meta content="https://anhnd3.github.io/research-portfolio/assets/research-signal-og.png" property="og:image"/><meta content="1200" property="og:image:width"/><meta content="630" property="og:image:height"/><meta content="Cross-Service Signal research cover" property="og:image:alt"/><meta content="2026-12-06" property="article:published_time"/><meta content="2026-12-12" property="article:modified_time"/><script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","@id":"https://anhnd3.github.io/research-portfolio/articles/cross-service-signal/#article","headline":"Cross-Service Signal: Predicting First Adoption","description":"A registered cross-service adoption study: where event composition improves ranking, where it does not, and a practical offline pilot using existing behavioural data. Predictive evidence, not conversion uplift.","abstract":"Supported: On T-ECD Small, LightGBM Q5 versus Q2 improves ranking for first observed retail orders by +10.5% relative AP (0.02342 → 0.02587; 95% CI +6.4% to +15.2%). For users with no retail events in the preceding 60 days, the relative AP improvement is +40.1% (+34.7% to +46.5%). Offers is the clearest source; event composition matters more than volume or order in this setup. Qualified: Marketplace and offers clickout gains (+2.6%, +2.0%) are practically negligible under the registered ±5% equivalence rule. The tested sequence and deep tabular models did not beat LightGBM; tuning and input limitations apply. Payment enrichment gives +6.5% AP on a separate XGBoost test, with inconclusive validation. Zvuk → MegaMarket replication is inconclusive. With a long lookback on both sides the A1 gain on the test is +3.8% (95% CI -1.0% to +8.8%), inconclusive; a large part of the A1 signal overlaps with a user's own longer retail history. Application hypothesis: A narrow offline pilot for target-service cold start using approved cross-service event summaries and an existing tabular learner is a comparatively simple first candidate. Actual effort and benefit depend on local data readiness and must be measured. Test capacity-based ranking quality before considering a controlled campaign. Not established: Conversion or revenue uplift, causal impact, calibrated adoption probabilities, first-ever adoption, generalisation to other platforms, or a production cost/ROI estimate. Do not add or transfer the reported gains across cohorts, services or baselines.","mainEntityOfPage":{"@type":"WebPage","@id":"https://anhnd3.github.io/research-portfolio/articles/cross-service-signal/"},"author":{"@type":"Person","@id":"https://anhnd3.github.io/#person","name":"Aiden","url":"https://anhnd3.github.io/"},"publisher":{"@type":"Person","@id":"https://anhnd3.github.io/#person","name":"Aiden","url":"https://anhnd3.github.io/"},"datePublished":"2026-12-06","dateModified":"2026-12-12","inLanguage":"en","keywords":["recommender systems","cross-domain recommendation","cross-service recommendation","first adoption","landmarking","LightGBM","T-ECD","temporal validation","target-service cold start","average precision","offline evaluation","product pilot"],"image":{"@type":"ImageObject","url":"https://anhnd3.github.io/research-portfolio/assets/research-signal-og.png","width":1200,"height":630},"isPartOf":{"@type":"CreativeWorkSeries","name":"Cross-Service Recommendation: From Signal to Uplift"},"position":1,"url":"https://anhnd3.github.io/research-portfolio/articles/cross-service-signal/","isAccessibleForFree":true,"citation":["https://doi.org/10.1111/j.1467-9469.2006.00529.x","https://doi.org/10.3102/10769986018002155","https://doi.org/10.1016/S0169-2070(00)00065-0","https://doi.org/10.1145/2382577.2382579","https://arxiv.org/abs/2507.16289","https://doi.org/10.1145/2939672.2939785","https://arxiv.org/abs/2207.08815","https://arxiv.org/abs/2506.16791","https://arxiv.org/abs/2410.24210","https://doi.org/10.3115/v1/D14-1179","https://arxiv.org/abs/1511.06939","https://arxiv.org/abs/1808.09781","https://arxiv.org/abs/2311.13188","https://arxiv.org/abs/2501.15118","https://arxiv.org/abs/2610.35550","https://arxiv.org/abs/2606.21356","https://doi.org/10.1145/3773078.3841295","https://doi.org/10.1145/3770855.3817588","https://doi.org/10.1016/S0893-6080(05)80023-1","https://doi.org/10.2202/1544-6115.1309","https://arxiv.org/abs/2507.23267","https://arxiv.org/abs/2611.18914","https://doi.org/10.1038/s41586-024-08328-6","https://arxiv.org/abs/2502.05564","https://arxiv.org/abs/2410.03399","https://arxiv.org/abs/2409.17587","https://doi.org/10.1145/1143844.1143874","https://doi.org/10.1371/journal.pone.0118432","https://doi.org/10.1111/j.1467-9868.2007.00593.x","https://doi.org/10.1177/1948550617697177","https://doi.org/10.1073/pnas.1708274114","https://doi.org/10.1145/3292500.3330701","https://arxiv.org/abs/2402.09766"],"version":"1.2"}</script><style>
+.portfolio-nav{display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;font-size:.85rem}.portfolio-nav a{color:var(--accent,#37624b);text-decoration:underline;text-underline-offset:3px}.series-context{border:1px solid var(--rule,#d8ded3);padding:1.1rem 1.3rem;border-radius:6px;margin:1.5rem 0}.series-status{font-size:.75em;opacity:.7}.series-context p{margin:.65rem 0}
+</style><style id="portfolio-design-system">
+/* Portfolio design system: shared masthead, hero, typography and navigation.
+   Original data-anim markup, chart semantics, and animation code are retained. */
+:root{--paper:#f5f2e9;--cream:#faf8f1;--white:#fffefa;--ink:#17241e;--dark:#15221d;--darker:#0d1813;--sub:#647568;--line:#d8ded3;--leaf:#a9c6b2;--lime:#d4edac;--pale:#e7ede4;--gold:#b58558;--blue:#355d69;--green:#2d6a47;--sans:Manrope,Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Arial,sans-serif;--serif:'DM Serif Display',Georgia,'Times New Roman',serif;--mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;--gutter:clamp(24px,5vw,76px)}
+*,*:before,*:after{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:106px}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.78 var(--sans);-webkit-font-smoothing:antialiased;overflow-wrap:break-word}a{color:inherit;text-decoration:none}a:hover{text-decoration:none}button{font:inherit;cursor:pointer}a:focus-visible,button:focus-visible{outline:3px solid #8abd95;outline-offset:3px}::selection{background:#cfe1be;color:var(--ink)}.skip{position:absolute;left:10px;top:-85px;padding:10px 16px;background:white;z-index:200}.skip:focus{top:10px}
+.mono,.overline,.table-number,.tag,.eyebrow,.stat-label,.pill,.table-note,.ref-venue,.data-tag,.toc-label,.metrics-head,.legend-item,.footnote-num{font-family:var(--mono)}.site-header{position:sticky;top:0;z-index:80;min-height:70px;background:#15221df2;backdrop-filter:blur(13px);border-bottom:1px solid #405148;color:#e8efe8}.header-inner{max-width:1450px;padding:0 var(--gutter);min-height:70px;margin:auto;display:flex;align-items:center;gap:23px}.brand{display:inline-flex;align-items:center;gap:14px;white-space:nowrap;font-weight:800;letter-spacing:.075em;font:700 11px var(--mono)}.brand-symbol{width:36px;height:36px;border:1px solid #71867a;display:grid;place-items:center;position:relative;border-radius:3px;font:bold 17px var(--sans)}.brand-symbol:after{position:absolute;content:'';top:5px;right:4px;width:4px;height:4px;background:var(--lime);border-radius:50%}.header-nav{display:flex;align-items:center;gap:clamp(13px,2vw,28px);margin-left:auto}.header-nav a{font:600 10px/1.3 var(--mono);letter-spacing:.085em;color:#bfcfbf;text-transform:uppercase;white-space:nowrap}.header-nav a:hover{color:var(--lime)}.draft-pill{color:var(--lime);border:1px solid #5b755f;padding:7px 11px;font:600 10px var(--mono);letter-spacing:.07em;text-transform:uppercase}.header-nav .home-link{color:#e1f2d3}
+.hero{background:radial-gradient(circle at 90% 10%,#3555425a,transparent 34%),radial-gradient(circle at 7% 90%,#2c443550,transparent 28%),linear-gradient(115deg,#15261d,#0e1b15 84%);color:#f4f1e6;position:relative;overflow:hidden}.hero:after{content:'';position:absolute;border:1px solid #506b5233;width:480px;height:480px;border-radius:50%;right:-250px;bottom:-350px;box-shadow:0 0 0 44px #2e48341e,0 0 0 92px #3c5c4014;pointer-events:none}.hero-inner{max-width:1450px;padding:clamp(56px,7vw,98px) var(--gutter) clamp(48px,5vw,75px);margin:auto;position:relative;z-index:1}.overline{color:#b4cbb1;font-size:10px;letter-spacing:.145em;font-weight:650;text-transform:uppercase;display:flex;align-items:center;gap:16px}.overline:before{content:'';width:24px;height:1px;background:#83a28d}.hero h1{font:400 clamp(42px,5vw,74px)/1.12 var(--serif);letter-spacing:-.047em;max-width:1060px;margin:26px 0 20px}.hero h1 em{font-style:normal;color:var(--lime)}.hero-deck{color:#b8ccbd;max-width:700px;font-size:clamp(15px,1.35vw,18px);line-height:1.8;margin:0 0 29px}.hero-meta{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;color:#b5cbb5;font:550 11px/1.6 var(--mono)}.hero-meta b{color:#f3f2eb;font-weight:600}.hero-meta span{display:inline-flex;align-items:center;gap:9px}.hero-meta span:before{content:'';height:4px;width:4px;border:1px solid #aac3a7;border-radius:50%}.hero-meta span:first-child:before{display:none}.hero-action{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:34px}.btn-lime{display:inline-flex;align-items:center;gap:24px;background:var(--lime);padding:12px 18px;color:#193521;font:700 11px var(--mono);min-height:42px}.btn-lime:hover{background:#e6f6c7}.text-action{color:#dce7d9;font:600 11px var(--mono);padding:12px 3px}.text-action:hover{color:var(--lime)}
+.outlook{max-width:1450px;margin:0 auto;padding:38px var(--gutter) 0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr);gap:36px}.outlook h2{font:400 clamp(27px,3vw,39px)/1.2 var(--serif);letter-spacing:-.03em;margin:12px 0}.outlook p{font-size:13px;color:var(--sub);margin:9px 0;line-height:1.85}.outlook aside{border-top:1px solid var(--line);padding-top:9px;font:12px/1.8 var(--sans);color:#52695a}.outlook strong{color:var(--ink)}.overline-sm{font:650 10px var(--mono);letter-spacing:.11em;text-transform:uppercase;color:#61806b}
+.site-footer{background:#15251a;padding:34px var(--gutter);color:#e0eadf}
+.footer-inner{max-width:1350px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.footer-inner strong{font:700 11px var(--mono);letter-spacing:.1em}
+.footer-inner span{display:block;color:#aec3b0;font-size:11px;margin-top:6px}
+.footer-inner a{color:#d1e7b1;font:650 11px var(--mono)}
+/* Shared Aiden back-to-top action: hidden on first screen, accessible after scroll. */
+.back-to-top{position:fixed;right:clamp(18px,3vw,36px);bottom:clamp(18px,3vw,30px);z-index:110;display:inline-flex;align-items:center;justify-content:center;gap:9px;height:46px;min-width:87px;padding:0 16px;border:1px solid #abc3a8;border-radius:4px;background:#f8f5e8;color:#183a29;box-shadow:0 7px 25px rgba(5,26,15,.20);font:750 11px/1 var(--mono,ui-monospace,monospace);letter-spacing:.06em;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(12px);transition:opacity .19s ease,transform .19s ease,background .19s ease,visibility .19s}
+.back-to-top.is-visible{opacity:1;visibility:visible;pointer-events:auto;transform:none}.back-to-top:hover{background:#e2edce;border-color:#80a680;color:#102a1d}.back-to-top:focus-visible{outline:3px solid #a4d3a0;outline-offset:3px}.back-to-top-arrow{font-family:Arial,sans-serif;font-size:19px;line-height:1;letter-spacing:0}
+@media(max-width:540px){.back-to-top{right:18px;bottom:18px;min-width:76px;height:44px;padding:0 12px}}
+@media(prefers-reduced-motion:reduce){.back-to-top{transition:none}}
+:root[data-theme="light"]{--bg:var(--paper);--fg:var(--ink);--muted:#52695a;--rule:var(--line);--card:var(--white);--soft:#e7ede4;--accent:#2d6a47;--th:#e8eee3;--code:#e7ede4;--font-ui:var(--sans);--font-body:var(--sans);--font-mono:var(--mono);color-scheme:light}
+body{background:var(--paper);color:var(--ink);font:15px/1.78 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:#2d6a47;text-decoration:underline;text-underline-offset:3px}
+.site-header a,.hero a,.site-footer a,nav.toc a{text-decoration:none}
+.site-header .brand{color:#e8efe8}.hero-meta a{color:#f3f2eb}
+.hero .btn-lime{color:#193521}.hero .text-action{color:#dce7d9}
+.hero h1{max-width:1080px}.hero-deck{max-width:780px}
+.hero-meta span+span::before{content:''}
+.outlook>div,.outlook>aside{min-width:0}
+.outlook h2{display:block;padding:0;border:0;letter-spacing:-.03em;color:var(--ink)}
+.outlook .overline-sm{margin:0 0 10px}.outlook p{max-width:790px}
+.evidence-strip{max-width:1450px;margin:0 auto;padding:30px var(--gutter) 0}
+.evidence-strip .blk-label{margin-bottom:13px}
+.kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.kpi{border:0;border-radius:0;background:var(--cream);padding:21px 23px;gap:6px}
+.kpi:nth-child(1){background:#e7ede2}
+.kpi .kv{font:400 clamp(28px,3vw,42px)/1.12 var(--serif);letter-spacing:-.035em;color:#2d6a47}
+.kpi .kl{font:650 12px/1.5 var(--sans);color:#304b39}.kpi .kn{font:11px/1.6 var(--sans);color:#52695a}
+.layout.reading-layout{max-width:1450px;margin:0 auto;display:grid;grid-template-columns:220px minmax(0,960px);gap:clamp(26px,4vw,66px);padding:52px var(--gutter) 88px;align-items:start;justify-content:start}
+main.article{max-width:none;width:100%;margin:0;min-width:0;scroll-margin-top:95px}
+aside.toc-side{display:block;position:sticky;top:106px;align-self:start;max-height:calc(100vh - 126px);overflow:auto}
+nav.toc{border-top:1px solid #bfcbbd;padding-top:14px;font:12px/1.45 var(--sans)}
+.toc-label{font:600 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#65806a;margin-bottom:13px;display:block}
+nav.toc a{border:0;padding:8px 2px;gap:13px;color:#607366;align-items:baseline}
+nav.toc a:hover,nav.toc a.active{color:#276644;background:#e7ede4}
+nav.toc a span.n{font:600 10px var(--mono);color:#65806a;min-width:17px}
+details.toc-top{display:none}
+.article p,.article li{color:#4b6051}.article p strong,.article li strong{color:#243f30}
+.article p{margin:11px 0 18px;max-width:790px}
+.article ul,.article ol{max-width:850px}
+.article h2{font:400 clamp(30px,3.4vw,44px)/1.2 var(--serif);letter-spacing:-.037em;margin:70px 0 22px;padding-top:20px;border-top:1px solid #cad6c9;gap:15px;scroll-margin-top:100px;color:var(--ink)}
+.article h2 .sec-num{color:#658068;font:650 10px var(--mono);letter-spacing:.12em;padding-top:6px}
+.article h3{font:500 clamp(20px,2.25vw,27px)/1.28 var(--serif);letter-spacing:-.016em;color:var(--ink);margin:35px 0 12px}
+.article h3[id],.article [id]{scroll-margin-top:100px}
+.blk-label{font:650 10px var(--mono);letter-spacing:.12em;color:#658068;text-transform:uppercase}
+.series-context{border-radius:0;border:1px solid var(--line);background:var(--cream);padding:21px 24px;margin:0 0 24px}
+.series-context p{margin:.65rem 0}.series-context strong{color:var(--ink)}
+.in-brief{border-left:3px solid #729f79;background:#eaf0e7;padding:20px 24px;margin:0 0 38px}
+.in-brief ul{margin:0;padding-left:18px}.in-brief li{margin:7px 0}
+.callout{border:0;border-left:3px solid #729f79;background:#eaf0e7;border-radius:0;padding:20px 24px;margin:28px 0 33px}
+.callout p:last-child{margin-bottom:0}
+.fig-box{background:var(--white);border:1px solid var(--line);border-radius:0;padding:clamp(14px,2vw,26px)}
+figure{margin:30px 0 38px}figure img{border-radius:0;border:0;padding:0}
+figure img{margin:auto}
+figcaption,p.caption{font:12px/1.75 var(--sans);color:#52695a;margin:14px 0 0}
+figcaption b,p.caption b{color:#365c42}
+.fig-scroll,.table-wrap{max-width:100%;min-width:0}
+.table-wrap{border-radius:0;background:var(--white);margin:24px 0 15px}
+table{font:12px/1.55 var(--sans);min-width:540px}
+th,td{padding:13px 15px;border-bottom:1px solid #e0e6dd}
+th{font:650 10px/1.4 var(--mono);letter-spacing:.04em;background:#e8eee3;color:#45684f}
+tbody tr:nth-child(even)>*{background:#fafbf7}
+.a-btn{font:650 11px/1.4 var(--mono);border-radius:2px;padding:9px 13px;min-height:42px;border-color:#729f79;color:#285b3e;background:#f5f8f0}
+.a-btn:hover{background:#e2edce}.a-range input{accent-color:var(--accent)}
+.a-rung,.a-tile,.a-empty,.a-chips,.tk{border-radius:2px;background:var(--cream)}
+.a-rung.is-here{background:#e7ede4}.a-badge{color:#fff}
+.a-chip{color:#fff}
+.a-legend,.a-controls,.a-hint,.a-rung p,.a-grid,.a-slabel,.a-empty{font-family:var(--sans)}
+.takeaways{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.tk{padding:22px}
+.tk h3{font:650 11px var(--mono);letter-spacing:.09em}
+.refs{font:12px/1.7 var(--sans)}.refs li{padding:8px 0;border-top:1px solid var(--line)}
+.refs a{overflow-wrap:anywhere}
+.data-attribution{margin:60px 0 0;padding:24px;border:1px solid var(--line);background:var(--cream)}
+.data-attribution h2{font:650 12px var(--mono);text-transform:uppercase;letter-spacing:.1em;border:0;margin:0 0 14px;padding:0}
+.data-attribution p{font:12px/1.75 var(--sans)}
+footer.site-footer{max-width:none;width:100%;margin:0;border:0}
+.site-footer .footer-inner a{text-decoration:none}
+@media(max-width:1120px){.layout.reading-layout{grid-template-columns:180px minmax(0,1fr);gap:26px}}
+@media(max-width:860px){.layout.reading-layout{display:block;padding-top:31px}aside.toc-side{display:none}details.toc-top{display:block;max-width:none;border:1px solid var(--line);border-radius:0;background:var(--cream);margin:0 0 25px;padding:14px 18px}details.toc-top summary{font:650 12px var(--mono);color:#2d6a47}details.toc-top nav.toc{margin-top:12px}.outlook{gap:18px}}
+@media(max-width:640px){:root{--gutter:20px}html{scroll-padding-top:86px}.header-inner{gap:10px;min-height:62px}.site-header{min-height:62px}.brand{gap:8px}.brand-symbol{width:32px;height:32px}.header-nav{gap:8px}.header-nav a:not(.home-link){display:none}.draft-pill{padding:5px;font-size:9px}.hero-inner{padding-top:48px;padding-bottom:43px}.hero h1{font-size:clamp(39px,10vw,56px)}.hero-deck{font-size:15px}.outlook{grid-template-columns:1fr;padding-top:26px}.evidence-strip{padding-top:22px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{padding:14px 12px}.kpi .kv{font-size:29px}.kpi .kl{font-size:11px}.kpi .kn{font-size:10px}.article h2{margin-top:48px;font-size:30px;gap:9px}.series-context,.in-brief,.callout,.data-attribution{padding:16px}.takeaways{grid-template-columns:1fr}.layout.reading-layout{padding-bottom:60px}.fig-box{padding:12px}.article [id]{scroll-margin-top:80px}}
+@media(max-width:340px){.kpis{grid-template-columns:1fr}.draft-pill{display:none}}
+@media print{.site-header,.hero-action,.back-to-top,aside.toc-side,details.toc-top{display:none!important}.layout.reading-layout{display:block;padding:0}.hero{color:#000;background:none}.hero h1 em,.hero-deck,.hero-meta{color:#000}.outlook,.evidence-strip{padding:0}.article h2{margin-top:24px}footer.site-footer{display:none}}
+</style><style>
+/* Editorial v1.2 — product accessibility, using the existing portfolio tokens. */
+#product-brief,#research-brief{scroll-margin-top:105px}.outlook .plain-lead,.article .plain-lead{font-size:17px;line-height:1.7;color:#274132;max-width:840px}.outlook .metric-note,.article .scope-line{font-size:13px;color:#4b6051;border-left:3px solid #93ad92;padding:10px 15px;background:#eaf0e7}.product-brief{margin:38px 0 24px;border-top:1px solid #cad6c9;padding-top:20px}.article .product-brief h2{border:0;padding:0;margin:7px 0 15px}.toy{background:var(--white,#fffefa);border:1px solid var(--line);padding:20px 22px;margin:24px 0}.article .toy h3{margin:6px 0 10px}.article .toy p{font-size:13px}.toy-grid,.priority-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.toy-grid>div{border-top:2px solid #9db69c;background:#f0f4eb;padding:12px;display:flex;flex-direction:column;font-size:12px;gap:3px}.toy-grid small{color:#536b5a;font-size:11px}.priority-grid article{border:1px solid var(--line);background:var(--cream);padding:18px;display:flex;flex-direction:column;min-width:0}.article .priority-grid h4{font:400 22px/1.2 var(--serif);color:var(--ink);margin:9px 0}.article .priority-grid p{font-size:13px;line-height:1.65;flex:1}.priority-grid .tag,.effort{font:600 10px/1.5 var(--mono);color:#456a50}.effort{border-top:1px solid var(--line);padding-top:12px;margin-top:5px}.article .small-note{font-size:12px;color:#536b5a}.pilot{padding-left:23px}.pilot li{padding:3px 0}.reading-path{display:flex;gap:12px 20px;align-items:center;flex-wrap:wrap;border-block:1px solid var(--line);padding:15px 0;margin:20px 0}.reading-path .blk-label{margin:0}.reading-path a{font:600 11px var(--mono)}.research-brief{background:#eaf0e7;border-left:3px solid #729f79;padding:20px 24px;margin:25px 0 34px}.article .research-brief h3{margin:7px 0 13px}.article .research-brief p{font-size:13px;line-height:1.7;margin:0 0 11px}.copy-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;font:11px var(--sans);color:#536b5a}.article .bridge{font-size:14px;line-height:1.7;border-left:2px solid #9db59b;padding:5px 14px;margin:22px 0 28px}@media(max-width:640px){.priority-grid,.toy-grid{grid-template-columns:1fr}.research-brief,.toy{padding:16px}}
+</style>
+<style id="signal-editorial-polish">
+.hero-meta .release-meta{display:inline;white-space:normal;line-height:1.8}
+.hero-meta .release-meta::before{display:none}
+.hero-meta .release-meta time{display:inline;white-space:nowrap}
+.layout.reading-layout details.unified-toc{display:block;position:sticky;top:106px;align-self:start;max-height:calc(100vh - 126px);overflow:auto;max-width:none;width:100%;margin:0;border:0;border-radius:0;background:transparent;padding:0}
+.unified-toc summary{cursor:pointer;font:600 10px/1.5 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#65806a;padding:0 0 12px}
+.unified-toc nav.toc{margin:0}
+#figure-13 .a-controls{column-gap:20px;row-gap:10px;align-items:center}
+#figure-13 .a-btn{flex:0 0 auto;min-width:104px}
+#figure-13 .token-legend{flex:1 1 230px;line-height:1.6;min-width:0}
+.article .comparison-note{background:#eaf0e7;border-left:3px solid #729f79;padding:12px 16px;font-size:13px;line-height:1.7;margin:20px 0;color:#375641;max-width:none}
+.research-cost,.score-bridge{margin:26px 0;padding:22px 24px;background:var(--cream);border:1px solid var(--line)}
+.article .research-cost h3,.article .score-bridge h3{margin:7px 0 14px}
+.article .research-cost p,.article .score-bridge p{font-size:13px;line-height:1.75;max-width:none}
+.resource-grid,.decision-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;border:1px solid var(--line);background:var(--line);margin:16px 0}
+.resource-grid>div,.decision-steps>div{min-width:0;background:var(--white);padding:16px;display:flex;flex-direction:column;gap:8px}
+.resource-grid .resource-label,.decision-steps>div>span{font:650 10px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.035em;color:#456a50}
+.resource-grid strong{font:400 clamp(24px,2.6vw,34px)/1.15 var(--serif);color:var(--green)}
+.resource-grid>div>span:last-child{font:11px/1.5 var(--sans);color:#52695a}
+.article .decision-steps p{margin:0;font-size:12px}
+.article .resource-source{font:11px/1.7 var(--sans);color:#52695a;margin-bottom:0}
+@media(max-width:860px){.layout.reading-layout details.unified-toc{position:static;max-height:none;overflow:visible;border:1px solid var(--line);background:var(--cream);margin:0 0 25px;padding:14px 18px}.unified-toc summary{padding:0}.unified-toc nav.toc{margin-top:12px}}
+@media(max-width:640px){.research-cost,.score-bridge{padding:16px}.resource-grid,.decision-steps{grid-template-columns:1fr}.hero-meta .release-meta{font-size:10px}}
+@media print{.layout.reading-layout details.unified-toc{display:none!important}}
+</style></head><body>
+
+
+
+
+
+<a class="skip" href="#main">Skip to the article</a>
+<header class="site-header"><div class="header-inner"><a aria-label="Aiden Research Portfolio home" class="brand" href="https://anhnd3.github.io/research-portfolio/"><span class="brand-symbol">A</span><span>AIDEN</span></a><nav aria-label="Site navigation" class="header-nav"><a class="home-link" href="https://anhnd3.github.io/research-portfolio/">Home ↗</a><a href="#product-brief">Overview</a><a href="#how-the-evidence-is-built">Method</a><a href="#does-cross-domain-behaviour-help">Results</a><a href="#references">References</a></nav><span aria-label="Published research article" class="draft-pill">RECSYS SERIES 01</span></div></header>
+<section class="hero"><div class="hero-inner"><div class="overline">Dec 2026 / Cross-service recommendation / Part 01</div><h1>Cross-Service Signal: <em>Predicting First Adoption.</em></h1><p class="hero-deck">A pre-registered study on the public T-ECD benchmark of whether what users do in retail, marketplace and offers services helps rank who will try a new service, with a primer on adoption, landmarking, leakage and evaluation.</p><div class="hero-meta"><span><b><a href="https://anhnd3.github.io/" rel="author">Aiden</a></b></span><span class="release-meta">Article 1 of 4 · Published v1.2 · <time datetime="2026-12-12">12 December 2026</time> · Core results v1.0</span></div><div class="hero-action"><a class="btn-lime" href="#product-brief">Read the practical overview <span aria-hidden="true">↗</span></a><a class="text-action" href="#foundations-what-kind-of-problem">Technical study →</a><a class="text-action" href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/tree/main/src/csr/modules/adoption">Article 1 code ↗</a><a class="text-action" href="https://anhnd3.github.io/research-portfolio/#research">Research index ↗</a></div></div></section>
+<section class="outlook" aria-label="Central question and evidence boundary"><div id="central-question"><p class="overline-sm">Central question</p><h2>Does what a user does in other services tell us who will try a new one?</h2><p class="plain-lead">A multi-service app often has to decide which service to introduce next. A service may know little about a customer who already uses other parts of the app. This study asks whether those existing interactions can help identify likely new users before any campaign is launched.</p><p>Partly. On T-ECD Small, adding other-service features to activity and target-service history raises average precision (AP) for the first retail order by +10.5% [+6.4%, +15.2%] on a pre-registered, locked test. The gain is concentrated in users with no retail history and comes mainly from the offers service. For marketplace and offers clickouts the gains are positive but small.</p><p>One qualifier comes from a later, separately registered extension (X6, section 10). When both arms also see a long lookback of up to 365 days, the A1 gain on the locked test is +3.8% [-1.0%, +8.8%] (Holm p 0.136), which the registered rule reads as inconclusive. The validation value, +9.1% [+4.7%, +13.6%], did not replicate on the test. A large part of the A1 signal overlaps with a user's own longer retail history. The signal stays large for users with no retail history ever (+50.5% [+39.9%, +66.6%]) and is near zero in point value for lapsed users (+3.4% [-2.1%, +9.4%], the interval contains 0). A check on label censoring supports the core claim: on users with no retail order before day 1082 the core gain is +11.9% [+7.0%, +17.5%].</p><p class="metric-note"><strong>How to read AP:</strong> Average precision summarises how well a ranking puts actual future adopters near the top. The retail result compares 0.02342 with 0.02587: +10.5% relative AP, not +10.5 percentage points, conversion uplift, or revenue growth.</p></div><aside id="evidence-boundary"><p class="overline-sm">Evidence boundary</p><p><strong>What this is.</strong> A design registered before the test was read, a locked test scored once, and one confirmed ecosystem, T-ECD (retail, marketplace and offers services with aligned user identifiers). A replication on a second pair, Zvuk to MegaMarket, was run and is inconclusive. A later extension, X6 (long lookback, reviews, receipts, pseudo-sectors, a source lattice and a label audit), was registered separately and its test was read once after its validation report was committed.</p>
+<p><strong>What it measures.</strong> Predictive association: features from other services help rank likely adopters. It makes no claim that these behaviours bring adoption about or about what an intervention would do.</p></aside></section>
+<section class="evidence-strip" id="evidence-at-a-glance"><p class="blk-label">Evidence at a glance</p><div class="kpis"><div class="kpi"><span class="kv">+10.5%</span><span class="kl">Better ranking for first observed retail orders</span><span class="kn">Q5 vs Q2 · relative AP · 95% CI [+6.4%, +15.2%]; above the registered +5% threshold.</span></div><div class="kpi"><span class="kv">+40.1%</span><span class="kl">Better ranking for users without retail activity in the previous 60 days</span><span class="kn">A1 · relative AP · 95% CI [+34.7%, +46.5%]; 10,419 positive rows, not new platform users.</span></div><div class="kpi"><span class="kv">Offers</span><span class="kl">Offers supplied the clearest retail signal</span><span class="kn">Adding offers: +7.1% [+3.6%, +11.3%]; removing offers: −6.4% [−9.2%, −3.1%]. Association, not causation.</span></div><div class="kpi"><span class="kv">No gain</span><span class="kl">No tested sequence or deep tabular model beat LightGBM</span><span class="kn">Event order added little in this setup; sequence models had smaller tuning budgets.</span></div><div class="kpi"><span class="kv">+6.5%</span><span class="kl">Payment features: separate XGBoost comparison</span><span class="kn">A1 · relative AP +6.5% [+2.1%, +11.9%] on test; validation inconclusive. Not additive to +10.5%.</span></div><div class="kpi"><span class="kv">Open</span><span class="kl">External replication remains inconclusive</span><span class="kn">Zvuk → MegaMarket: +3.9% relative AP [−2.7%, +10.6%]; neither confirmation nor equivalence.</span></div><div class="kpi"><span class="kv">+3.8%</span><span class="kl">Long lookback on both sides (X6): first retail order, AP gain of Q5L over Q2L</span><span class="kn">[-1.0%, +8.8%], Holm p 0.136, inconclusive; validation +9.1% did not replicate on the test</span></div><div class="kpi"><span class="kv">+50.5%</span><span class="kl">Long lookback, users with no retail history ever</span><span class="kn">[+39.9%, +66.6%]; lapsed users +3.4% [-2.1%, +9.4%], interval contains 0</span></div><div class="kpi"><span class="kv">+11.9%</span><span class="kl">Label-censoring check: core A1 on users with no retail order before day 1082</span><span class="kn">[+7.0%, +17.5%] on test; naive true-first +42.4% [+36.2%, +49.3%]; left-censored labels do not explain the core gain</span></div><div class="kpi"><span class="kv">Open</span><span class="kl">Receipts block (descriptive)</span><span class="kn">primary block +3.8% [-0.5%, +7.5%], inconclusive; sensitivity arm without catalogue-matched rows +5.4% [+2.2%, +8.6%], unexplained</span></div><div class="kpi"><span class="kv">No gain</span><span class="kl">Pseudo-sectors of brands; reviews add little</span><span class="kn">pseudo-sectors A1 +0.2% [-2.3%, +2.2%]; reviews about 8% of the A1 Shapley total</span></div></div></section>
+<div class="layout reading-layout">
+<details class="toc-top unified-toc" id="article-contents" open><summary>Contents</summary><nav aria-label="Contents" class="toc"><ol><li><a href="#product-brief"><span class="n">↗</span><span>Product overview &amp; pilot</span></a></li><li><a href="#research-brief"><span class="n">↗</span><span>Shareable evidence summary</span></a></li><li><a href="#foundations-what-kind-of-problem"><span class="n">01</span><span>Foundations: what kind of problem is first adoption?</span></a></li><li><a href="#the-task-and-data"><span class="n">02</span><span>The task and data</span></a></li><li><a href="#how-the-evidence-is-built"><span class="n">03</span><span>How the evidence is built</span></a></li><li><a href="#does-cross-domain-behaviour-help"><span class="n">04</span><span>Does cross-domain behaviour help?</span></a></li><li><a href="#who-benefits"><span class="n">05</span><span>Who benefits?</span></a></li><li><a href="#where-does-the-signal-come"><span class="n">06</span><span>Where does the signal come from?</span></a></li><li><a href="#does-it-survive-other-calendars"><span class="n">07</span><span>Does it survive other calendars, learners and representations?</span></a></li><li><a href="#does-it-travel"><span class="n">08</span><span>Does it travel?</span></a></li><li><a href="#do-payments-add-more"><span class="n">09</span><span>Do payments add more?</span></a></li><li><a href="#does-it-survive-a-longer"><span class="n">10</span><span>Does it survive a longer lookback?</span></a></li><li><a href="#key-takeaways"><span class="n">11</span><span>Key takeaways</span></a></li><li><a href="#status-and-provenance"><span class="n"></span><span>Status and provenance</span></a></li><li><a href="#references"><span class="n"></span><span>References</span></a></li></ol></nav></details>
+
+<main id="main" class="article">
+<section class="blk series-context" id="series"><p class="blk-label">Cross-Service Recommendation · Research Series</p><p><strong>01 Signal</strong> — Can behaviour in other services predict first adoption? This study establishes the predictive evidence and its limits before downstream decision-making.</p><p><strong>02 Decide</strong> — When is a score sufficiently useful to support a decision? <span class="series-status">Planned</span><br/><strong>03 Cause</strong> — Does an intervention create incremental value? <span class="series-status">Planned</span><br/><strong>04 Allocate</strong> — How should limited recommendation capacity be allocated? <span class="series-status">Planned</span></p><p>Each part addresses a different layer of the same research question. Predictive improvement alone establishes neither causal impact nor an optimal allocation policy.</p></section>
+
+
+<section aria-labelledby="product-title" class="product-brief" id="product-brief">
+<p class="blk-label">Product &amp; business / 3–5 minute reading path</p><h2 id="product-title">Start with existing signals.</h2>
+<p class="plain-lead">The most promising application is a better shortlist of existing platform users who have not recently interacted with a target service. Start with simple behavioural summaries and an existing ranking model, not a new AI platform.</p>
+<div class="toy"><p class="blk-label">Illustration · hypothetical, not experimental data</p><h3>Three users, no recorded retail activity</h3><p>All three use the app. Retail alone has little history to distinguish them. Other services reveal different patterns: browsing, clicking and saving an offer are different actions, even when the total number of interactions is similar. A model can test whether these patterns help rank potential first-time retail customers; the example does not establish which user will buy.</p><div class="toy-grid"><div><b>User A</b><span>Marketplace browsing</span><small>Few offer interactions</small></div><div><b>User B</b><span>Marketplace browsing</span><small>Several offer views and clicks</small></div><div><b>User C</b><span>Marketplace browsing</span><small>Repeated offer views, few clicks</small></div></div></div>
+<p class="comparison-note"><strong>Reading the headline.</strong> “+10.5%” is a relative improvement in ranking quality (average precision), not a revenue or conversion uplift.</p>
+<h3>What to prioritise</h3><p class="small-note">Proposed applications, not measured delivery effort or business impact. Relative effort assumes usable, permissioned event logs and an existing batch-scoring workflow.</p>
+<div class="priority-grid"><article><span class="tag">01 / First candidate</span><h4>Target-service cold start</h4><p>Test one target service with limited direct history; add summaries from one relevant source service. Keep overall activity and target history in the baseline.</p><span class="effort">Lower effort · potentially medium–high value</span></article><article><span class="tag">02 / Build on existing ML</span><h4>Event composition, not just counts</h4><p>Use action types, distinct items, ratios and recent activity windows. Compare source blocks separately; do not ingest everything by default.</p><span class="effort">Low–medium effort · potential predictive value</span></article><article><span class="tag">03 / Defer until evidence</span><h4>Sequence AI and extra data</h4><p>Keep LightGBM as a strong reference. Defer sequence infrastructure and payment enrichment until a matched local comparison shows useful gains.</p><span class="effort">Avoid premature complexity · impact unproven</span></article></div>
+<h3>A small, testable pilot</h3><ol class="pilot"><li><strong>Choose:</strong> one target service, a measurable first-observed qualifying event and one relevant source. Start with existing active platform users with sparse target history.</li><li><strong>Build:</strong> join authorised events by pseudonymous user ID; use timestamp, service, action type and optional item ID. Create point-in-time summaries (e.g. 1, 7, 30, 60 days). Compare Q2-style baseline and Q5-style enriched LightGBM; no new sequence stack required.</li><li><strong>Validate:</strong> use later, fully observed outcome windows, a data cutoff and gap to prevent leakage; exclude known prior adopters under the eligibility rules. The study uses 14-day outcomes and a 12-hour cutoff gap; adapt these to the local service.</li><li><strong>Decide:</strong> compare AP and uncertainty, and additionally precision/recall or lift at the actual targeting capacity. These capacity metrics are proposed, not reported results. Agree the minimum useful effect before looking at the test.</li><li><strong>Only then:</strong> test a campaign or placement with a randomised control and business guardrails before claiming incremental adoption or ROI. Slot allocation is a separate question.</li></ol>
+<p class="scope-line"><strong>Feasibility gate:</strong> shared identifiers, event quality, adequate history and labels, authorised cross-service access, privacy and data minimisation. Use approved local data; the research datasets are non-commercial. No production cost, latency, savings or commercial uplift was measured.</p>
+<aside class="research-cost" id="research-run-cost" aria-labelledby="research-run-title"><p class="blk-label">Feasibility / measured research resources</p><h3 id="research-run-title">What it takes (research run, not production)</h3><p>On one workstation (20 CPU threads, 40 GB RAM under WSL2), using T-ECD Small (3.5 million users):</p><div class="resource-grid"><div><span class="resource-label">Feature construction · S3</span><strong>≈ 8.5 min</strong><span>3.3 GB RAM</span></div><div><span class="resource-label">Full ladder + export · S3</span><strong>≈ 8 min</strong><span>16.1 GB peak RAM · 3 outcomes</span></div><div><span class="resource-label">Complete core locked-test run</span><strong>1 h 36 min</strong><span>28.6 GB peak summed RSS · including retuning</span></div></div><p>The selected model (LightGBM) runs on CPU; it needs no GPU. These timings describe separate research runs and are not additive. The main anticipated implementation cost is data work, not compute: joining permissioned event logs across services per user and computing features as of each scoring time so no future information leaks. Production cost, latency and business impact were not measured; a pilot is the way to measure them.</p><p class="resource-source">Measured sources: <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/blob/main/docs/pipeline/m1c_report.md">M1c pipeline report</a> · <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/blob/main/docs/articles/01-signal/article.md#7-reproducibility">Technical companion — Reproducibility</a>.</p></aside>
+<section class="score-bridge" id="scores-to-recommendations" aria-labelledby="scores-to-recommendations-title"><p class="blk-label">From prediction to decision</p><h3 id="scores-to-recommendations-title">From scores to recommendations</h3><p>This study scores each eligible user–service pair for the first observed qualifying outcome. Pairs with that outcome already recorded before the information cutoff are excluded; prior activity in other services becomes a signal for the remaining targets. Turning those scores into “which service to suggest” needs more than ranking:</p><div class="decision-steps"><div><span>02 / Decide</span><p>Calibrate probabilities to compare across services, then weigh value and display cost.</p></div><div><span>03 / Cause</span><p>A high score may mark users who would adopt anyway; measure the incremental effect of suggesting a service.</p></div><div><span>04 / Allocate</span><p>Coordinate competing services under limited slots and budgets.</p></div></div><p>Re-engaging users who have already completed the target outcome is a different problem (repeat use) and is out of scope. With many services, maintaining one model per service may become operationally costly; a shared model over user–service pairs is a natural candidate for further investigation, not a result tested here.</p></section>
+<div class="reading-path"><span class="blk-label">Read at your own depth</span><a href="#key-takeaways">Closing findings →</a><a href="#does-cross-domain-behaviour-help">Detailed evidence · 04–10 →</a><a href="#foundations-what-kind-of-problem">Methods · 01–03 →</a></div></section>
+<section aria-labelledby="brief-title" class="research-brief" id="research-brief"><p class="blk-label">Evidence summary / shareable research brief</p><h3 id="brief-title">What travels into a product discussion</h3><div id="brief-copy-source"><p><strong>Supported:</strong> On T-ECD Small, LightGBM Q5 versus Q2 improves ranking for first observed retail orders by +10.5% relative AP (0.02342 → 0.02587; 95% CI +6.4% to +15.2%). For users with no retail events in the preceding 60 days, the relative AP improvement is +40.1% (+34.7% to +46.5%). Offers is the clearest source; event composition matters more than volume or order in this setup.</p><p><strong>Qualified:</strong> Marketplace and offers clickout gains (+2.6%, +2.0%) are practically negligible under the registered ±5% equivalence rule. The tested sequence and deep tabular models did not beat LightGBM; tuning and input limitations apply. Payment enrichment gives +6.5% AP on a separate XGBoost test, with inconclusive validation. Zvuk → MegaMarket replication is inconclusive. With a long lookback on both sides the A1 gain on the test is +3.8% (95% CI -1.0% to +8.8%), inconclusive; a large part of the A1 signal overlaps with a user's own longer retail history.</p><p><strong>Application hypothesis:</strong> A narrow offline pilot for target-service cold start using approved cross-service event summaries and an existing tabular learner is a comparatively simple first candidate. Actual effort and benefit depend on local data readiness and must be measured. Test capacity-based ranking quality before considering a controlled campaign.</p><p><strong>Not established:</strong> Conversion or revenue uplift, causal impact, calibrated adoption probabilities, first-ever adoption, generalisation to other platforms, or a production cost/ROI estimate. Do not add or transfer the reported gains across cohorts, services or baselines.</p></div><div class="copy-row"><button class="a-btn" id="copy-brief" type="button">Copy evidence summary</button><span aria-live="polite" id="copy-status" role="status">Plain text · suitable for sharing or summarisation</span></div></section>
+<section class="blk brief in-brief" id="in-brief"><p class="blk-label">In brief</p><ul>
+<li>Features from other services raise AP for the first retail order by +10.5% [+6.4%, +15.2%] over activity and target history, with the lower bound above the pre-registered minimal meaningful effect of +5%. Marketplace and offers clickouts gain +2.6% and +2.0%, practically negligible.</li>
+<li>The first-order gain sits in users with no retail history (+40.1% [+34.7%, +46.5%]) and comes mainly from the offers service. Validation ablations suggest that source-event composition contributes more than volume alone.</li>
+<li>It holds under two other learner classes on validation. No tested sequence or deep tabular model beats LightGBM under the registered comparison, and shuffling event order costs little.</li>
+<li>Payments add a smaller and less stable gain on the test (+6.5% [+2.1%, +11.9%]; validation inconclusive). The replication on Zvuk and MegaMarket is inconclusive.</li>
+<li>A long lookback qualifies the first-order result. With up to 365 days of history on both sides, the A1 gain on the test is +3.8% [-1.0%, +8.8%] (Holm p 0.136), inconclusive by the registered reading; the validation value (+9.1% [+4.7%, +13.6%]) did not replicate. For B2 the registered "persists" rule is met (+5.5% [+4.3%, +6.8%]); B1 stays below the minimal meaningful effect (+3.7% [+1.9%, +5.3%]).</li>
+<li>A large part of the A1 signal overlaps with a user's own longer retail history. It stays large for users with no retail history ever (+50.5% [+39.9%, +66.6%]) and is near zero in point value for lapsed users (+3.4% [-2.1%, +9.4%]). Left-censored labels do not explain the core gain: on users with no retail order before day 1082 it is +11.9% [+7.0%, +17.5%].</li>
+<li>Reviews, receipts and brand pseudo-sectors add little or nothing determined, and the split of the gain between sources is descriptive and unstable between validation and test.</li>
+<li>All results are predictive associations from one ecosystem. LightGBM Q5 is the scorer handed to Article 2.</li>
+</ul></section>
+<aside class="callout" id="what-changed"><p class="blk-label">What changed in v1.2</p><ul>
+<li>New section 10 (X6): a long lookback of up to 365 days, a label-censoring audit, reviews, receipts, brand pseudo-sectors and a source lattice.</li>
+<li>The core claim is unchanged: +10.5% [+6.4%, +15.2%] with 60-day windows. The central answer, the evidence boxes and the takeaways now carry the qualifier that the A1 gain with a long lookback is inconclusive on the test.</li>
+<li>The Table 10 caption now says that its AP values are XGBoost values and differ from Table 07.</li>
+<li>Key takeaways are now section 11.</li>
+</ul></aside>
+<h2 id="foundations-what-kind-of-problem"><span class="sec-num">01</span><span>Foundations: what kind of problem is first adoption?</span></h2>
+<p>Sections 04 to 10 rest on five design choices, explained here in plain terms with their sources. A reader who knows landmarking and rolling-origin evaluation can go straight to section 02.</p>
+<h3 id="why-service-adoption-and-not">Why service adoption, and not next-item?</h3>
+<p>Next-item recommendation ranks items within a catalogue and typically relies on sufficiently persistent item identifiers. What gets recommended sits on a ladder of abstraction (Figure 01). The higher the rung, the more stable the unit and the less detail it carries.</p>
+<figure class="wide" id="figure-01"><div class="fig-box"><div aria-label="Abstraction ladder: SKU or offer, entity, category, service. Detail falls and stability rises from left to right; the series scores at the service rung." class="a-fig a-ladder-fig" role="group"><div class="a-ladder"><div class="a-rung" style="--i:0"><span class="a-tag">SKU or offer</span><p>One dated flight, one plan, one screening.</p><div class="a-meter-row"><span>detail</span><span aria-hidden="true" class="a-meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div><div class="a-meter-row"><span>stability</span><span aria-hidden="true" class="a-meter"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span></div></div><div class="a-rung" style="--i:1"><span class="a-tag">Entity</span><p>A route, a film, a merchant. Needs a mapping table to standardise.</p><div class="a-meter-row"><span>detail</span><span aria-hidden="true" class="a-meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span></div><div class="a-meter-row"><span>stability</span><span aria-hidden="true" class="a-meter"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></div></div><div class="a-rung" style="--i:2"><span class="a-tag">Category</span><p>Japanese food, action films, coach tickets. Depends on a taxonomy.</p><div class="a-meter-row"><span>detail</span><span aria-hidden="true" class="a-meter"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></div><div class="a-meter-row"><span>stability</span><span aria-hidden="true" class="a-meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span></div></div><div class="a-rung is-here" style="--i:3"><span class="a-tag">Service</span><p>Travel booking, retail shopping, utility services. Often more stable than individual items.</p><div class="a-meter-row"><span>detail</span><span aria-hidden="true" class="a-meter"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span></div><div class="a-meter-row"><span>stability</span><span aria-hidden="true" class="a-meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div><span class="a-badge">This series scores here</span></div></div><div aria-hidden="true" class="a-axis"><span>more detail, less stable</span><span class="a-axis-line"></span><span>less detail, more stable</span></div></div></div><figcaption><b>Figure 01.</b> The abstraction ladder of "the thing recommended". Next-item works at the left, where detail is highest and identifiers are least stable. This series scores at the service rung, which is often more stable than individual item identifiers.</figcaption></figure>
+<div aria-label="Table (scrolls sideways on narrow screens)" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>Industry</th>
+<th>Who holds the inventory</th>
+<th>Most stable unit</th>
+<th>Next-item fit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Telecom</td>
+<td>The operator; tens to hundreds of plans, rarely changing</td>
+<td>The plan</td>
+<td>Good</td>
+</tr>
+<tr>
+<td>Own-operated retail</td>
+<td>The retailer; large catalogue, stable ids</td>
+<td>SKU, category</td>
+<td>Good</td>
+</tr>
+<tr>
+<td>Marketplace</td>
+<td>Sellers; duplicated listings, constant stock-outs</td>
+<td>Category, seller</td>
+<td>Partial</td>
+</tr>
+<tr>
+<td>Travel and events</td>
+<td>Partners and venues; prices, seats and screenings live briefly</td>
+<td>Route, film, venue</td>
+<td>At route or film level</td>
+</tr>
+<tr>
+<td>Utility and regulated services</td>
+<td>Agencies and providers; no product choice</td>
+<td>The service itself</td>
+<td>Not meaningful</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 01.</b> The same question, "what do we recommend?", across industries.</p>
+<p>Four reasons support scoring at the service level.</p>
+<ol>
+<li><strong>Inventory ownership can be distributed.</strong> Partner offers may have short-lived identifiers, limiting item-level learning.</li>
+<li><strong>Multi-service platforms can make discovery decisions at the service level.</strong> Discovery placements and campaign capacity can be allocated at service level, while item selection is a separate ranking problem.</li>
+<li><strong>Target-domain cold start is common in this benchmark.</strong> Over 97% of eligible users have no retail event in the 60-day window. A next-item model has no history to read there. The remaining signal is behaviour in other services, which is the research question.</li>
+<li><strong>The outcome is rare and happens once.</strong> For A1 the prevalence is 0.22 to 0.25% on validation, and each first qualifying event is observed once within the dataset window. This is rare-event classification, not repeated ranking over long sequences, so gradient boosting on aggregates is the anchor and sequence models have to earn their place.</li>
+</ol>
+<p>The two layers complement each other: adoption picks the service, next-item the item inside it. Retail in T-ECD has real SKUs and stands in for "a service"; what carries over to other data is the protocol, not the numbers.</p>
+<h3 id="landmarking-and-discrete-time-survival">Landmarking and discrete-time survival</h3>
+<p>Each row is a pair (user, origin t). The question is whether the user's first qualifying event happens in [t, t + 14 days), using only information before a cutoff c = t − 12 h. The users still at risk at an origin are those who have not had the event yet; this is the risk set. Figure 02 shows the mechanism.</p>
+<figure class="wide" id="figure-02"><div class="fig-box"><div class="a-fig a-js" data-anim="landmark"><div aria-label="Landmarking animation (scrolls sideways on narrow screens)" class="fig-scroll" role="region" tabindex="0"><div aria-label="An origin slides week by week along the day axis. For each origin the figure shows a 60-day history window, a 12-hour embargo and a 14-day outcome window, and what happens to five illustrative users: still at risk, left the risk set, inside the embargo, or adopting inside the window." class="a-svg a-wide" role="img"></div></div><div class="a-controls"><button aria-pressed="true" class="a-btn" type="button">Pause</button><label class="a-range"><span>Origin</span><input aria-label="Choose an origin" max="19" min="0" step="1" type="range" value="12"/></label><output aria-live="off" class="a-out"></output></div><div aria-hidden="true" class="a-legend"><span><i class="k-hist"></i>history window</span><span><i class="k-emb"></i>12 h embargo (drawn wider than scale)</span><span><i class="k-out"></i>14-day outcome window</span><span><i class="k-ghost"></i>previous origin's outcome window</span></div></div></div><figcaption><b>Figure 02.</b> One origin at a time, drawn on the real day axis. The origin moves in 7-day steps; the history window ends at the cutoff, a 12-hour embargo follows, and the 14-day outcome window comes after. Users who adopted before the cutoff leave the risk set. The users and their adoption days are illustrative; the windows are the design.</figcaption></figure>
+<p>This design is called <strong>landmarking</strong> (van Houwelingen, 2007 [<a class="cite" href="#ref-1" title="Reference 1">1</a>]). It belongs to the discrete-time survival family [<a class="cite" href="#ref-2" title="Reference 2">2</a>, <a class="cite" href="#ref-3" title="Reference 3">3</a>] but is not the person-period form. Person-period analysis cuts time into non-overlapping periods and models one hazard per period. Here origins are 7 days apart and the horizon is 14, so label windows overlap and the same positive appears at several origins (on validation, repeated positives are 35% of positive rows).</p>
+<p>Survival thinking still gives three rules for the protocol (Table 02). Survival-specific metrics are not needed: a label is assigned only when its whole window has been observed, so binary metrics apply.</p>
+<div aria-label="Table (scrolls sideways on narrow screens)" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>Survival concept</th>
+<th>In this protocol</th>
+<th>If ignored</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Left-censoring</td>
+<td>Burn-in of 60 days: the user's first event must be earlier than c − 60 days</td>
+<td>Users who bought before the data began are counted as first-time</td>
+</tr>
+<tr>
+<td>Right-censoring</td>
+<td>A label is missing when the outcome window runs past the last observed day</td>
+<td>Unobserved users get label 0 and prevalence looks too low</td>
+</tr>
+<tr>
+<td>Risk set</td>
+<td>Users with an outcome before c are removed; those whose outcome falls in the embargo stay with label 0</td>
+<td>Information after the cutoff leaks into the population</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 02.</b> Three survival concepts and the rule each one produces.</p>
+<h3 id="time-leakage-and-rolling-origin">Time, leakage and rolling-origin evaluation</h3>
+<p>Rolling-origin evaluation scores a model at successive origins in time order, as periodic scoring in production would [<a class="cite" href="#ref-4" title="Reference 4">4</a>]. Labels here span 14 days, so a training label can reach into the validation period unless splits are separated by a gap and an embargo, the purge-and-embargo idea from financial machine learning [<a class="cite" href="#ref-5" title="Reference 5">5</a>]. Leakage is a family of failures, not one [<a class="cite" href="#ref-6" title="Reference 6">6</a>], and the split itself can change which model looks best [<a class="cite" href="#ref-7" title="Reference 7">7</a>]. Table 03 lists the forms met here and the control for each.</p>
+<div aria-label="Table (scrolls sideways on narrow screens)" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>Form of leakage</th>
+<th>Example here</th>
+<th>Control</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Features see the future</td>
+<td>An event after the cutoff enters a feature</td>
+<td>Features use events before c only; tests inject poison events after the cutoff</td>
+</tr>
+<tr>
+<td>Label windows cross splits</td>
+<td>A training label reaches into validation</td>
+<td>Calendar validator and label-window guard; a gap origin</td>
+</tr>
+<tr>
+<td>Risk-set leakage</td>
+<td>A user who already adopted stays in the population</td>
+<td>Eligibility rule; embargo cases kept with label 0</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 03.</b> Leakage forms and the control used.</p>
+<h3 id="the-model-landscape">The model landscape</h3>
+<p>The study compares families, not single models (Table 04).</p>
+<div aria-label="Table (scrolls sideways on narrow screens)" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>Family</th>
+<th>What it reads</th>
+<th>Role in this study</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Popularity heuristics; logistic regression</td>
+<td>Counts; log-scaled aggregates, linearly</td>
+<td>Floor (rung Q0) and sanity check</td>
+</tr>
+<tr>
+<td>Gradient boosting on aggregates: LightGBM [<a class="cite" href="#ref-8" title="Reference 8">8</a>], XGBoost [<a class="cite" href="#ref-9" title="Reference 9">9</a>], CatBoost [<a class="cite" href="#ref-10" title="Reference 10">10</a>]</td>
+<td>Window aggregates</td>
+<td>The anchor. Trees suit skewed counts, and boosting remains strong on tabular data [<a class="cite" href="#ref-11" title="Reference 11">11</a>, <a class="cite" href="#ref-12" title="Reference 12">12</a>]</td>
+</tr>
+<tr>
+<td>Deep tabular: TabM [<a class="cite" href="#ref-13" title="Reference 13">13</a>]</td>
+<td>The same aggregates, through an MLP ensemble</td>
+<td>Checks whether the learner, not the data, limits the result</td>
+</tr>
+<tr>
+<td>Sequence models: GRU [<a class="cite" href="#ref-14" title="Reference 14">14</a>], GRU4Rec [<a class="cite" href="#ref-15" title="Reference 15">15</a>], SASRec [<a class="cite" href="#ref-16" title="Reference 16">16</a>]</td>
+<td>The latest events as tokens, up to 500</td>
+<td>Keep order and timing that aggregates lose</td>
+</tr>
+<tr>
+<td>Cross-domain sequential recommenders: SyNCRec [<a class="cite" href="#ref-17" title="Reference 17">17</a>], ABXI [<a class="cite" href="#ref-18" title="Reference 18">18</a>], FLADRec [<a class="cite" href="#ref-19" title="Reference 19">19</a>]</td>
+<td>Item sequences across domains</td>
+<td>Context only. They solve next-item, not adoption</td>
+</tr>
+<tr>
+<td>Event-sequence transformers: SOHET [<a class="cite" href="#ref-20" title="Reference 20">20</a>], Perseus [<a class="cite" href="#ref-21" title="Reference 21">21</a>]</td>
+<td>Heterogeneous event streams, with pre-training</td>
+<td>Context only. Perseus comes from the group behind T-ECD [<a class="cite" href="#ref-22" title="Reference 22">22</a>]</td>
+</tr>
+<tr>
+<td>Hybrids and stacking [<a class="cite" href="#ref-23" title="Reference 23">23</a>, <a class="cite" href="#ref-24" title="Reference 24">24</a>, <a class="cite" href="#ref-25" title="Reference 25">25</a>, <a class="cite" href="#ref-26" title="Reference 26">26</a>]</td>
+<td>Both aggregates and a sequence model</td>
+<td>Tested as a late fusion and as a feature-level hybrid</td>
+</tr>
+<tr>
+<td>Tabular foundation models: TabPFN [<a class="cite" href="#ref-27" title="Reference 27">27</a>], TabICL [<a class="cite" href="#ref-28" title="Reference 28">28</a>]</td>
+<td>Rows as in-context examples</td>
+<td>Planned, not run</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 04.</b> Model families and their role. Run here: heuristics, logistic regression, boosting, TabM, sequence models and hybrids. The rest is context or planned work.</p>
+<p>The cross-domain sequential recommenders answer a different question (which item next, across domains), so they frame the field without being the baseline. Hybrids are common in practice: nuFormer joins transformer embeddings of transactions with engineered tabular features [<a class="cite" href="#ref-25" title="Reference 25">25</a>], and TBS rank-averages a boosted model with a fine-tuned sequence network, reporting that gains over a window-aggregate LightGBM shrink as labels and tabular data grow richer [<a class="cite" href="#ref-26" title="Reference 26">26</a>]. Tabular foundation models predict in one forward pass; TabPFN is built for small to moderate tables [<a class="cite" href="#ref-27" title="Reference 27">27</a>] and TabICL aims at larger ones [<a class="cite" href="#ref-28" title="Reference 28">28</a>]. A TabICLv2 arm was planned and not run, because the registered futility rule stopped the learner study (section 07).</p>
+<p>Event-sequence benchmarks give context. In EBES, permuting event order at test time lowered scores only a little on real-world datasets, which the authors read as order being less critical than it might seem [<a class="cite" href="#ref-29" title="Reference 29">29</a>]. In the Multimodal Banking Dataset, a baseline of hand-crafted aggregates stays among the strongest methods next to the best learned event encoder, and fusing modalities helps [<a class="cite" href="#ref-30" title="Reference 30">30</a>]. Neither transfers automatically, so this study tests the question on its own data.</p>
+<h3 id="evaluating-a-rare-event">Evaluating a rare event</h3>
+<ul>
+<li><strong>AP and not ROC.</strong> With a prevalence near 0.2%, ROC-AUC can look good for a weak ranking, while the AP of a random ranking equals the prevalence [<a class="cite" href="#ref-31" title="Reference 31">31</a>, <a class="cite" href="#ref-32" title="Reference 32">32</a>]. We report relative AP change.</li>
+<li><strong>Paired user-cluster bootstrap.</strong> The same user appears at several origins, so users are resampled, and both models are scored on the same resample [<a class="cite" href="#ref-33" title="Reference 33">33</a>, <a class="cite" href="#ref-34" title="Reference 34">34</a>]. Figure 03 shows how the interval forms.</li>
+<li><strong>Multiplicity.</strong> Holm's procedure controls the family-wise error across the three outcomes [<a class="cite" href="#ref-35" title="Reference 35">35</a>].</li>
+<li><strong>Minimal meaningful effect and equivalence.</strong> A smallest effect worth caring about is registered in advance (+5% relative). If the 90% interval lies inside ±5%, the difference is practically negligible, the logic of two one-sided tests [<a class="cite" href="#ref-36" title="Reference 36">36</a>]. An interval containing 0 is never read as equivalence.</li>
+<li><strong>Registration and tuning parity.</strong> The analysis is frozen before the test is read [<a class="cite" href="#ref-37" title="Reference 37">37</a>], and every arm gets the same budget of 50 Optuna trials [<a class="cite" href="#ref-38" title="Reference 38">38</a>].</li>
+</ul>
+<figure class="wide" id="figure-03"><div class="fig-box"><div class="a-fig a-js" data-anim="bootstrap" data-hi="15.2" data-lo="6.4" data-r="10.5"><div aria-label="Bootstrap animation (scrolls sideways on narrow screens)" class="fig-scroll" role="region" tabindex="0"><div aria-label="Users are resampled with replacement 1,000 times; each resample scores both models and records r. The histogram of r fills in and its 2.5th and 97.5th percentiles give the 95% interval, +6.4% to +15.2% around +10.5% for A1 on the locked test." class="a-svg a-wide a-bs" role="img"></div></div><div class="a-controls"><button class="a-btn" type="button">Replay</button></div></div></div><figcaption><b>Figure 03.</b> The paired user-cluster bootstrap. Each replicate resamples users with replacement, scores both models on the same resample and records r. After 1,000 replicates the 2.5th and 97.5th percentiles give the 95% interval. The dots are schematic; the interval shown is the reported one for A1 on the locked test.</figcaption></figure>
+<h2 id="the-task-and-data"><span class="sec-num">02</span><span>The task and data</span></h2>
+<p>T-ECD Small is a public benchmark of 227 days (days 1082 to 1308 on an undisclosed origin), 3,500,000 users and microsecond timestamps [<a class="cite" href="#ref-22" title="Reference 22">22</a>]. We use three services: <strong>retail</strong>, <strong>marketplace</strong> and <strong>offers</strong>. Reviews are dropped from the core ladder (too few positives); the extension in section 10 adds them as a feature block. Price is anonymised and not used in the core ladder; the payments extension in section 09 and the receipts block in section 10 are the exceptions. Region, socio-demographic cluster and item category have no snapshot time in the dataset card and are excluded.</p>
+<div aria-label="Table (scrolls sideways on narrow screens)" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Definition (as registered)</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td>First observed retail <code>order</code> event</td>
+<td>Primary</td>
+</tr>
+<tr>
+<td>B1</td>
+<td>First marketplace <code>clickout</code></td>
+<td>Secondary, high-intent engagement</td>
+</tr>
+<tr>
+<td>B2</td>
+<td>First offers <code>clickout</code></td>
+<td>Secondary, high-intent engagement</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 05.</b> Outcomes.</p>
+<p>A1 is a purchase event, not a verified first purchase: retail orders are item lines spread over minutes to hours, only about a third of order rows have an earlier view, click or cart of the same item, and "first" means first inside the observed window. B1 and B2 are clickouts, an intent signal, and are never pooled with A1.</p>
+<p>Evaluation uses all users (tier S3). Training uses a 20% user sample (tier S2) with negatives at weight 0.1. On the locked test A1 has 7,275,364 (user, origin) rows and 13,501 positive rows, B1 has 7,030,319 and 33,700, and B2 has 5,427,907 and 68,068. Prevalence is low (0.22 to 0.25% for A1 on validation), so results are reported as relative changes.</p>
+<h2 id="how-the-evidence-is-built"><span class="sec-num">03</span><span>How the evidence is built</span></h2>
+<p><strong>Landmarks.</strong> The horizon is H = 14 days, the history window W = 60 days and the burn-in B = 60 days. A user is eligible if the first event is earlier than c − B, the user has an event in any of the three services in the window, and no qualifying outcome occurred before c.</p>
+<p><strong>Calendar.</strong> Figure 04 draws the split to scale. The calendar is drift-aware: retail view volume steps up around days 1196 to 1208 (users with views per day rise from 764 to 2,929 while views per user stay flat). Training before the step and scoring after it could inflate the cross-domain gain, so three post-step origins are in training. The test still holds a group that train and validation never saw: users first seen from day 1196 (2.1% of eligible users at origin 1264, 6.6% at 1292).</p>
+<figure class="wide" id="figure-04"><div class="fig-box"><div class="a-fig a-play-fig" data-anim="calendar"><div aria-label="Split calendar (scrolls sideways on narrow screens)" class="fig-scroll" role="region" tabindex="0"><div class="a-wide"><svg aria-label="Split calendar to scale on the day axis 1082 to 1308: train origins 1150 to 1220, validation 1235, 1242 and 1249, a gap origin 1256, test origins 1264 to 1292; each origin has a 14-day label window." class="a-cal" role="img" viewbox="0 0 760 196"><rect class="k-drift" height="132" width="38.7" x="383.2" y="24"></rect><text class="t-note" text-anchor="middle" x="402.5" y="16">level shift of retail views, days 1196 to 1208</text><rect class="k-hb" height="14" width="219.0" x="16.0" y="34"></rect><text class="t-note" x="20.0" y="45">history + burn-in, first origin</text><rect class="s-train k-span" height="14" width="225.5" x="235.0" y="34"></rect><rect class="s-val k-span" height="14" width="45.1" x="508.8" y="34"></rect><rect class="s-gap k-span" height="14" width="9.7" x="571.7" y="34"></rect><rect class="s-test k-span" height="14" width="90.2" x="602.3" y="34"></rect><rect class="s-train a-lab" height="5" style="--k:0" width="45.1" x="235.0" y="96"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:0" width="4" x="233.0" y="62"></rect><rect class="s-train a-lab" height="5" style="--k:1" width="45.1" x="257.6" y="104"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:1" width="4" x="255.6" y="62"></rect><rect class="s-train a-lab" height="5" style="--k:2" width="45.1" x="280.1" y="96"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:2" width="4" x="278.1" y="62"></rect><rect class="s-train a-lab" height="5" style="--k:3" width="45.1" x="302.7" y="104"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:3" width="4" x="300.7" y="62"></rect><rect class="s-train a-lab" height="5" style="--k:4" width="45.1" x="325.2" y="96"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:4" width="4" x="323.2" y="62"></rect><rect class="s-train a-lab" height="5" style="--k:5" width="45.1" x="347.8" y="104"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:5" width="4" x="345.8" y="62"></rect><rect class="s-train a-lab" height="5" style="--k:6" width="45.1" x="370.3" y="96"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:6" width="4" x="368.3" y="62"></rect><rect class="s-train a-lab" height="5" style="--k:7" width="45.1" x="392.9" y="104"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:7" width="4" x="390.9" y="62"></rect><rect class="s-train a-lab" height="5" style="--k:8" width="45.1" x="415.4" y="96"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:8" width="4" x="413.4" y="62"></rect><rect class="s-train a-lab" height="5" style="--k:9" width="45.1" x="438.0" y="104"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:9" width="4" x="436.0" y="62"></rect><rect class="s-train a-lab" height="5" style="--k:10" width="45.1" x="460.5" y="96"></rect><rect class="s-train a-orig" height="26" rx="1" style="--k:10" width="4" x="458.5" y="62"></rect><rect class="s-val a-lab" height="5" style="--k:11" width="45.1" x="508.8" y="104"></rect><rect class="s-val a-orig" height="26" rx="1" style="--k:11" width="4" x="506.8" y="62"></rect><rect class="s-val a-lab" height="5" style="--k:12" width="45.1" x="531.4" y="96"></rect><rect class="s-val a-orig" height="26" rx="1" style="--k:12" width="4" x="529.4" y="62"></rect><rect class="s-val a-lab" height="5" style="--k:13" width="45.1" x="553.9" y="104"></rect><rect class="s-val a-orig" height="26" rx="1" style="--k:13" width="4" x="551.9" y="62"></rect><rect class="s-gap a-lab" height="5" style="--k:14" width="45.1" x="576.5" y="96"></rect><rect class="s-gap a-orig" height="26" rx="1" style="--k:14" width="4" x="574.5" y="62"></rect><rect class="s-test a-lab" height="5" style="--k:15" width="45.1" x="602.3" y="104"></rect><rect class="s-test a-orig" height="26" rx="1" style="--k:15" width="4" x="600.3" y="62"></rect><rect class="s-test a-lab" height="5" style="--k:16" width="45.1" x="624.8" y="96"></rect><rect class="s-test a-orig" height="26" rx="1" style="--k:16" width="4" x="622.8" y="62"></rect><rect class="s-test a-lab" height="5" style="--k:17" width="45.1" x="647.4" y="104"></rect><rect class="s-test a-orig" height="26" rx="1" style="--k:17" width="4" x="645.4" y="62"></rect><rect class="s-test a-lab" height="5" style="--k:18" width="45.1" x="669.9" y="96"></rect><rect class="s-test a-orig" height="26" rx="1" style="--k:18" width="4" x="667.9" y="62"></rect><rect class="s-test a-lab" height="5" style="--k:19" width="45.1" x="692.5" y="104"></rect><rect class="s-test a-orig" height="26" rx="1" style="--k:19" width="4" x="690.5" y="62"></rect><rect class="k-inner" height="34" rx="2" width="8" x="434.0" y="58"></rect><rect class="k-inner" height="34" rx="2" width="8" x="456.5" y="58"></rect><text class="t-note" text-anchor="middle" x="452.5" y="52">inner-val</text><line class="axis" x1="16" x2="744" y1="124" y2="124"></line><line class="tick" x1="16.0" x2="16.0" y1="120" y2="128"></line><text text-anchor="start" x="14.0" y="141">1082</text><line class="tick" x1="235.0" x2="235.0" y1="120" y2="128"></line><text text-anchor="middle" x="235.0" y="141">1150</text><line class="tick" x1="460.5" x2="460.5" y1="120" y2="128"></line><text text-anchor="middle" x="460.5" y="141">1220</text><line class="tick" x1="508.8" x2="508.8" y1="120" y2="128"></line><text text-anchor="middle" x="508.8" y="141">1235</text><line class="tick" x1="553.9" x2="553.9" y1="120" y2="128"></line><text text-anchor="middle" x="553.9" y="141">1249</text><line class="tick" x1="602.3" x2="602.3" y1="120" y2="128"></line><text text-anchor="middle" x="602.3" y="141">1264</text><line class="tick" x1="692.5" x2="692.5" y1="120" y2="128"></line><text text-anchor="middle" x="692.5" y="141">1292</text><line class="tick" x1="744.0" x2="744.0" y1="120" y2="128"></line><text text-anchor="end" x="746.0" y="141">1308</text><text class="lbl l-train" text-anchor="middle" x="347.8" y="160">train, 11 origins</text><text class="lbl l-val" text-anchor="middle" x="531.4" y="160">val, 3</text><text class="lbl l-test" text-anchor="middle" x="647.4" y="160">test, 5 origins</text><line class="lead" x1="576.5" x2="576.5" y1="148" y2="168"></line><text class="lbl l-gap" text-anchor="middle" x="576.5" y="182">gap origin 1256, unused here</text></svg></div></div><div aria-hidden="true" class="a-legend"><span><i class="s-train"></i>train</span><span><i class="s-val"></i>validation</span><span><i class="s-gap"></i>gap</span><span><i class="s-test"></i>locked test</span><span><i class="k-driftkey"></i>level shift</span><span>thin bars: each origin's 14-day label window</span></div></div></div><figcaption><b>Figure 04.</b> The split calendar on the day axis, to scale. Train origins 1150 to 1220 (11; inner-validation 1213 and 1220 for tuning and early stopping), validation 1235, 1242 and 1249, a gap origin 1256 not used here, and five locked test origins 1264 to 1292. A validator checks that labels of one split never reach the next (for example 1249 + 14 ≤ 1263.5). The amber band is the level shift of retail views.</figcaption></figure>
+<p><strong>Leak checks.</strong> On validation, raising the embargo from 12 h to 48 h lowers AP for every outcome and arm, as a leak-free pipeline should, and the A1 gain stays (+12.1% and +15.7%; point values). Training with negative weight 1 instead of 0.1 changes r by less than its seed spread.</p>
+<p><strong>Information ladder.</strong> Every rung after Q0 is a LightGBM model with the same protocol; rungs differ only in feature blocks (Figure 05). "Semantics" means event-type composition by surface and action, distinct items and conversion ratios over 1, 7, 30 and 60-day windows, not item content.</p>
+<figure class="wide" id="figure-05"><div class="fig-box"><div aria-label="Information ladder. Q1 has overall activity; Q2 adds target-service history; Q3 re-represents volume without new information; Q4 adds source volume per service; Q5 adds source semantics; Q6 adds transitions. The primary contrast is Q2 against Q5." class="a-fig a-info" role="img"><div class="a-grid"><div aria-hidden="true" class="g-h g-corner" style="grid-row:1;grid-column:1">rung</div><div aria-hidden="true" class="g-h" style="grid-row:1;grid-column:2"><span class="g-long">Activity</span><span class="g-short">Act.</span></div><div aria-hidden="true" class="g-h" style="grid-row:1;grid-column:3"><span class="g-long">Target history</span><span class="g-short">Target</span></div><div aria-hidden="true" class="g-h" style="grid-row:1;grid-column:4"><span class="g-long">Source volume</span><span class="g-short">Src vol.</span></div><div aria-hidden="true" class="g-h" style="grid-row:1;grid-column:5"><span class="g-long">Source semantics</span><span class="g-short">Src sem.</span></div><div aria-hidden="true" class="g-h" style="grid-row:1;grid-column:6"><span class="g-long">Transitions</span><span class="g-short">Trans.</span></div><div class="g-l" style="--r:0;grid-row:2;grid-column:1"><b>Q0</b><span>heuristics, no model</span></div><div class="g-q0" style="grid-row:2">popularity, frequency, recency, target engagement</div><div class="g-l" style="--r:1;grid-row:3;grid-column:1"><b>Q1</b><span>overall activity</span></div><div class="g-c c-act on" style="--r:1;grid-row:3;grid-column:2" title="Activity"></div><div class="g-c c-tgt" style="--r:1;grid-row:3;grid-column:3" title="Target history"></div><div class="g-c c-vol" style="--r:1;grid-row:3;grid-column:4" title="Source volume"></div><div class="g-c c-sem" style="--r:1;grid-row:3;grid-column:5" title="Source semantics"></div><div class="g-c c-trn" style="--r:1;grid-row:3;grid-column:6" title="Transitions"></div><div class="g-l prim" style="--r:2;grid-row:4;grid-column:1"><b>Q2</b><span>activity + target history</span></div><div class="g-c c-act on prim" style="--r:2;grid-row:4;grid-column:2" title="Activity"></div><div class="g-c c-tgt on prim" style="--r:2;grid-row:4;grid-column:3" title="Target history"></div><div class="g-c c-vol prim" style="--r:2;grid-row:4;grid-column:4" title="Source volume"></div><div class="g-c c-sem prim" style="--r:2;grid-row:4;grid-column:5" title="Source semantics"></div><div class="g-c c-trn prim" style="--r:2;grid-row:4;grid-column:6" title="Transitions"></div><div class="g-l" style="--r:3;grid-row:5;grid-column:1"><b>Q3</b><span>volume re-represented</span></div><div class="g-c c-act on" style="--r:3;grid-row:5;grid-column:2" title="Activity"></div><div class="g-c c-tgt on" style="--r:3;grid-row:5;grid-column:3" title="Target history"></div><div class="g-c c-vol same" style="--r:3;grid-row:5;grid-column:4" title="Source volume"></div><div class="g-c c-sem" style="--r:3;grid-row:5;grid-column:5" title="Source semantics"></div><div class="g-c c-trn" style="--r:3;grid-row:5;grid-column:6" title="Transitions"></div><div class="g-l" style="--r:4;grid-row:6;grid-column:1"><b>Q4</b><span>+ source volume per service</span></div><div class="g-c c-act on" style="--r:4;grid-row:6;grid-column:2" title="Activity"></div><div class="g-c c-tgt on" style="--r:4;grid-row:6;grid-column:3" title="Target history"></div><div class="g-c c-vol on" style="--r:4;grid-row:6;grid-column:4" title="Source volume"></div><div class="g-c c-sem" style="--r:4;grid-row:6;grid-column:5" title="Source semantics"></div><div class="g-c c-trn" style="--r:4;grid-row:6;grid-column:6" title="Transitions"></div><div class="g-l prim" style="--r:5;grid-row:7;grid-column:1"><b>Q5</b><span>+ source semantics</span></div><div class="g-c c-act on prim" style="--r:5;grid-row:7;grid-column:2" title="Activity"></div><div class="g-c c-tgt on prim" style="--r:5;grid-row:7;grid-column:3" title="Target history"></div><div class="g-c c-vol on prim" style="--r:5;grid-row:7;grid-column:4" title="Source volume"></div><div class="g-c c-sem on prim" style="--r:5;grid-row:7;grid-column:5" title="Source semantics"></div><div class="g-c c-trn prim" style="--r:5;grid-row:7;grid-column:6" title="Transitions"></div><div class="g-l" style="--r:6;grid-row:8;grid-column:1"><b>Q6</b><span>+ transitions</span></div><div class="g-c c-act on" style="--r:6;grid-row:8;grid-column:2" title="Activity"></div><div class="g-c c-tgt on" style="--r:6;grid-row:8;grid-column:3" title="Target history"></div><div class="g-c c-vol on" style="--r:6;grid-row:8;grid-column:4" title="Source volume"></div><div class="g-c c-sem on" style="--r:6;grid-row:8;grid-column:5" title="Source semantics"></div><div class="g-c c-trn on" style="--r:6;grid-row:8;grid-column:6" title="Transitions"></div><div class="g-br"><span>primary contrast Q2 to Q5</span></div></div><div aria-hidden="true" class="a-legend"><span><i class="c-act on"></i>Activity</span><span><i class="c-tgt on"></i>Target history</span><span><i class="c-vol on"></i>Source volume</span><span><i class="c-sem on"></i>Source semantics</span><span><i class="c-trn on"></i>Transitions</span><span><i class="c-vol same"></i>same information, new form</span></div></div></div><figcaption><b>Figure 05.</b> The information ladder. Blocks stack from heuristics (Q0) to the full tabular model with transitions (Q6). The pre-registered primary contrast is Q2 against Q5: what source volume and semantics add to activity and target history.</figcaption></figure>
+<p><strong>Reading rules.</strong> The primary measure is r = AP_Q5 / AP_Q2 − 1, where AP is PR-AUC per (target, origin), macro-averaged with positives as weights. The minimal meaningful effect (MME) is +5% relative, and each estimate is read by its 95% interval against 0 and the MME (Table 06). A CI that contains 0 is never reported as an effect and does not mean equivalence.</p>
+<div aria-label="Table (scrolls sideways on narrow screens)" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>Reading</th>
+<th>Condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Effect at least MME established</td>
+<td>Lower bound at least +5%</td>
+</tr>
+<tr>
+<td>Improvement, point at least MME</td>
+<td>Lower bound above 0, point at least +5%, lower bound below +5%</td>
+</tr>
+<tr>
+<td>Improvement below MME</td>
+<td>Lower bound above 0, point below +5%</td>
+</tr>
+<tr>
+<td>Practical equivalence</td>
+<td>The 90% CI lies inside (−5%, +5%)</td>
+</tr>
+<tr>
+<td>Negative result</td>
+<td>Upper bound below 0</td>
+</tr>
+<tr>
+<td>Inconclusive</td>
+<td>Everything else</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 06.</b> Reading rules, as registered.</p>
+<p><strong>Inference.</strong> With 1,000 replicates the smallest possible p is 0.001, so a Holm p of 0.003 is a floor, not an estimate. The cohort analysis has its own Holm family of six. <em>Naive</em> users have no event in the target domain in the 60-day window, <em>high-intent</em> users are in the top decile of recent target clicks (or have a cart or like event), and <em>aware</em> is the rest.</p>
+<h2 id="does-cross-domain-behaviour-help"><span class="sec-num">04</span><span>Does cross-domain behaviour help?</span></h2>
+<p>On the locked test, source-service features raise AP over activity and target history for all three outcomes (Table 07). Only A1 reaches the registered effect size.</p>
+<div aria-label="Table (scrolls sideways on narrow screens)" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>Positives</th>
+<th>AP Q2</th>
+<th>AP Q5</th>
+<th>r [95% CI]</th>
+<th>Reading</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td>13,501</td>
+<td>0.02342</td>
+<td>0.02587</td>
+<td class="num">+10.5% [+6.4%, +15.2%]</td>
+<td>Effect at least MME established (Holm p 0.003)</td>
+</tr>
+<tr>
+<td>B1</td>
+<td>33,700</td>
+<td>0.02197</td>
+<td>0.02255</td>
+<td class="num">+2.6% [+1.3%, +3.9%]</td>
+<td class="num">Improvement below MME; practically equivalent (90% CI [+1.5%, +3.7%])</td>
+</tr>
+<tr>
+<td>B2</td>
+<td>68,068</td>
+<td>0.03987</td>
+<td>0.04067</td>
+<td class="num">+2.0% [+1.2%, +2.8%]</td>
+<td class="num">Improvement below MME; practically equivalent (90% CI [+1.3%, +2.7%])</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 07.</b> Primary contrast Q2 to Q5, locked test, tier S3, seed 17.</p>
+<p>A1 is the only claim in the primary family that we label an established effect at or above the MME. B1 and B2 are positive with intervals above 0 but below it, and both meet the registered equivalence rule: small, detectable and practically negligible. They are intent signals, so we do not call them adoption gains.</p>
+<figure id="figure-06"><div aria-label="Figure 06 (scrolls sideways on narrow screens)" class="fig-scroll" role="region" tabindex="0"><img alt="Figure 06. The ladder on the locked test. Top: AP per rung (point values; the test report has no CI for single rungs and no Q0). Bottom: step contrasts with 95% CI on validation (blue) and the locked-test primary contrast (red)." decoding="async" loading="lazy" src="figures/fig1_ladder.png"/></div><p class="swipe">Swipe sideways to see the whole figure.</p><figcaption><b>Figure 06.</b> The ladder on the locked test. Top: AP per rung (point values; the test report has no CI for single rungs and no Q0). Bottom: step contrasts with 95% CI on validation (blue) and the locked-test primary contrast (red).</figcaption></figure>
+<p>Target-domain history (Q1 to Q2) is the large step on validation: A1 +32.3% [+24.8%, +40.4%], B1 +48.2% [+43.1%, +54.6%], B2 +12.1% [+11.0%, +13.2%]. On A1 the cross-domain gain is in the semantic step (Q4 to Q5 +8.8% [+5.8%, +11.6%]); re-representing volume (Q2 to Q3 -0.3% [-2.9%, +2.4%]), splitting volume across sources (Q3 to Q4 -0.7% [-3.7%, +2.3%]) and transition features (Q5 to Q6 -0.6% [-2.6%, +1.4%]) are inconclusive and practically equivalent.</p>
+<h3 id="how-stable-is-it-across">How stable is it across calendars?</h3>
+<p>Calendars other than the main one use tier S2 (about 20% of users) and the main-calendar parameters, so A1 has 2,602 to 3,276 positives rather than 13,501 and the intervals are wide (all rows are in the top panel of Figure 11). A refit with the validation origins on tier S3 gives A1 +9.6% [+5.9%, +13.4%], B1 +1.3% [-0.1%, +2.7%] and B2 +2.4% [+1.6%, +3.1%]. On S2 the main calendar gives A1 +7.9% [-3.1%, +17.9%] and the H28 calendar +14.2% [+6.0%, +22.4%].</p>
+<p>For A1 the sign is positive in every calendar, with points from +5.0% to +14.2%. Only H28 and the two S3 rows have an interval above 0; the other S2 rows are inconclusive, so the sensitivity runs are too small to confirm the A1 gain alone. B2 stays positive with an interval above 0 in every row and below the MME. <strong>B1 is not stable in sign:</strong> main_v1 (-2.2% [-6.6%, +1.2%]), B30 (-0.1% [-3.7%, +3.9%]) and B90 (-0.4% [-5.4%, +3.9%]) have the opposite sign to the main calendar on S2, all with intervals containing 0, and the refit's lower bound is -0.1%. On validation every calendar had the same sign as the main one, so the flips appeared only on the test. We do not interpret B1 further.</p>
+<p class="bridge"><strong>Product relevance.</strong> Use a matched target-only comparison before expanding data access. Retail supports a meaningful ranking gain; the two clickout outcomes do not justify the same investment on these results.</p>
+<h2 id="who-benefits"><span class="sec-num">05</span><span>Who benefits?</span></h2>
+<p><strong>Users with no retail history.</strong> For A1 the naive cohort gains +40.1% [+34.7%, +46.5%] (10,419 positives of 13,501), and the interaction naive minus non-naive is +36.4 points [+28.3, +44.6], positive. The naive cohort is over 97% of eligible users. For B1 (+6.5% [-3.2%, +16.6%]) and B2 (+11.8% [-7.5%, +23.8%]) the naive effects are inconclusive and the interactions (+4.0 [-5.4, +14.8], +9.8 [-9.3, +21.8]) are not determined. On validation the A1 pattern was the same (naive +31.0% [+22.8%, +37.7%]; aware and high-intent inconclusive). The cohort analysis was a validation discovery, and the test confirms it for A1 only.</p>
+<figure id="figure-07"><div aria-label="Figure 07 (scrolls sideways on narrow screens)" class="fig-scroll" role="region" tabindex="0"><img alt="Figure 07. Cohort effects. Red: locked test; blue and green: validation. No aware estimate is reported on the test." decoding="async" loading="lazy" src="figures/fig2_cohorts.png"/></div><p class="swipe">Swipe sideways to see the whole figure.</p><figcaption><b>Figure 07.</b> Cohort effects. Red: locked test; blue and green: validation. No aware estimate is reported on the test.</figcaption></figure>
+<p><strong>Source volume against semantics in the naive cohort.</strong> Q4 to Q5 inside the naive cohort, from stored test predictions, is A1 +37.9% [+32.8%, +44.1%] (effect at least MME established), B1 +6.0% [-1.4%, +17.1%] and B2 +12.5% [-0.8%, +24.3%] (both inconclusive).</p>
+<p><strong>Newer users.</strong> Users first seen from day 1196 form a descriptive stratum: A1 +3.9% [-16.8%, +34.9%] on 285 positives, not determined, against +10.5% [+6.4%, +15.5%] for older users.</p>
+<p class="bridge"><strong>Targeting implication.</strong> The strongest opportunity is target-service cold start among existing users, not people new to the platform. There is no reliable result for the newer-user stratum.</p>
+<h2 id="where-does-the-signal-come"><span class="sec-num">06</span><span>Where does the signal come from?</span></h2>
+<p>Figure 08 summarises the A1 evidence on sources and on what kind of information matters. The full transfer cells are in Figure 09.</p>
+<figure class="wide" id="figure-08"><div class="fig-box"><div class="a-fig a-play-fig" data-anim="sources"><div aria-label="Sources figure (scrolls sideways on narrow screens)" class="fig-scroll" role="region" tabindex="0"><div class="a-wide a-wide2"><svg aria-label="Bars with 95% confidence intervals for A1. Adding offers to Q2 gives +7.1% and leaving it out of Q5 costs -6.4%, both with Holm p 0.004. Marketplace points the same way but with Holm p 0.076, so no direction is claimed. On validation only the semantic step Q4 to Q5 has an interval above zero." role="img" viewbox="0 0 780 372"><defs><pattern height="6" id="a-hatch" patterntransform="rotate(45)" patternunits="userSpaceOnUse" width="6"><rect class="hatch-bg" height="6" width="6"></rect><line class="hatch-ln" x1="0" x2="0" y1="0" y2="6"></line></pattern></defs><line class="mme" x1="467.3" x2="467.3" y1="30" y2="338"></line><line class="zero" x1="376.9" x2="376.9" y1="30" y2="338"></line><text class="t-head" x="16" y="20">A1 transfer, locked test (Holm p in brackets)</text><text class="t-head" x="16" y="190">A1 ladder steps, validation</text><text class="t-row" x="16" y="56">add offers</text><rect class="a-bar b-offers" data-o="left" height="16" style="--k:0" width="128.4" x="376.9" y="44"></rect><line class="a-wh" style="--k:0" x1="442.0" x2="581.3" y1="52" y2="52"></line><line class="a-wh" style="--k:0" x1="442.0" x2="442.0" y1="47" y2="57"></line><line class="a-wh" style="--k:0" x1="581.3" x2="581.3" y1="47" y2="57"></line><text class="t-val" x="626" y="56">+7.1% [+3.6%, +11.3%] (0.004)</text><text class="t-row" x="16" y="86">leave offers out</text><rect class="a-bar b-offers" data-o="right" height="16" style="--k:1" width="115.8" x="261.1" y="74"></rect><line class="a-wh" style="--k:1" x1="210.5" x2="320.8" y1="82" y2="82"></line><line class="a-wh" style="--k:1" x1="210.5" x2="210.5" y1="77" y2="87"></line><line class="a-wh" style="--k:1" x1="320.8" x2="320.8" y1="77" y2="87"></line><text class="t-val" x="626" y="86">-6.4% [-9.2%, -3.1%] (0.004)</text><text class="t-row" x="16" y="116">add marketplace</text><rect class="a-bar b-market hatched" data-o="left" height="16" style="--k:2" width="59.7" x="376.9" y="104"></rect><line class="a-wh" style="--k:2" x1="382.3" x2="501.7" y1="112" y2="112"></line><line class="a-wh" style="--k:2" x1="382.3" x2="382.3" y1="107" y2="117"></line><line class="a-wh" style="--k:2" x1="501.7" x2="501.7" y1="107" y2="117"></line><text class="t-val" x="626" y="116">+3.3% [+0.3%, +6.9%] (0.076)</text><text class="t-row" x="16" y="146">leave marketplace out</text><rect class="a-bar b-market hatched" data-o="right" height="16" style="--k:3" width="54.3" x="322.6" y="134"></rect><line class="a-wh" style="--k:3" x1="272.0" x2="375.1" y1="142" y2="142"></line><line class="a-wh" style="--k:3" x1="272.0" x2="272.0" y1="137" y2="147"></line><line class="a-wh" style="--k:3" x1="375.1" x2="375.1" y1="137" y2="147"></line><text class="t-val" x="626" y="146">-3.0% [-5.8%, -0.1%] (0.076)</text><text class="t-row" x="16" y="226">Q2 to Q3, volume re-represented</text><rect class="a-bar b-grey" data-o="right" height="16" style="--k:4" width="5.4" x="371.4" y="214"></rect><line class="a-wh" style="--k:4" x1="324.4" x2="420.3" y1="222" y2="222"></line><line class="a-wh" style="--k:4" x1="324.4" x2="324.4" y1="217" y2="227"></line><line class="a-wh" style="--k:4" x1="420.3" x2="420.3" y1="217" y2="227"></line><text class="t-val" x="626" y="226">-0.3% [-2.9%, +2.4%]</text><text class="t-row" x="16" y="256">Q3 to Q4, volume split by source</text><rect class="a-bar b-grey" data-o="right" height="16" style="--k:5" width="12.7" x="364.2" y="244"></rect><line class="a-wh" style="--k:5" x1="309.9" x2="418.5" y1="252" y2="252"></line><line class="a-wh" style="--k:5" x1="309.9" x2="309.9" y1="247" y2="257"></line><line class="a-wh" style="--k:5" x1="418.5" x2="418.5" y1="247" y2="257"></line><text class="t-val" x="626" y="256">-0.7% [-3.7%, +2.3%]</text><text class="t-row" x="16" y="286">Q4 to Q5, source semantics</text><rect class="a-bar b-sem" data-o="left" height="16" style="--k:6" width="159.2" x="376.9" y="274"></rect><line class="a-wh" style="--k:6" x1="481.8" x2="586.7" y1="282" y2="282"></line><line class="a-wh" style="--k:6" x1="481.8" x2="481.8" y1="277" y2="287"></line><line class="a-wh" style="--k:6" x1="586.7" x2="586.7" y1="277" y2="287"></line><text class="t-val" x="626" y="286">+8.8% [+5.8%, +11.6%]</text><text class="t-row" x="16" y="316">Q5 to Q6, transitions</text><rect class="a-bar b-grey" data-o="right" height="16" style="--k:7" width="10.9" x="366.0" y="304"></rect><line class="a-wh" style="--k:7" x1="329.8" x2="402.2" y1="312" y2="312"></line><line class="a-wh" style="--k:7" x1="329.8" x2="329.8" y1="307" y2="317"></line><line class="a-wh" style="--k:7" x1="402.2" x2="402.2" y1="307" y2="317"></line><text class="t-val" x="626" y="316">-0.6% [-2.6%, +1.4%]</text><line class="axis" x1="196" x2="612" y1="342" y2="342"></line><line class="tick" x1="196.0" x2="196.0" y1="338" y2="346"></line><text text-anchor="middle" x="196.0" y="359">-10%</text><line class="tick" x1="286.4" x2="286.4" y1="338" y2="346"></line><text text-anchor="middle" x="286.4" y="359">-5%</text><line class="tick" x1="376.9" x2="376.9" y1="338" y2="346"></line><text text-anchor="middle" x="376.9" y="359">0%</text><line class="tick" x1="467.3" x2="467.3" y1="338" y2="346"></line><text text-anchor="middle" x="467.3" y="359">+5%</text><line class="tick" x1="557.7" x2="557.7" y1="338" y2="346"></line><text text-anchor="middle" x="557.7" y="359">+10%</text><text class="t-note" x="471.3" y="40">MME +5%</text><text class="t-note" text-anchor="middle" x="404.0" y="376">relative AP change r, 95% CI</text></svg></div></div><div aria-hidden="true" class="a-legend"><span><i class="b-offers"></i>offers</span><span><i class="b-market hatched"></i>marketplace (hatched: Holm p 0.076, no direction claimed)</span><span><i class="b-sem"></i>semantic step</span><span><i class="b-grey"></i>other steps</span></div></div></div><figcaption><b>Figure 08.</b> Left: A1 transfer on the locked test, adding one source to Q2 or leaving one out of Q5; solid bars have Holm p 0.004, hatched bars have Holm p 0.076 and carry no claimed direction. Right: validation ladder steps for A1; only the semantic step Q4 to Q5 has an interval above 0.</figcaption></figure>
+<p>For A1, offers is the main source: adding it gives +7.1% [+3.6%, +11.3%] (Holm p 0.004) and removing it from Q5 costs -6.4% [-9.2%, -3.1%] (0.004). Marketplace points the same way (+3.3% [+0.3%, +6.9%] added, -3.0% [-5.8%, -0.1%] removed) but with Holm p of 0.076 for both, so we claim no direction for it. For B1, adding offers gives +1.6% [+0.5%, +2.7%] (0.008); the other B1 cells are not claimed. For B2, marketplace is the source: +1.9% [+1.0%, +2.7%] added and -1.8% [-2.5%, -1.1%] removed (0.008); retail adds nothing determined. No cell shows negative transfer. Q6 changes AP little against Q5 (A1 0.02545 against 0.02587; descriptive, no CI in the report).</p>
+<figure id="figure-09"><div aria-label="Figure 09 (scrolls sideways on narrow screens)" class="fig-scroll" role="region" tabindex="0"><img alt="Figure 09. Transfer by source domain, locked test. Hatched cells: CI contains 0 or Holm p of 0.05 or more; no direction is claimed." decoding="async" loading="lazy" src="figures/fig3_transfer.png"/></div><p class="swipe">Swipe sideways to see the whole figure.</p><figcaption><b>Figure 09.</b> Transfer by source domain, locked test. Hatched cells: CI contains 0 or Holm p of 0.05 or more; no direction is claimed.</figcaption></figure>
+<p><strong>What the model uses (descriptive, validation).</strong> Shuffling the offers group lowers A1 AP by 37.2% [-44.0%, -29.4%] for all users and by 70.1% [-76.1%, -61.0%] in the naive cohort; the marketplace group lowers it by 8.0% [-12.5%, -3.1%]. A model-free bridge agrees in direction: naive users who viewed offers items in the last 60 days adopt A1 at a lift of 8.09 [5.76, 12.32] over those who did not. These results describe the model, not behaviour.</p>
+<p><strong>Controls and matched event budget.</strong> Scoring Q5 with the source columns permuted lowers A1 AP by 37.3% [-40.7%, -33.0%], so the model does use them (Figure 10). At a fixed event budget, replacing half the target events by source events gives no reliable gain: eight of nine outcome-by-N cells have a CI containing 0 and one (B2, N = 20: +5.3% [+3.0%, +7.7%]) is above 0 and below the MME.</p>
+<figure id="figure-10"><div aria-label="Figure 10 (scrolls sideways on narrow screens)" class="fig-scroll" role="region" tabindex="0"><img alt="Figure 10. Controls on validation. Top: Q5 scored with source columns missing or permuted. Bottom: matched event budget." decoding="async" loading="lazy" src="figures/fig4_controls.png"/></div><p class="swipe">Swipe sideways to see the whole figure.</p><figcaption><b>Figure 10.</b> Controls on validation. Top: Q5 scored with source columns missing or permuted. Bottom: matched event budget.</figcaption></figure>
+<p class="bridge"><strong>Data implication.</strong> Start by testing source-specific action summaries instead of pooling every interaction. Offers is a useful candidate here; it need not be the right source for another service.</p>
+<h2 id="does-it-survive-other-calendars"><span class="sec-num">07</span><span>Does it survive other calendars, learners and representations?</span></h2>
+<p><strong>Other learners (X4, validation only, GPU).</strong> TabM and XGBoost were trained on Q2 and Q5 with the same protocol and budget and scored on the validation rows of the locked LightGBM. Two readings are kept apart. r_L = AP_Q5(L) / AP_Q2(L) − 1 asks whether the gain belongs to the data or to LightGBM. c_L = AP_Q5(L) / AP_Q5(LightGBM) − 1 asks whether any learner is a better scorer.</p>
+<div aria-label="Table (scrolls sideways on narrow screens)" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>LightGBM (locked), r</th>
+<th>TabM, r_L</th>
+<th>XGBoost, r_L</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td class="num">+7.7% [+3.5%, +11.1%]</td>
+<td class="num">+10.1% [+5.6%, +14.1%]</td>
+<td class="num">+10.3% [+6.5%, +14.7%]</td>
+</tr>
+<tr>
+<td>B1</td>
+<td class="num">+2.3% [+0.7%, +3.8%]</td>
+<td class="num">-0.3% [-2.1%, +1.3%]</td>
+<td class="num">+1.2% [-0.8%, +3.4%]</td>
+</tr>
+<tr>
+<td>B2</td>
+<td class="num">+1.7% [+1.0%, +2.5%]</td>
+<td class="num">+1.2% [+0.5%, +1.9%]</td>
+<td class="num">+3.0% [+2.1%, +4.1%]</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 08.</b> Reading 1 of the learner study (r_L), validation, seed 17.</p>
+<p>The A1 gain holds in both classes. The differences from LightGBM (+2.44 and +2.66 points) have intervals containing 0, and TabM and XGBoost have a lower Q2 AP (0.02264 and 0.02295 against 0.02583), so a larger r_L does not mean a better scorer. <strong>The B1 gain is not robust across learners:</strong> only LightGBM has an interval above 0. B2 gains are all below the MME. On the test, CatBoost gives A1 +5.7% [+1.9%, +9.4%] (lower bound below the MME), with the same sign and order of size as LightGBM for B1 and B2. On validation, logistic regression is worse than LightGBM everywhere (A1 Q5 -10.7% [-14.3%, -6.6%]).</p>
+<figure id="figure-11"><div aria-label="Figure 11 (scrolls sideways on narrow screens)" class="fig-scroll" role="region" tabindex="0"><img alt="Figure 11. Robustness of r. Top: calendars and refit on the locked test (red: tier S3; orange: tier S2). Bottom: other learner classes on validation, r_L per learner against its own Q2." decoding="async" loading="lazy" src="figures/fig5_robustness.png"/></div><p class="swipe">Swipe sideways to see the whole figure.</p><figcaption><b>Figure 11.</b> Robustness of r. Top: calendars and refit on the locked test (red: tier S3; orange: tier S2). Bottom: other learner classes on validation, r_L per learner against its own Q2.</figcaption></figure>
+<p>The ceiling reading is separate (Figure 12). On A1, c_L is -10.4% [-14.4%, -6.2%] for TabM and -9.0% [-12.5%, -5.3%] for XGBoost; no learner reaches the required +6.4% with a lower bound above 0. The registered futility rule ended the study there: RealMLP, TabICLv2 and the XGBoost variants were not run, and LightGBM Q5 stays the scorer for Article 2.</p>
+<figure id="figure-12"><div aria-label="Figure 12 (scrolls sideways on narrow screens)" class="fig-scroll" role="region" tabindex="0"><img alt='Figure 12. Ceiling reading of the learner study on validation. Dashed line: the +6.4% threshold for "better scorer". Not comparable with Figure 11.' decoding="async" loading="lazy" src="figures/fig6_ceiling.png"/></div><p class="swipe">Swipe sideways to see the whole figure.</p><figcaption><b>Figure 12.</b> Ceiling reading of the learner study on validation. Dashed line: the +6.4% threshold for "better scorer". Not comparable with Figure 11.</figcaption></figure>
+<p><strong>Sequence models (a GRU, then SASRec and others).</strong> A first study tuned one GRU over event tokens (the newest 500 events of the window) on a 20% user subset. The gate registered on validation was not passed (best arm, a late fusion on A1: +5.2% [-1.6%, +12.8%] against a required 6.4%), and on the locked test the GRU against Q6 is A1 -5.5% [-19.5%, +10.1%] (not determined), B1 -6.7% [-12.0%, -1.6%] (below Q6) and B2 -1.7% [-3.8%, +0.7%] (not determined).</p>
+<p>A larger study then trained SASRec (a causal transformer over the same tokens), TabM on the Q6 features, an untuned larger GRU (GRU-L), a feature-level hybrid (XGBoost-GPU Q6 plus the SASRec representation) and a late fusion with LightGBM Q6. An arm has value if r against LightGBM Q6 is at least +6.4% with the lower bound above 0 (Holm over 11 comparisons). <strong>No arm reaches it on any outcome, on validation or on test, and every sequence or tabular arm is below LightGBM Q6</strong> (Table 09). The late fusion is the closest on A1 and its interval on the test just contains 0 (on validation -3.8% [-6.2%, -1.2%]); the hybrid is not determined against its own XGBoost-GPU base, which is itself -12.2% [-16.2%, -8.5%] against LightGBM Q6.</p>
+<div aria-label="Table (scrolls sideways on narrow screens)" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>Arm (r against)</th>
+<th>A1</th>
+<th>B1</th>
+<th>B2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SASRec, all domains (LightGBM Q6)</td>
+<td class="num">-25.1% [-29.5%, -20.7%]</td>
+<td class="num">-12.9% [-14.9%, -11.0%]</td>
+<td class="num">-6.6% [-7.6%, -5.7%]</td>
+</tr>
+<tr>
+<td>TabM on Q6 (LightGBM Q6)</td>
+<td class="num">-8.6% [-12.9%, -3.8%]</td>
+<td class="num">-8.7% [-10.9%, -6.8%]</td>
+<td class="num">-1.3% [-2.0%, -0.4%]</td>
+</tr>
+<tr>
+<td>GRU-L (LightGBM Q6)</td>
+<td class="num">-26.9% [-31.0%, -22.7%]</td>
+<td class="num">-15.6% [-17.9%, -13.5%]</td>
+<td class="num">-5.2% [-6.2%, -4.3%]</td>
+</tr>
+<tr>
+<td>Late fusion with Q6 (LightGBM Q6)</td>
+<td class="num">-3.4% [-6.3%, +0.1%]</td>
+<td>not run</td>
+<td>not run</td>
+</tr>
+<tr>
+<td>Hybrid (XGBoost-GPU Q6)</td>
+<td class="num">+2.0% [-0.2%, +4.4%]</td>
+<td>not run</td>
+<td>not run</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 09.</b> Sequence and tabular arms against the reference, locked test, tier S3, seed 17. Values are r = AP_arm / AP_reference - 1; no row meets the value rule.</p>
+<p><strong>The cross-domain signal survives a change of representation.</strong> The same SASRec was trained on target-domain events only and on events of all three services, each with its own tuning. On the test the all-domain model is above the target-only one: A1 +34.7% [+25.5%, +41.8%], B1 +16.2% [+13.3%, +19.1%] and B2 +11.8% [+10.2%, +13.5%], all intervals above 0 (validation +43.6% [+33.6%, +53.4%], +6.8% [+3.3%, +10.2%] and +10.7% [+9.2%, +12.3%]).  These sizes are not comparable with the LightGBM contrast Q2 to Q5: a target-only sequence is almost empty for users with no target history, while Q2 already contains total activity. They show a direction, not a larger effect.</p>
+<p><strong>Event order adds little.</strong> Shuffling the order of the events in the window, with the same tokens and a separate tuning, gives nearly the same AP as the ordered model: shuffled to ordered is A1 -1.7% [-6.0%, +2.5%] on the test (not determined), B1 +3.6% [+2.1%, +5.4%] and B2 +1.2% [+0.3%, +2.2%]. The two B differences are below the MME and absent on validation (B1 -0.4% [-2.3%, +1.7%], B2 +0.0% [-0.8%, +0.9%]). In this setup the signal is carried mostly by which domains and actions occur, a bag of events, and little by their order (Figure 13).</p>
+<figure class="wide" id="figure-13"><div class="fig-box"><div class="a-fig a-js a-tok" data-anim="tokens"><div class="a-stream"><div class="a-slabel">Target-only stream, a user with no retail history</div><div class="a-empty">no retail events in the window: nothing to read</div></div><div class="a-stream"><div class="a-slabel">All-domain stream, same user <span aria-live="off" class="a-state">original order</span></div><div aria-label="Twelve illustrative tokens from marketplace and offers, shown in original order and then shuffled." class="a-chips" role="img"><span class="a-chip d-m" data-i="0"><b>M</b>v</span><span class="a-chip d-o" data-i="1"><b>O</b>v</span><span class="a-chip d-o" data-i="2"><b>O</b>v</span><span class="a-chip d-m" data-i="3"><b>M</b>c</span><span class="a-chip d-o" data-i="4"><b>O</b>c</span><span class="a-chip d-m" data-i="5"><b>M</b>v</span><span class="a-chip d-o" data-i="6"><b>O</b>v</span><span class="a-chip d-m" data-i="7"><b>M</b>c</span><span class="a-chip d-o" data-i="8"><b>O</b>v</span><span class="a-chip d-o" data-i="9"><b>O</b>c</span><span class="a-chip d-m" data-i="10"><b>M</b>v</span><span class="a-chip d-o" data-i="11"><b>O</b>v</span></div></div><div class="a-controls"><button aria-pressed="false" class="a-btn" type="button">Shuffle</button><span class="a-hint token-legend">Legend: <b>M</b> = marketplace · <b>O</b> = offers · <b>v</b> = view · <b>c</b> = click. Illustrative tokens.</span></div><div class="a-tiles"><div class="a-tile"><span class="a-tv">+34.7%</span><span class="a-tl">all-domain over target-only SASRec, A1, locked test</span><span class="a-tn">[+25.5%, +41.8%]</span></div><div class="a-tile"><span class="a-tv">-1.7%</span><span class="a-tl">shuffled to ordered SASRec, A1, locked test: not determined</span><span class="a-tn">[-6.0%, +2.5%]</span></div></div></div></div><figcaption><b>Figure 13.</b> What the sequence models read. A target-only stream is empty for a user with no retail history; an all-domain stream is not. Shuffling the tokens changes the order but not the bag. Test results: all-domain over target-only A1 +34.7% [+25.5%, +41.8%]; shuffled to ordered A1 -1.7% [-6.0%, +2.5%], not determined. Tokens are illustrative.</figcaption></figure>
+<p><strong>What this does not show.</strong> SASRec was tuned with about 9 trials per study (the cost rule) against 50 for the tabular models, GRU-L was not tuned, and the tokens carry no amounts or prices. The claim is that these sequence models, in this setup, did not beat LightGBM; it is not a statement about sequence models in general.</p>
+<p class="bridge"><strong>Engineering implication.</strong> A batch feature pipeline plus a tabular model is the defensible starting architecture here. No production latency or cost comparison was performed, and the result does not rule out future sequence improvements.</p>
+<h2 id="does-it-travel"><span class="sec-num">08</span><span>Does it travel?</span></h2>
+<p>A replication uses Zvuk (music listening) as source and first MegaMarket order as target [<a class="cite" href="#ref-39" title="Reference 39">39</a>], for Zvuk-active users with no MegaMarket event before the cutoff, W = B = 30 days, test origins 96 and 103, comparing R1 (Zvuk volume) with R5 (plus listening semantics). The test has 156,793 rows and 3,342 positives. The result is r = +3.9% [-2.7%, +10.6%], p = 0.28: <strong>inconclusive</strong>. The interval contains 0, and the 90% interval [-1.8%, +9.4%] is not inside ±5%, so equivalence is not shown either. The validation run of the same design was also inconclusive (+1.2% [-4.0%, +6.9%]); point values by seed are +3.9%, +5.5% and +6.6% (descriptive).</p>
+<p>The replication models are close to random (AUC 0.52 on validation), so a relative AP difference between two almost random rankings has little to detect, and data, outcome, windows and population differ from T-ECD. The replication neither reproduces nor contradicts the A1 result.</p>
+<p class="bridge"><strong>Transfer implication.</strong> Reuse the experimental protocol, not the reported gain, when moving to a different business or ecosystem.</p>
+<h2 id="do-payments-add-more"><span class="sec-num">09</span><span>Do payments add more?</span></h2>
+<p>T-ECD Small has no payments, but its users are a subset of the users of T-ECD Full with the same ids, so the Full payment events of Small users (days 1089 to 1291, filtered) are used. A payment row has a user, a time, an anonymised price and a brand id, with no type or category. The new source block P has 59 columns (counts, sums, recency and brand concentration over 7, 30 and 60 days). Both arms, Q5 and Q5 + P, are XGBoost on GPU with the same tuning protocol; r = AP(Q5 + P) / AP(Q5) − 1 on the same rows, with Holm over the three outcomes. "Payments add value" needs r at least +5% and a lower bound above 0. The validation boosters scored the test once. The payments are T-ECD data, not a new dataset.</p>
+<p><strong>Leakage check, registered before any result.</strong> A payment at a retail-catalogue brand just before an order could be the payment of the order itself. On train origins only, with no model, the share of A1 positives with a retail-brand payment in the 24 h before the cutoff is 24.54% against 15.99% for negatives, a risk ratio of 1.53 [1.46, 1.60]. This is below the registered switch rule (ratio at least 3 with lower bound at least 2), so P stayed the primary block and P_noretail (retail-brand payments removed) is a sensitivity arm.</p>
+<p class="comparison-note"><strong>Comparison note.</strong> AP values in this table come from the XGBoost comparison run for X5, so they differ from the LightGBM values in Table 07; compare the relative change within this table only.</p><div aria-label="Table (scrolls sideways on narrow screens)" class="table-wrap" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>AP Q5</th>
+<th>AP Q5 + P</th>
+<th>Test r [95% CI]</th>
+<th>Val r [95% CI]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td>0.02142</td>
+<td>0.02282</td>
+<td class="num">+6.5% [+2.1%, +11.9%]</td>
+<td class="num">+2.2% [-2.3%, +6.4%]</td>
+</tr>
+<tr>
+<td>B1</td>
+<td>0.02127</td>
+<td>0.02056</td>
+<td class="num">-3.3% [-5.0%, -1.7%]</td>
+<td class="num">-2.0% [-4.0%, +0.3%]</td>
+</tr>
+<tr>
+<td>B2</td>
+<td>0.03955</td>
+<td>0.04083</td>
+<td class="num">+3.2% [+2.5%, +4.0%]</td>
+<td class="num">+2.1% [+1.4%, +2.8%]</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 10.</b> Q5 to Q5 + P (XGBoost-GPU), seed 17. AP values are test values from XGBoost, so they differ from the LightGBM values of Table 07; compare the relative change within this table. A1 is primary.</p>
+<p><strong>A1.</strong> On the test the result is +6.5% [+2.1%, +11.9%] (Holm p 0.004). It meets the registered rule, with the lower bound below the MME, and by seed the point values are +4.6% (seed 23) and +7.7% (seed 42). Validation did not show it (+2.2% [-2.3%, +6.4%], inconclusive). The evidence is therefore positive but weaker and less stable than the core cross-domain result (+10.5% [+6.4%, +15.2%], lower bound above the MME). <strong>B1</strong> is negative, -3.3% [-5.0%, -1.7%], and practically equivalent; <strong>B2</strong> is +3.2% [+2.5%, +4.0%], below the MME and practically equivalent.</p>
+<p><strong>Sensitivity arm and naive users (descriptive; no claim from them).</strong> Without retail-brand payments the A1 result is +8.6% [+4.2%, +12.7%] on the test and +5.5% [+1.2%, +9.5%] on validation, so removing them does not shrink the A1 gain, which fits the leakage check. In the naive cohort A1 is +10.3% [+4.3%, +15.8%] and B2 +28.5% [+15.5%, +37.7%]: the payment gain is largest where the user has no target history, in line with the core finding.</p>
+<p>X5 is an extension read against its own XGBoost Q5; it does not change the core claim, and LightGBM Q5 stays the scorer handed to Article 2.</p>
+<p class="bridge"><strong>Investment implication.</strong> Treat payments as a separate optional experiment, not a prerequisite. Its smaller, less stable gain and data-access requirements make it a weaker first-pilot candidate.</p>
+<h2 id="does-it-survive-a-longer"><span class="sec-num">10</span><span>Does it survive a longer lookback?</span></h2>
+<p>The core design looks back 60 days. That choice hides two things. A user with no retail event in the window (naive) may have shopped at the retailer months earlier. And a retail order before day 1082, the first day of the Small files, is invisible to the core labels, so some "first" orders are repeat orders. X6 asks whether the A1 result holds when every arm also sees a longer lookback, and how large the label problem is. It was registered on 10 December 2026 (tag <code>a1-x6-prereg</code>), before any X6 result existed. All arms are XGBoost [<a class="cite" href="#ref-9" title="Reference 9">9</a>] on GPU with the X5 tuning protocol, and the test was scored once, by the boosters that scored validation. Only E1 below is a confirmatory family (Holm over the three outcomes). E0, E2, E3 and E4 are descriptive, and no claim is stated from an interval that contains 0.</p>
+<h3 id="the-label-problem-e0">The label problem (E0)</h3>
+<p>The core first-event index starts at day 1082, so a user whose first retail order came earlier still counts as a first adopter. History files for earlier days (retail from day 730, marketplace from 516, offers from 1022, reviews from day 0) let us measure this. On the test, 14.72% of the A1 positives (1,988 of 13,501) belong to users with a retail order before day 1082 ("returning"), against 1.93% of the rows. The positive rate is 1.42% for returning users and 0.16% for the rest ("true-first"). Naive rows split into "never" (no retail event of any action in all available history; 95.28% of naive rows, positive rate 0.11%) and "lapsed" (an earlier retail event, none in the last 60 days; 4.72%, rate 0.81%). For 65.93% of the users counted in the audit (1,527,242 of 2,316,470) the first event in the full history is earlier than the first event in the Small files. The offers history covers only 60 days before day 1082, so the audit for B2 is weak. These numbers describe the problem and change no choice in the design.</p>
+<h3 id="the-primary-result-e1">The primary result (E1)</h3>
+<p>Q2L is Q2 plus the target service's own long windows. Q5L is Q5 plus the long windows of the target and of the other services, and a block of review features. Both arms see the long target history, so r_L = AP(Q5L) / AP(Q2L) − 1 is the cross-service gain given that history. The long windows run from 60 to 180 and from 180 to 365 days before the cutoff for retail, marketplace and reviews, and from 60 to 120 days for offers, whose history starts at day 1022. They do not overlap the 60-day window. The signal "persists" only if r_L is at least +5% with a lower bound above 0.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table (scrolls sideways on narrow screens)"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>AP Q2L</th>
+<th>AP Q5L</th>
+<th>Test r_L [95% CI]</th>
+<th>Val r_L [95% CI]</th>
+<th>Reading on the test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td>0.02292</td>
+<td>0.02378</td>
+<td class="num">+3.8% [-1.0%, +8.8%]</td>
+<td class="num">+9.1% [+4.7%, +13.6%]</td>
+<td>Inconclusive (Holm p 0.136); does not persist</td>
+</tr>
+<tr>
+<td>B1</td>
+<td>0.02130</td>
+<td>0.02208</td>
+<td class="num">+3.7% [+1.9%, +5.3%]</td>
+<td class="num">+2.4% [+0.3%, +4.6%]</td>
+<td>Improvement below MME (Holm p 0.003); does not persist</td>
+</tr>
+<tr>
+<td>B2</td>
+<td>0.03833</td>
+<td>0.04045</td>
+<td class="num">+5.5% [+4.3%, +6.8%]</td>
+<td class="num">+6.2% [+5.0%, +7.4%]</td>
+<td>Improvement, point at least MME, lower bound below MME (Holm p 0.003); persists</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 11.</b> Q2L to Q5L (XGBoost-GPU), seed 17; AP values are test values from XGBoost and differ from the LightGBM values of Table 07. A1 is the headline.</p>
+<figure id="figure-14"><div class="fig-scroll" tabindex="0" role="region" aria-label="Figure 14 (scrolls sideways on narrow screens)"><img src="figures/fig7_longlookback.png" alt="Figure 14. The cross-service gain with a long lookback, validation and locked test, against the +5% minimal meaningful effect." loading="lazy"></div><p class="swipe">Swipe sideways to see the whole figure.</p><figcaption><b>Figure 14.</b> The cross-service gain with a long lookback, validation and locked test, against the +5% minimal meaningful effect.</figcaption></figure>
+<p><strong>A1 is inconclusive on the test.</strong> r_L is +3.8% [-1.0%, +8.8%] (Holm p 0.136). The interval contains 0, so the registered reading is inconclusive and the persists rule is not met. On validation the value was +9.1% [+4.7%, +13.6%], which met the rule; it did not replicate on the test, and the test carries the claim. B2 meets the persists rule (+5.5% [+4.3%, +6.8%]), with a lower bound below the MME. B1 is an improvement below the MME (+3.7% [+1.9%, +5.3%]).</p>
+<p><strong>Against the 60-day design.</strong> With the same learner and tuning, the 60-day gain for A1 is r_short +8.4% [+2.5%, +13.4%] (XGBoost, with Q2 tuned in X6; the core LightGBM value is +10.5%). The difference r_L − r_short is -4.6 points [-8.9, +0.3]. For B1 it is +1.2 points [-0.7, +3.0] and for B2 +2.7 points [+1.6, +3.9].</p>
+<p><strong>Where the long windows help.</strong> For A1 the long windows add more to the arm without sources: AP(Q2L) against AP(Q2) is +16.0% [+11.0%, +20.8%], and AP(Q5L) against AP(Q5) is +11.0% [+6.7%, +15.3%]. The baseline becomes stronger, so the cross-service increment shrinks. For B2 the pattern is the other way round (-0.4% [-1.3%, +0.6%] and +2.3% [+1.4%, +3.1%]). The registration noted that the long windows are denser at later origins: among the S3 origins, retail rows in the 60 to 180-day window go from 50,954,826 at origin 1235 to 91,213,332 at origin 1292. The raw counts were not normalised, and we do not test whether this explains the gap between validation and test.</p>
+<h3 id="who-carries-the-a1-gain">Who carries the A1 gain</h3>
+<p>Table 12 splits r_L by cohort on the test (descriptive, outside Holm).</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table (scrolls sideways on narrow screens)"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>All users</th>
+<th>Naive</th>
+<th>Never</th>
+<th>Lapsed</th>
+<th>True-first</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td class="num">+3.8% [-1.0%, +8.8%]</td>
+<td class="num">+17.9% [+14.1%, +22.4%]</td>
+<td class="num">+50.5% [+39.9%, +66.6%]</td>
+<td class="num">+3.4% [-2.1%, +9.4%]</td>
+<td class="num">+6.3% [+0.7%, +12.7%]</td>
+</tr>
+<tr>
+<td>B1</td>
+<td class="num">+3.7% [+1.9%, +5.3%]</td>
+<td class="num">+23.5% [+16.5%, +33.2%]</td>
+<td class="num">+21.7% [+8.1%, +37.9%]</td>
+<td class="num">+19.5% [+9.5%, +36.3%]</td>
+<td class="num">+3.7% [+1.8%, +5.4%]</td>
+</tr>
+<tr>
+<td>B2</td>
+<td class="num">+5.5% [+4.3%, +6.8%]</td>
+<td class="num">+21.6% [+12.1%, +34.8%]</td>
+<td class="num">+58.9% [+4.4%, +122.2%]</td>
+<td class="num">+21.7% [+11.9%, +35.6%]</td>
+<td class="num">+4.8% [+3.4%, +6.1%]</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 12.</b> r_L by cohort, locked test, seed 17. Never and lapsed split the naive cohort; true-first removes users with an order of the target kind before day 1082.</p>
+<p>A large part of the A1 signal overlaps with a user's own longer retail history. The signal stays large for users with no retail history ever: +50.5% [+39.9%, +66.6%], against +44.5% [+38.0%, +52.5%] for the same cohort in the 60-day core design (Table 13). For lapsed users, who had earlier retail history, the long-lookback value is near zero in point value (+3.4% [-2.1%, +9.4%], the interval contains 0), where the core 60-day design gave +17.7% [+6.7%, +30.3%] (Table 13). That fits the reading that what the other services told us about lapsed users is also visible in their own longer retail history, which both arms now see. On the true-first population r_L is +6.3% [+0.7%, +12.7%].</p>
+<h3 id="do-left-censored-labels-explain">Do left-censored labels explain the core gain? (E0b)</h3>
+<p>E0b re-analyses the saved core LightGBM predictions with returning users removed from both arms (true-first). It trains no model and is not new test evidence, because the test was read before; it is a descriptive check, read by the interval against 0 only.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table (scrolls sideways on narrow screens)"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>Core r, all users</th>
+<th>True-first</th>
+<th>Naive, true-first</th>
+<th>Never</th>
+<th>Lapsed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td class="num">+10.5% [+6.4%, +15.2%]</td>
+<td class="num">+11.9% [+7.0%, +17.5%]</td>
+<td class="num">+42.4% [+36.2%, +49.3%]</td>
+<td class="num">+44.5% [+38.0%, +52.5%]</td>
+<td class="num">+17.7% [+6.7%, +30.3%]</td>
+</tr>
+<tr>
+<td>B1</td>
+<td class="num">+2.6% [+1.3%, +3.9%]</td>
+<td class="num">+2.7% [+1.2%, +4.1%]</td>
+<td class="num">+7.3% [-2.5%, +18.9%]</td>
+<td class="num">+3.0% [-10.6%, +15.2%]</td>
+<td class="num">+16.6% [-7.8%, +49.6%]</td>
+</tr>
+<tr>
+<td>B2</td>
+<td class="num">+2.0% [+1.2%, +2.8%]</td>
+<td class="num">+2.1% [+1.1%, +3.0%]</td>
+<td class="num">+12.5% [-7.4%, +24.7%]</td>
+<td class="num">-5.9% [-26.4%, +76.8%]</td>
+<td class="num">+3.1% [-13.7%, +13.7%]</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 13.</b> The core Q2 to Q5 gain on the true-first population and on the never and lapsed cohorts, locked test (LightGBM, saved predictions).</p>
+<p>On the test the core A1 gain is +11.9% [+7.0%, +17.5%] for true-first users, against +10.5% [+6.4%, +15.2%] for all, and +42.4% [+36.2%, +49.3%] for naive true-first users. Left-censored labels do not explain the core gain. On validation the same check gives +8.3% [+3.9%, +12.3%] against +7.7% [+3.9%, +10.9%]. In the core, never users gain +44.5% [+38.0%, +52.5%] and lapsed users +17.7% [+6.7%, +30.3%], a difference of +26.8 points [+12.5, +40.4].</p>
+<h3 id="reviews-receipts-and-pseudo-sectors">Reviews, receipts and pseudo-sectors</h3>
+<p><strong>Reviews.</strong> A review is a rating of a brand, with no item and no category. They are rare: 75,814 of the 7,275,364 A1 test rows have a review in the window. In the long-lookback booster, the review columns hold 1.4% of the total gain for A1. In the source lattice below, reviews have a Shapley share of 7.6% for A1 and slightly negative shares for B1 (-2.1%) and B2 (-4.3%). Reviews add little.</p>
+<p><strong>Receipts (descriptive).</strong> A receipt is an item line of a purchase, with a transaction, an approximate item id, a price and a count. The block R (55 columns, 7, 30 and 60 days) is added to Q5 + P, so r_R = AP(Q5 + P + R) / AP(Q5 + P) − 1 reads receipts on top of payments. As in X5, a leakage check came first: a receipt matched to the retail catalogue just before an order could be the receipt of the order itself. On train origins only, with no model, 24.77% of A1 positives and 12.34% of negatives had such a receipt in the 24 h before the cutoff, a risk ratio of 2.01 [1.92, 2.09]. That is below the registered switch rule (ratio at least 3 with lower bound at least 2), so R stayed the primary block and R_nocat, which removes every row matched to the retail or marketplace catalogue, is the sensitivity arm.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table (scrolls sideways on narrow screens)"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>R (primary), test</th>
+<th>R_nocat (sensitivity), test</th>
+<th>R (primary), val</th>
+<th>R_nocat (sensitivity), val</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td class="num">+3.8% [-0.5%, +7.5%]</td>
+<td class="num">+5.4% [+2.2%, +8.6%]</td>
+<td class="num">+1.8% [-1.2%, +5.3%]</td>
+<td class="num">+5.0% [+2.4%, +7.7%]</td>
+</tr>
+<tr>
+<td>B1</td>
+<td class="num">-0.2% [-1.8%, +1.2%]</td>
+<td class="num">+2.5% [+0.9%, +4.1%]</td>
+<td class="num">+0.6% [-1.4%, +3.1%]</td>
+<td class="num">+0.7% [-1.3%, +2.6%]</td>
+</tr>
+<tr>
+<td>B2</td>
+<td class="num">+0.4% [-0.3%, +0.9%]</td>
+<td class="num">+0.6% [-0.0%, +1.2%]</td>
+<td class="num">+0.8% [+0.2%, +1.4%]</td>
+<td class="num">+1.0% [+0.4%, +1.6%]</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 14.</b> Receipts on top of Q5 + P (XGBoost-GPU), seed 17; p unadjusted, no "adds value" claim.</p>
+<p>For A1 the primary block is inconclusive on the test (+3.8% [-0.5%, +7.5%]) and on validation (+1.8% [-1.2%, +5.3%]). The sensitivity arm is positive on both, +5.4% [+2.2%, +8.6%] on the test and +5.0% [+2.4%, +7.7%] on validation. We have no explanation, and the pattern is descriptive. One hypothesis, not tested: receipt rows matched to the catalogue overlap with the retail history that L already holds, so the rows that remain carry the non-redundant part.</p>
+<p><strong>Pseudo-sectors (no gain).</strong> The brands with an embedding were grouped into 32 clusters of embedding space (no label used, no sector name claimed), and counts and sums of payments per cluster were added to Q5 + P. On the test, r_S is +0.2% [-2.3%, +2.2%] for A1, -0.4% [-2.0%, +1.0%] for B1 and -0.6% [-1.2%, -0.1%] for B2; on validation they are -1.8% [-3.5%, +0.4%], -1.6% [-3.6%, +0.4%] and +0.3% [-0.1%, +0.8%]. The A1 and B1 intervals contain 0 and the B2 test value is slightly negative; all are practically equivalent by the 90% rule.</p>
+<h3 id="which-sources-share-the-gain">Which sources share the gain? (E4)</h3>
+<p>The lattice fits every subset of five source units on top of Q2L (96 fits with the tuned configuration of the full model; one seed) and computes exact Shapley values of AP. The units are the other two services (each with its long windows), reviews, payments and receipts. The values are conditional on the shared activity block, and the lattice selects nothing.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table (scrolls sideways on narrow screens)"><table>
+<thead>
+<tr>
+<th>Unit</th>
+<th>Test share</th>
+<th>Val share</th>
+<th>Test Shapley value [95% CI]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U1 marketplace</td>
+<td>9.0%</td>
+<td>16.7%</td>
+<td>+0.00031 [-0.00021, +0.00092]</td>
+</tr>
+<tr>
+<td>U2 offers</td>
+<td>10.0%</td>
+<td>32.5%</td>
+<td>+0.00034 [-0.00031, +0.00092]</td>
+</tr>
+<tr>
+<td>U3 reviews</td>
+<td>7.6%</td>
+<td>5.5%</td>
+<td>+0.00026 [-0.00004, +0.00058]</td>
+</tr>
+<tr>
+<td>U4 payments</td>
+<td>32.2%</td>
+<td>13.9%</td>
+<td>+0.00111 [+0.00043, +0.00184]</td>
+</tr>
+<tr>
+<td>U5 receipts</td>
+<td>41.3%</td>
+<td>31.4%</td>
+<td>+0.00142 [+0.00074, +0.00211]</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 15.</b> A1, share of the total AP difference between the full set and the base Q2L by unit (test AP 0.02159 to 0.02503), and the test Shapley value with its 95% CI.</p>
+<p>On the test the A1 shares are receipts 41%, payments 32%, offers 10%, marketplace 9% and reviews 8%. On the test, payments and receipts are the most redundant pair (Shapley interaction index -0.000915, the lowest of the ten pairs); on validation receipts overlap most with offers (-0.000709) and then with payments (-0.000579). The attribution is not stable between validation and test: the offers share goes from 32% to 10%. It is descriptive. It describes a different model from the core (long windows, payments and receipts are in), so these shares are not comparable with the transfer results of section 06. The B1 and B2 shares are in the technical report.</p>
+<h3 id="do-the-seeds-agree">Do the seeds agree?</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table (scrolls sideways on narrow screens)"><table>
+<thead>
+<tr>
+<th>Seed</th>
+<th>AP Q2</th>
+<th>AP Q2L</th>
+<th>AP Q5</th>
+<th>AP Q5L</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>17</td>
+<td>0.01976</td>
+<td>0.02292</td>
+<td>0.02142</td>
+<td>0.02378</td>
+</tr>
+<tr>
+<td>23</td>
+<td>0.02028</td>
+<td>0.02102</td>
+<td>0.02157</td>
+<td>0.02415</td>
+</tr>
+<tr>
+<td>42</td>
+<td>0.01930</td>
+<td>0.02035</td>
+<td>0.02159</td>
+<td>0.02353</td>
+</tr>
+</tbody>
+</table></div><p class="caption"><b>Table 16.</b> A1, AP by seed on the test (XGBoost-GPU). Seed 17 is the headline; seeds 23 and 42 are robustness only and no r_L is computed from them.</p>
+<p>Reported as it stands: the A1 baseline Q2L is 0.02292 at seed 17, the headline seed, against 0.02102 at seed 23 and 0.02035 at seed 42, while Q5L moves less (0.02378, 0.02415, 0.02353). The seed-to-seed spread of the baseline is about the size of the MME. By the registration, seeds 23 and 42 are descriptive only. The headline stays seed 17 and is inconclusive, and we do not compute another r_L from the other seeds.</p>
+<h3 id="what-x6-does-not-show">What X6 does not show</h3>
+<ul>
+<li>The learner is XGBoost-GPU, not the core LightGBM. X6 is read against its own arms and does not change the core claim; LightGBM Q5 stays the scorer handed to Article 2.</li>
+<li>The A1 result with a long lookback is inconclusive on the test; the validation result did not replicate and is not a claim.</li>
+<li>Receipts, pseudo-sectors, the lattice and the cohort splits are descriptive. The receipts pattern is unexplained, and its hypothesis is untested.</li>
+<li>E0b is a re-analysis of an already read test. The B2 label audit is weak, because the offers history is short.</li>
+<li>Everything is one ecosystem and a predictive association, not a statement about why users adopt or what an intervention would do.</li>
+</ul>
+<h2 id="key-takeaways"><span class="sec-num">11</span><span>Key takeaways</span></h2>
+<div class="takeaways"><div class="tk ok"><h3>What worked</h3><ol>
+<li>A pre-registered, leakage-controlled design measured the cross-domain gain at +10.5% [+6.4%, +15.2%] for the first retail order, with the lower bound above the minimal meaningful effect.</li>
+<li>The gain is concentrated where a user has no retail history (+40.1% [+34.7%, +46.5%]), comes mainly from the offers service, and lies in the composition of source events rather than their volume.</li>
+<li>The direction holds under two other learner classes on validation and under a sequence model that reads all services.</li>
+<li>Order adds little: a bag of events carries most of what the sequence models read.</li>
+<li>Left-censored labels do not explain the core gain: on users with no retail order before day 1082 it is +11.9% [+7.0%, +17.5%]. With a long lookback the signal stays large for users with no retail history ever (+50.5% [+39.9%, +66.6%]).</li>
+</ol></div><div class="tk warn"><h3>What still falls short</h3><ol>
+<li>One ecosystem confirms the result. The Zvuk to MegaMarket replication is inconclusive and its models are near random; payments are T-ECD data, not a new dataset; a second cross-service dataset (X3) is not done.</li>
+<li>The marketplace and offers gains are below the minimal meaningful effect, and the B1 gain is fragile: its sign flips in three smaller calendars, the validation-refit interval touches 0, and under TabM and XGBoost its interval contains 0.</li>
+<li>Sensitivity calendars use 20% of users, so several A1 cells there are inconclusive. The cohort finding was discovered on validation, the newer-user stratum has 285 positives, and the matched-budget analysis is a small subpopulation.</li>
+<li>The learner study is validation-only, with no confirmatory holdout, and the source-importance analysis explains the model, not behaviour.</li>
+<li>The sequence comparison used fewer tuning trials than the tabular models and tokens without amounts or prices, so it does not show that sequence models cannot help.</li>
+<li>The payments gain is weaker: its lower bound is below the minimal meaningful effect, validation was inconclusive, and the schema has only anonymised price and brand.</li>
+<li>With a long lookback on both sides the A1 gain on the test is +3.8% [-1.0%, +8.8%], inconclusive; the validation value (+9.1% [+4.7%, +13.6%]) did not replicate. A large part of the A1 signal overlaps with a user's own longer retail history, and for lapsed users it is near zero in point value (+3.4% [-2.1%, +9.4%]).</li>
+<li>Reviews add little and pseudo-sectors nothing. The receipts pattern (primary block inconclusive, sensitivity arm +5.4% [+2.2%, +8.6%]) is unexplained, and the split of the gain between sources is descriptive and unstable (offers 32% on validation, 10% on the test). The A1 baseline varies between seeds by about the size of the minimal meaningful effect.</li>
+</ol></div></div>
+<aside class="callout"><p class="blk-label">Practical conclusion</p><p>In T-ECD, adding source-service volume and event composition to activity and target history is worth +10.5% AP on the first retail order in the 60-day design, and much more for users with no retail history. With a long lookback on both sides the A1 gain on the test is not determined (+3.8% [-1.0%, +8.8%]), because a large part of it overlaps with the user's own longer retail history; it stays large for users with no retail history ever. The sequence and deep tabular models tried here did not beat the tabular model, so LightGBM Q5 stays the scorer handed to Article 2.</p></aside>
+<aside class="callout"><p class="blk-label">Scope of inference</p><p>Results are predictive associations on observational data from one confirmed ecosystem. They do not show that cross-domain behaviour brings adoption about or that an intervention would change it, they are not evidence about other platforms, and the B1 and B2 gains are not claimed to matter in practice. No direction is claimed for the marketplace source on A1. In section 10 only the long-lookback contrast E1 is confirmatory; the receipts, pseudo-sector, lattice and cohort results are descriptive.</p></aside>
+<h2 id="status-and-provenance">Status and provenance</h2>
+<div class="status"><p><strong>Release and evidence.</strong> This v1.2 publication adds the X6 long-lookback extension to the Signal study and closes it at its reported scope. Core results are pinned at <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/tree/a1-v1.0"><code>a1-v1.0</code></a>; the design was registered at <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/blob/a1-prereg/docs/prereg/a1_signal.md"><code>a1-prereg</code></a>. X4, X5 and X6 have separate registration files (X6: <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/blob/a1-x6-prereg/docs/prereg/a1_x6_signal_ext.md"><code>a1-x6-prereg</code></a>, registered on 10 December 2026 before any X6 result) and the X4 and X5 amendments. Dated deviations are preserved in the registrations, including one for X6 (12 December 2026: a reader fix in the label-audit stage, no change to any number). X2b, X3 and the unused holdouts remain deferred; the only new test results in v1.2 are the X6 results of section 10, scored once. The X6 reports are <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/blob/main/docs/results/x6_test_report.md">the test report</a> and the validation, label-audit and leakage-diagnostic reports beside it.</p><p><strong>Article-specific implementation and evidence:</strong> <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/tree/main/src/csr/modules/adoption">adoption module</a> · <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/tree/main/src/csr/modules/replication">replication module</a> · <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/tree/main/configs/experiments/a1">experiment configurations</a> · <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/blob/main/docs/results/a1_v1.0.md">results synthesis</a> · <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/blob/main/tests/regression/a1.json">headline results</a> · <a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/blob/main/tests/regression/test_a1_article.py">regression checks</a>. The repository is shared with subsequent studies; these links identify the scope of this article.</p></div>
+<h2 id="references">References</h2>
+<ol class="refs">
+<li id="ref-1">van Houwelingen, H. C. (2007). Dynamic prediction by landmarking in event history analysis. <em>Scandinavian Journal of Statistics</em> 34(1), 70-85. DOI <a href="https://doi.org/10.1111/j.1467-9469.2006.00529.x">10.1111/j.1467-9469.2006.00529.x</a></li>
+<li id="ref-2">Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. <em>Sociological Methodology</em> 13, 61-98. <a href="https://statisticalhorizons.com/wp-content/uploads/Allison.SM82.pdf">https://statisticalhorizons.com/wp-content/uploads/Allison.SM82.pdf</a></li>
+<li id="ref-3">Singer, J. D., Willett, J. B. (1993). It's about time: using discrete-time survival analysis to study duration and the timing of events. <em>Journal of Educational Statistics</em> 18(2), 155-195. DOI <a href="https://doi.org/10.3102/10769986018002155">10.3102/10769986018002155</a></li>
+<li id="ref-4">Tashman, L. J. (2000). Out-of-sample tests of forecasting accuracy: an analysis and review. <em>International Journal of Forecasting</em> 16(4), 437-450. DOI <a href="https://doi.org/10.1016/S0169-2070(00)00065-0">10.1016/S0169-2070(00)00065-0</a></li>
+<li id="ref-5">López de Prado, M. (2018). <em>Advances in Financial Machine Learning</em>. Wiley, chapter 7.</li>
+<li id="ref-6">Kaufman, S., Rosset, S., Perlich, C., Stitelman, O. (2012). Leakage in data mining: formulation, detection, and avoidance. <em>ACM TKDD</em> 6(4), article 15. DOI <a href="https://doi.org/10.1145/2382577.2382579">10.1145/2382577.2382579</a></li>
+<li id="ref-7">Gusak, D., Volodkevich, A., Klenitskiy, A., Vasilev, A., Frolov, E. (2025). Time to split: exploring data splitting strategies for offline evaluation of sequential recommenders. <em>RecSys '25</em>. arXiv <a href="https://arxiv.org/abs/2507.16289">2507.16289</a>.</li>
+<li id="ref-8">Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q., Liu, T.-Y. (2017). LightGBM: a highly efficient gradient boosting decision tree. <em>NeurIPS 2017</em> (Advances in Neural Information Processing Systems 30). <a href="https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html">https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html</a></li>
+<li id="ref-9">Chen, T., Guestrin, C. (2016). XGBoost: a scalable tree boosting system. <em>KDD '16</em>, pp. 785-794. DOI <a href="https://doi.org/10.1145/2939672.2939785">10.1145/2939672.2939785</a></li>
+<li id="ref-10">Prokhorenkova, L., Gusev, G., Vorobev, A., Dorogush, A. V., Gulin, A. (2018). CatBoost: unbiased boosting with categorical features. <em>NeurIPS 2018</em> (Advances in Neural Information Processing Systems 31), pp. 6638-6648. <a href="https://proceedings.neurips.cc/paper/2018/hash/14491b756b3a51daac41c24863285549-Abstract.html">https://proceedings.neurips.cc/paper/2018/hash/14491b756b3a51daac41c24863285549-Abstract.html</a></li>
+<li id="ref-11">Grinsztajn, L., Oyallon, E., Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on tabular data? arXiv <a href="https://arxiv.org/abs/2207.08815">2207.08815</a>.</li>
+<li id="ref-12">Erickson, N., et al. (2025). TabArena: a living benchmark for machine learning on tabular data. <em>NeurIPS 2025</em>, Datasets and Benchmarks Track. arXiv <a href="https://arxiv.org/abs/2506.16791">2506.16791</a>.</li>
+<li id="ref-13">Gorishniy, Y., Kotelnikov, A., Babenko, A. (2025). TabM: advancing tabular deep learning with parameter-efficient ensembling. <em>ICLR 2025</em>. arXiv <a href="https://arxiv.org/abs/2410.24210">2410.24210</a>.</li>
+<li id="ref-14">Cho, K., van Merrienboer, B., Gulcehre, C., Bahdanau, D., Bougares, F., Schwenk, H., Bengio, Y. (2014). Learning phrase representations using RNN encoder-decoder for statistical machine translation. <em>EMNLP 2014</em>, pp. 1724-1734. DOI <a href="https://doi.org/10.3115/v1/D14-1179">10.3115/v1/D14-1179</a></li>
+<li id="ref-15">Hidasi, B., Karatzoglou, A., Baltrunas, L., Tikk, D. (2016). Session-based recommendations with recurrent neural networks. <em>ICLR 2016</em>. arXiv <a href="https://arxiv.org/abs/1511.06939">1511.06939</a>.</li>
+<li id="ref-16">Kang, W.-C., McAuley, J. (2018). Self-attentive sequential recommendation. <em>ICDM 2018</em>, pp. 197-206. arXiv <a href="https://arxiv.org/abs/1808.09781">1808.09781</a>.</li>
+<li id="ref-17">Park, C., Kim, T., Choi, T., et al. (2023). Cracking the code of negative transfer: a cooperative game theoretic approach for cross-domain sequential recommendation (SyNCRec). <em>CIKM 2023</em>. arXiv <a href="https://arxiv.org/abs/2311.13188">2311.13188</a>.</li>
+<li id="ref-18">Bian, Q., de Carvalho, M. V., Li, T., Xu, J., Fang, H., Ke, Y. (2025). ABXI: invariant interest adaptation for task-guided cross-domain sequential recommendation. <em>WWW '25</em>. arXiv <a href="https://arxiv.org/abs/2501.15118">2501.15118</a>.</li>
+<li id="ref-19">Samra, A., Sukhorukov, N., Grishanov, A., Vasilev, A., Frolov, E. (2026). Cross-domain sequential recommendation with representation-level user transfer (FLADRec). <em>CIKM '26</em>. arXiv <a href="https://arxiv.org/abs/2610.35550">2610.35550</a>.</li>
+<li id="ref-20">de Vries, K. J., Radha, M., de Jong, M. (2026). SOHET: sequence of heterogeneous events transformer with self-supervised pre-training. arXiv <a href="https://arxiv.org/abs/2606.21356">2606.21356</a>.</li>
+<li id="ref-21">Babkin, A., Nikiforova, A., Liakhnovich, K., Kurdun, M., Lashinin, O., Ananyeva, M. (2026). Perseus: a demo of modular personalization over heterogeneous event sequences. <em>RecSys '26</em> (demo). DOI <a href="https://doi.org/10.1145/3773078.3841295">10.1145/3773078.3841295</a> Code: <a href="https://github.com/perseus2026/perseus">github.com/perseus2026/perseus</a> (Apache-2.0).</li>
+<li id="ref-22">Liakhnovich, K., Nikiforova, A., Matveev, N., Skurikhin, M., Veselov, I., Ananyeva, M. (2026). T-ECD: A large-scale cross-domain e-commerce dataset for industrial recommender systems. <em>KDD '26</em>, pp. 9382-9391. DOI <a href="https://doi.org/10.1145/3770855.3817588">10.1145/3770855.3817588</a></li>
+<li id="ref-23">Wolpert, D. H. (1992). Stacked generalization. <em>Neural Networks</em> 5(2), 241-259. DOI <a href="https://doi.org/10.1016/S0893-6080(05)80023-1">10.1016/S0893-6080(05)80023-1</a></li>
+<li id="ref-24">van der Laan, M. J., Polley, E. C., Hubbard, A. E. (2007). Super learner. <em>Statistical Applications in Genetics and Molecular Biology</em> 6(1). DOI <a href="https://doi.org/10.2202/1544-6115.1309">10.2202/1544-6115.1309</a></li>
+<li id="ref-25">Braithwaite, D. T., et al. (2025). Your spending needs attention: modeling financial habits with transformers (nuFormer). Presented at the Machine Learning in Finance workshop at KDD 2026. arXiv <a href="https://arxiv.org/abs/2507.23267">2507.23267</a>.</li>
+<li id="ref-26">Relvas, C. E. M., Bernardo, G. di G. (2026). How much do foundation models add to gradient boosting on financial event sequences? (TBS). arXiv <a href="https://arxiv.org/abs/2611.18914">2611.18914</a>.</li>
+<li id="ref-27">Hollmann, N., et al. (2025). Accurate predictions on small data with a tabular foundation model. <em>Nature</em> 637, 319-326. DOI <a href="https://doi.org/10.1038/s41586-024-08328-6">10.1038/s41586-024-08328-6</a></li>
+<li id="ref-28">Qu, J., Holzmüller, D., Varoquaux, G., Le Morvan, M. (2025). TabICL: a tabular foundation model for in-context learning on large data. <em>ICML 2025</em>. arXiv <a href="https://arxiv.org/abs/2502.05564">2502.05564</a>.</li>
+<li id="ref-29">Osin, D., Udovichenko, I., Moskvoretskii, V., Shvetsov, E., Burnaev, E. (2024). EBES: easy benchmarking for event sequences. arXiv <a href="https://arxiv.org/abs/2410.03399">2410.03399</a>.</li>
+<li id="ref-30">Mollaev, D., Kostin, A., Postnova, M., Karpukhin, I., Kireev, I., Gusev, G., Savchenko, A. (2025). Multimodal banking dataset: understanding client needs through event sequences. <em>KDD 2025</em>. arXiv <a href="https://arxiv.org/abs/2409.17587">2409.17587</a>.</li>
+<li id="ref-31">Davis, J., Goadrich, M. (2006). The relationship between precision-recall and ROC curves. <em>ICML 2006</em>, pp. 233-240. DOI <a href="https://doi.org/10.1145/1143844.1143874">10.1145/1143844.1143874</a></li>
+<li id="ref-32">Saito, T., Rehmsmeier, M. (2015). The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets. <em>PLoS ONE</em> 10(3), e0118432. DOI <a href="https://doi.org/10.1371/journal.pone.0118432">10.1371/journal.pone.0118432</a></li>
+<li id="ref-33">Efron, B., Tibshirani, R. J. (1993). <em>An Introduction to the Bootstrap</em>. Chapman and Hall.</li>
+<li id="ref-34">Field, C. A., Welsh, A. H. (2007). Bootstrapping clustered data. <em>Journal of the Royal Statistical Society, Series B</em> 69(3), 369-390. DOI <a href="https://doi.org/10.1111/j.1467-9868.2007.00593.x">10.1111/j.1467-9868.2007.00593.x</a></li>
+<li id="ref-35">Holm, S. (1979). A simple sequentially rejective multiple test procedure. <em>Scandinavian Journal of Statistics</em> 6(2), 65-70. <a href="https://www.jstor.org/stable/4615733">https://www.jstor.org/stable/4615733</a></li>
+<li id="ref-36">Lakens, D. (2017). Equivalence tests: a practical primer for t tests, correlations, and meta-analyses. <em>Social Psychological and Personality Science</em> 8(4), 355-362. DOI <a href="https://doi.org/10.1177/1948550617697177">10.1177/1948550617697177</a></li>
+<li id="ref-37">Nosek, B. A., Ebersole, C. R., DeHaven, A. C., Mellor, D. T. (2018). The preregistration revolution. <em>PNAS</em> 115(11), 2600-2606. DOI <a href="https://doi.org/10.1073/pnas.1708274114">10.1073/pnas.1708274114</a></li>
+<li id="ref-38">Akiba, T., Sano, S., Yanase, T., Ohta, T., Koyama, M. (2019). Optuna: a next-generation hyperparameter optimization framework. <em>KDD '19</em>, pp. 2623-2631. DOI <a href="https://doi.org/10.1145/3292500.3330701">10.1145/3292500.3330701</a></li>
+<li id="ref-39">Shevchenko, V., et al. (2024). From variability to stability: advancing RecSys benchmarking practices (Zvuk and MegaMarket datasets). KDD '24, arXiv <a href="https://arxiv.org/abs/2402.09766">2402.09766</a>.</li>
+</ol>
+<section class="data-attribution">
+<h2>Data attribution and licence</h2>
+<p>This work uses <strong>T-ECD</strong> (Liakhnovich et al., KDD '26,
+<a href="https://doi.org/10.1145/3770855.3817588">DOI 10.1145/3770855.3817588</a>), licensed under
+<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>, and the <strong>Zvuk</strong> and <strong>MegaMarket</strong> datasets
+(Shevchenko et al., KDD '24, <a href="https://arxiv.org/abs/2402.09766">arXiv 2402.09766</a>), also licensed under CC BY-NC-SA 4.0.
+The figures and tables on this page are derived from these datasets (model scores and aggregate statistics; no raw data
+is redistributed) and are shared under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>: attribution required,
+non-commercial use only, share-alike. They come from personal, non-commercial research.</p>
+<p><strong>Independent research.</strong> All reported experiments use the identified public benchmarks. This article does not describe or evaluate any employer's systems, data or operational results.</p><p><a href="https://github.com/anhnd3/cross-service-reco-signal-to-uplift/tree/main/src/csr/modules/adoption">Article 1 implementation</a> · <a href="https://anhnd3.github.io/research-portfolio/policy.html">Publication policy</a> · <a href="https://anhnd3.github.io/research-portfolio/">Research portfolio</a></p>
+</section></main></div>
+<footer class="site-footer"><div class="footer-inner"><div><strong>AIDEN</strong><span>Independent research notes · empirical retrospectives</span></div><a href="https://anhnd3.github.io/research-portfolio/">Research portfolio ↗</a></div></footer><button aria-hidden="true" aria-label="Back to top" class="back-to-top" tabindex="-1" title="Back to top" type="button"><span aria-hidden="true" class="back-to-top-arrow">↑</span><span aria-hidden="true">Top</span></button>
+<script>
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  var RM = false;
+  try { RM = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+
+  function el(tag, attrs, parent, text) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function whenVisible(node, on, off) {
+    if (!('IntersectionObserver' in window)) { on(); return; }
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) on(); else if (off) off(); });
+    }, { threshold: 0.3 });
+    io.observe(node);
+  }
+
+  /* CSS-animated SVG figures: add .is-play only while visible, so the animation restarts on each entry */
+  document.querySelectorAll('.a-play-fig').forEach(function (f) {
+    if (RM) return;
+    whenVisible(f, function () { f.classList.add('is-play'); }, function () { f.classList.remove('is-play'); });
+  });
+
+  /* ---------- Figure 02: landmarking ---------- */
+  function landmark(root) {
+    var host = root.querySelector('.a-svg');
+    var slider = root.querySelector('input');
+    var btn = root.querySelector('button');
+    var out = root.querySelector('.a-out');
+    var D0 = 1082, D1 = 1308, L = 16, R = 744, W = 760, H = 322;
+    function X(d) { return L + (d - D0) * (R - L) / (D1 - D0); }
+    var groups = [
+      ['train', [1150, 1157, 1164, 1171, 1178, 1185, 1192, 1199, 1206, 1213, 1220]],
+      ['val', [1235, 1242, 1249]],
+      ['gap', [1256]],
+      ['test', [1264, 1271, 1278, 1285, 1292]]
+    ];
+    var origins = [];
+    groups.forEach(function (g) { g[1].forEach(function (d) { origins.push({ d: d, s: g[0] }); }); });
+    var users = [
+      { n: 'User A', a: 1189 }, { n: 'User B', a: 1241.8 }, { n: 'User C', a: 1250 },
+      { n: 'User D', a: 1281 }, { n: 'User E', a: null }
+    ];
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' }, host);
+    var dyn = null;
+    // static layer: axis and ticks
+    var ay = 292;
+    el('line', { x1: L, y1: ay, x2: R, y2: ay, 'class': 'axis' }, svg);
+    [1100, 1150, 1200, 1250, 1300].forEach(function (d) {
+      el('line', { x1: X(d), y1: ay - 4, x2: X(d), y2: ay + 4, 'class': 'tick' }, svg);
+      el('text', { x: X(d), y: ay + 32, 'text-anchor': 'middle' }, svg, String(d));
+    });
+    el('text', { x: L, y: ay + 18 }, svg, 'day ' + D0);
+    el('text', { x: R, y: ay + 18, 'text-anchor': 'end' }, svg, 'day ' + D1);
+    origins.forEach(function (o) { o.node = el('rect', { x: X(o.d) - 1.5, y: ay - 9, width: 3, height: 9, 'class': 'o-' + o.s }, svg); });
+    users.forEach(function (u, i) {
+      u.y = 96 + i * 38;
+      el('line', { x1: L, y1: u.y, x2: R, y2: u.y, 'class': 'u-line' }, svg);
+      u.mark = u.a == null ? null : el('path', { d: 'M' + X(u.a) + ' ' + (u.y - 8) + ' l6 8 l-6 8 l-6 -8 z' }, svg);
+      u.txt = el('text', { x: L + 2, y: u.y - 9, 'class': 'u-text' }, svg);
+    });
+    dyn = el('g', {}, svg);
+
+    function status(u, t) {
+      var c = t - 0.5;
+      if (u.a == null || u.a >= t + 14) return ['risk', 'at risk, no outcome in the window: label 0'];
+      if (u.a < c) return ['out', 'adopted before the cutoff: left the risk set'];
+      if (u.a < t) return ['emb', 'adopted inside the embargo: stays, label 0'];
+      return ['pos', 'adopts inside the outcome window: label 1'];
+    }
+    var cur = 12;
+    function draw(i) {
+      cur = i;
+      var o = origins[i], t = o.d, c = t - 0.5;
+      while (dyn.firstChild) dyn.removeChild(dyn.firstChild);
+      // window lane
+      var wy = 30, wh = 26;
+      el('rect', { x: X(c - 60), y: wy, width: X(c) - X(c - 60), height: wh, 'class': 'k-hist' }, dyn);
+      el('text', { x: (X(c - 60) + X(c)) / 2, y: wy + 17, 'text-anchor': 'middle', 'class': 'u-text' }, dyn, 'history, 60 days');
+      el('rect', { x: X(c), y: wy - 3, width: Math.max(3, X(t) - X(c)), height: wh + 6, 'class': 'k-emb' }, dyn);
+      el('rect', { x: X(t), y: wy, width: X(t + 14) - X(t), height: wh, 'class': 'k-out' }, dyn);
+      el('text', { x: (X(t) + X(t + 14)) / 2, y: wy + 17, 'text-anchor': 'middle', 'class': 'u-text' }, dyn, '14 d');
+      el('text', { x: X(c) - 3, y: wy - 6, 'text-anchor': 'end', 'class': 'u-text dim' }, dyn, '12 h embargo');
+      var prev = i > 0 ? origins[i - 1].d : null;
+      if (prev !== null && t - prev < 14) {
+        el('rect', { x: X(prev), y: wy + wh + 5, width: X(prev + 14) - X(prev), height: 6, 'class': 'k-ghost' }, dyn);
+      }
+      el('line', { x1: X(t), y1: wy + wh + 14, x2: X(t), y2: ay, 'class': 'vline' }, dyn);
+      el('text', { x: R, y: 14, 'text-anchor': 'end', 'class': 't-cur' }, dyn, 'origin t = day ' + t + ', ' + (o.s === 'val' ? 'validation' : o.s === 'test' ? 'locked test' : o.s));
+      el('rect', { x: X(t) - 3, y: ay - 14, width: 6, height: 14, 'class': 'o-' + o.s }, dyn);
+      // users
+      users.forEach(function (u) {
+        var s = status(u, t);
+        u.txt.textContent = u.n + ': ' + s[1];
+        u.txt.setAttribute('class', 'u-text' + (s[0] === 'risk' ? ' dim' : ''));
+        if (u.mark) u.mark.setAttribute('class', s[0] === 'risk' ? 'u-out' : s[0] === 'out' ? 'u-risk' : 'u-' + s[0]);
+      });
+      slider.value = i;
+      out.textContent = 'day ' + t;
+    }
+    // adopted-before diamonds in grey ring; at-risk users with a later adoption show a grey ring too
+    draw(cur);
+    var timer = null, playing = !RM, visible = false;
+    function tick() { draw((cur + 1) % origins.length); }
+    function sync() {
+      if (timer) { clearInterval(timer); timer = null; }
+      if (playing && visible) timer = setInterval(tick, 1300);
+      btn.textContent = playing ? 'Pause' : 'Play';
+      btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    }
+    btn.addEventListener('click', function () { playing = !playing; sync(); });
+    slider.addEventListener('input', function () { playing = false; draw(parseInt(slider.value, 10)); sync(); });
+    whenVisible(root, function () { visible = true; sync(); }, function () { visible = false; sync(); });
+    sync();
+  }
+
+  /* ---------- Figure 03: paired user-cluster bootstrap ---------- */
+  function bootstrap(root) {
+    var host = root.querySelector('.a-svg');
+    var btn = root.querySelector('button');
+    var R0 = parseFloat(root.getAttribute('data-r')), LO = parseFloat(root.getAttribute('data-lo')), HI = parseFloat(root.getAttribute('data-hi'));
+    var W = 640, H = 392, N = 1000, NU = 20;
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' }, host);
+    // deterministic generator
+    var seed = 20260101;
+    function rnd() { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }
+    // replicate values: quantiles of a skewed distribution through (2.5%, LO), (50%, R0), (97.5%, HI)
+    var knots = [[0, LO - 4.4], [0.025, LO], [0.5, R0], [0.975, HI], [1, HI + 3.8]];
+    function Q(u) {
+      for (var i = 1; i < knots.length; i++) {
+        if (u <= knots[i][0]) { var a = knots[i - 1], b = knots[i]; return a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0]); }
+      }
+      return knots[knots.length - 1][1];
+    }
+    var vals = [];
+    for (var k = 0; k < N; k++) vals.push(Q((k + 0.5) / N));
+    for (var j = N - 1; j > 0; j--) { var m = Math.floor(rnd() * (j + 1)); var tmp = vals[j]; vals[j] = vals[m]; vals[m] = tmp; }
+    // geometry
+    var hx0 = 40, hx1 = 600, hy0 = 352, hy1 = 232, XMAX = 20, BW = 0.5, NB = XMAX / BW;
+    function HX(v) { return hx0 + v * (hx1 - hx0) / XMAX; }
+    el('text', { x: 16, y: 18, 'class': 't-head' }, svg, 'Users in the test sample (illustrative)');
+    el('text', { x: 16, y: 92, 'class': 't-head' }, svg, 'One resample: same size, drawn with replacement');
+    el('text', { x: 16, y: 168, 'class': 't-note' }, svg, 'Score Q2 and Q5 on this same resample, then r = AP(Q5) / AP(Q2) − 1');
+    var lines = [], orig = [], rs = [];
+    for (var i = 0; i < NU; i++) lines.push(el('line', { x1: 40 + i * 28, y1: 56, x2: 40 + i * 28, y2: 110, 'class': 'rl' }, svg));
+    for (i = 0; i < NU; i++) {
+      orig.push(el('circle', { cx: 40 + i * 28, cy: 46, r: 9, 'class': 'chip' + (i % 6) }, svg));
+      rs.push(el('circle', { cx: 40 + i * 28, cy: 120, r: 9, 'class': 'chip' + (i % 6) }, svg));
+    }
+    el('line', { x1: 40, y1: 186, x2: 600, y2: 186, 'class': 'axis' }, svg);
+    var bars = [];
+    for (var b = 0; b < NB; b++) bars.push(el('rect', { x: HX(b * BW) + 1, y: hy0, width: HX(BW) - hx0 - 2, height: 0, 'class': 'hbar' }, svg));
+    el('line', { x1: hx0, y1: hy0, x2: hx1, y2: hy0, 'class': 'axis' }, svg);
+    [0, 5, 10, 15, 20].forEach(function (v) {
+      el('line', { x1: HX(v), y1: hy0, x2: HX(v), y2: hy0 + 4, 'class': 'tick' }, svg);
+      el('text', { x: HX(v), y: hy0 + 18, 'text-anchor': 'middle' }, svg, v + '%');
+    });
+    el('line', { x1: HX(5), y1: hy1 - 6, x2: HX(5), y2: hy0, 'class': 'mme' }, svg);
+    el('text', { x: HX(5) - 4, y: hy1 - 2, 'text-anchor': 'end', 'class': 't-note' }, svg, '+5% MME');
+    el('line', { x1: HX(0), y1: hy1 - 6, x2: HX(0), y2: hy0, 'class': 'zero' }, svg);
+    var counter = el('text', { x: hx1, y: 204, 'text-anchor': 'end', 'class': 't-cur' }, svg, '');
+    el('text', { x: 300, y: hy0 + 36, 'text-anchor': 'middle' }, svg, 'relative AP change r over replicates');
+    var result = el('g', {}, svg);
+
+    function resample() {
+      var used = [];
+      for (var q = 0; q < NU; q++) used.push(0);
+      for (var i2 = 0; i2 < NU; i2++) {
+        var s = Math.floor(rnd() * NU);
+        used[s]++;
+        rs[i2].setAttribute('class', 'chip' + (s % 6));
+        lines[i2].setAttribute('x1', 40 + s * 28);
+        lines[i2].setAttribute('x2', 40 + i2 * 28);
+      }
+      for (var q2 = 0; q2 < NU; q2++) orig[q2].setAttribute('opacity', used[q2] ? 1 : 0.22);
+    }
+    var counts = new Array(NB);
+    function paint(n) {
+      for (var b = 0; b < NB; b++) counts[b] = 0;
+      for (var q = 0; q < n; q++) { var bi = Math.min(NB - 1, Math.max(0, Math.floor(vals[q] / BW))); counts[bi]++; }
+      for (var b3 = 0; b3 < NB; b3++) {
+        var hgt = (hy0 - hy1) * counts[b3] / FULLMAX;
+        bars[b3].setAttribute('y', hy0 - hgt); bars[b3].setAttribute('height', hgt);
+      }
+      counter.textContent = 'replicates: ' + n.toLocaleString('en-US') + ' / ' + N.toLocaleString('en-US');
+    }
+    // maximum bin height over the full set, so the scale does not jump during the animation
+    var FULLMAX = 1, fc = new Array(NB); for (var z = 0; z < NB; z++) fc[z] = 0;
+    for (var y = 0; y < N; y++) fc[Math.min(NB - 1, Math.max(0, Math.floor(vals[y] / BW)))]++;
+    for (var z2 = 0; z2 < NB; z2++) if (fc[z2] > FULLMAX) FULLMAX = fc[z2];
+    FULLMAX = FULLMAX * 1.08;
+
+    function showResult(on) {
+      while (result.firstChild) result.removeChild(result.firstChild);
+      if (!on) return;
+      el('rect', { x: HX(LO), y: hy1 - 4, width: HX(HI) - HX(LO), height: hy0 - hy1 + 4, 'class': 'ciband' }, result);
+      el('line', { x1: HX(LO), y1: hy1 - 4, x2: HX(LO), y2: hy0, 'class': 'ciline' }, result);
+      el('line', { x1: HX(HI), y1: hy1 - 4, x2: HX(HI), y2: hy0, 'class': 'ciline' }, result);
+      el('line', { x1: HX(R0), y1: hy1 - 4, x2: HX(R0), y2: hy0, 'class': 'ptline' }, result);
+      el('text', { x: HX(LO) - 4, y: hy1 - 8, 'text-anchor': 'end', 'class': 'u-text' }, result, '+' + LO.toFixed(1) + '%');
+      el('text', { x: HX(HI) + 4, y: hy1 - 8, 'class': 'u-text' }, result, '+' + HI.toFixed(1) + '%');
+      el('text', { x: HX(R0), y: hy1 - 8, 'text-anchor': 'middle', 'class': 'u-text' }, result, 'point +' + R0.toFixed(1) + '%');
+      el('text', { x: HX(R0), y: hy1 - 28, 'text-anchor': 'middle', 'class': 't-cur' }, result, '95% interval');
+    }
+    var raf = null, manual = false;
+    function finish() { paint(N); showResult(true); resample(); }
+    function run() {
+      if (raf) cancelAnimationFrame(raf);
+      if (RM && !manual) { finish(); return; }
+      showResult(false); var t0 = null, lastChip = 0;
+      function step(ts) {
+        if (t0 === null) t0 = ts;
+        var p = Math.min(1, (ts - t0) / 9000);
+        var n = Math.floor(N * (p * p * (3 - 2 * p)));
+        paint(n);
+        if (ts - lastChip > 110) { resample(); lastChip = ts; }
+        if (p < 1) raf = requestAnimationFrame(step); else { finish(); raf = null; }
+      }
+      raf = requestAnimationFrame(step);
+    }
+    btn.addEventListener('click', function () { manual = true; run(); });
+    var started = false;
+    paint(N); showResult(true); resample();   // complete state at rest
+    whenVisible(root, function () { if (!started && !RM) { started = true; run(); } });
+  }
+
+  /* ---------- Figure 13: shuffle the tokens ---------- */
+  function tokens(root) {
+    var box = root.querySelector('.a-chips');
+    var chips = Array.prototype.slice.call(box.children);
+    var btn = root.querySelector('button');
+    var state = root.querySelector('.a-state');
+    var perm = [7, 2, 10, 0, 5, 11, 3, 8, 1, 6, 9, 4];
+    var shuffled = false, timer = null, visible = false, auto = !RM;
+    function arrange(sh) {
+      shuffled = sh;
+      var first = chips.map(function (c) { return c.getBoundingClientRect(); });
+      var order = sh ? perm.map(function (i) { return chips[i]; }) : chips.slice().sort(function (a, b) { return a.dataset.i - b.dataset.i; });
+      order.forEach(function (c) { box.appendChild(c); });
+      state.textContent = sh ? 'shuffled order' : 'original order';
+      btn.textContent = sh ? 'Restore order' : 'Shuffle';
+      btn.setAttribute('aria-pressed', sh ? 'true' : 'false');
+      if (RM) return;
+      chips.forEach(function (c, i) {
+        var last = c.getBoundingClientRect();
+        var dx = first[i].left - last.left, dy = first[i].top - last.top;
+        if (dx || dy) {
+          c.style.transition = 'none'; c.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+          c.getBoundingClientRect();
+          c.style.transition = 'transform .8s cubic-bezier(.2,.7,.2,1)'; c.style.transform = '';
+        }
+      });
+    }
+    function sync() {
+      if (timer) { clearInterval(timer); timer = null; }
+      if (auto && visible) timer = setInterval(function () { arrange(!shuffled); }, 3200);
+    }
+    btn.addEventListener('click', function () { auto = false; sync(); arrange(!shuffled); });
+    whenVisible(root, function () { visible = true; sync(); }, function () { visible = false; sync(); });
+  }
+
+  var init = { landmark: landmark, bootstrap: bootstrap, tokens: tokens };
+  document.querySelectorAll('[data-anim]').forEach(function (n) {
+    var f = init[n.getAttribute('data-anim')];
+    if (f) { try { f(n); } catch (e) { if (window.console) console.error(e); } }
+  });
+})();
+</script>
+<script>
+(()=>{const b=document.querySelector('.back-to-top');if(b){const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');const tick=()=>{const visible=window.scrollY>Math.max(440,window.innerHeight*.55);b.classList.toggle('is-visible',visible);b.tabIndex=visible?0:-1;b.setAttribute('aria-hidden',String(!visible));};b.addEventListener('click',()=>window.scrollTo({top:0,behavior:reduced.matches?'auto':'smooth'}));window.addEventListener('scroll',tick,{passive:true});tick();} const links=[...document.querySelectorAll('.unified-toc nav a[href^="#"]')];if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting){links.forEach(a=>{const active=a.hash==='#'+e.target.id;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});}}},{rootMargin:'-105px 0px -65% 0px'});links.forEach(a=>{const target=document.getElementById(a.hash.slice(1));if(target)observer.observe(target);});}})();
+</script><script>(()=>{const b=document.getElementById('copy-brief'),status=document.getElementById('copy-status');b.addEventListener('click',async()=>{const t=document.getElementById('brief-copy-source').innerText;try{await navigator.clipboard.writeText(t);status.textContent='Copied evidence summary.';}catch(e){const x=document.createElement('textarea');x.value=t;x.style.position='fixed';x.style.opacity='0';document.body.append(x);x.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}x.remove();status.textContent=ok?'Copied evidence summary.':'Copy unavailable; select the text above manually.';}});})();</script><script>(()=>{const toc=document.getElementById('article-contents');if(!toc)return;const wide=window.matchMedia('(min-width:861px)');const sync=()=>{toc.open=wide.matches;};sync();if(wide.addEventListener)wide.addEventListener('change',sync);else if(wide.addListener)wide.addListener(sync);toc.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{if(!wide.matches)toc.open=false;}));})();</script></body></html>

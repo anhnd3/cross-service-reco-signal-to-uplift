@@ -46,13 +46,13 @@ SRC = HERE / "article.md"
 OUT = HERE / "html" / "index.html"
 
 AUTHOR = "Aiden Nguyen"
-DATE = "2026-12-06"
+DATE = "2026-12-12"
 LINKED_TITLE = "Cross-Service Signal"  # 2-4 word name for the hosted page
 CODE_URL = "https://github.com/anhnd3/cross-service-reco-signal-to-uplift"
 CC_URL = "https://creativecommons.org/licenses/by-nc-sa/4.0/"
 TECD_DOI = "https://doi.org/10.1145/3770855.3817588"
 ZVUK_ARXIV = "https://arxiv.org/abs/2402.09766"
-N_PNG, N_ANIM = 6, 7
+N_PNG, N_ANIM = 7, 7
 
 REF_LINKS = {  # references that carry no DOI or arXiv id in article.md
     "Ke, G.": "https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html",

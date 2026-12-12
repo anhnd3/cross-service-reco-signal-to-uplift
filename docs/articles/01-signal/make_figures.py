@@ -1,4 +1,4 @@
-"""Figures of Article 1 (Signal), draft v1.
+"""Figures of Article 1 (Signal), draft v1.2.
 
 No model is trained and nothing is re-computed. Every number plotted is copied by hand from a committed report
 (the `src` file and the row `key` of each entry say where); `tests/regression/test_a1_article.py` re-reads those
@@ -25,6 +25,8 @@ M2B = R + "m2b_report.md"
 E17T = R + "e17_test_report.md"
 X4 = R + "x4_val_report.md"
 E15 = R + "e15_report.md"
+X6V = R + "x6_val_report.md"
+X6T = R + "x6_test_report.md"
 
 OUTCOMES = ["A1", "B1", "B2"]
 OUTCOME_NAMES = {"A1": "A1 retail first order", "B1": "B1 marketplace clickout", "B2": "B2 offers clickout"}
@@ -210,12 +212,27 @@ X4_CL = {
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Fig 7: X6 long lookback, r_L = AP(Q5L) / AP(Q2L) - 1, seed 17 (x6_val_report.md and x6_test_report.md, "## E1 (PRIMARY)").
+# The A1 row is labelled "A1 (headline)" in the reports.
+# ---------------------------------------------------------------------------------------------------------
+_X6_RL = {  # (split, outcome) -> (r, lo, hi)
+    ("val", "A1"): (9.1, 4.7, 13.6), ("val", "B1"): (2.4, 0.3, 4.6), ("val", "B2"): (6.2, 5.0, 7.4),
+    ("test", "A1"): (3.8, -1.0, 8.8), ("test", "B1"): (3.7, 1.9, 5.3), ("test", "B2"): (5.5, 4.3, 6.8),
+}
+X6_RL = {
+    (sp, o): C(*_X6_RL[(sp, o)], X6V if sp == "val" else X6T, "| A1 (headline) |" if o == "A1" else f"| {o} |",
+               section="## E1 (PRIMARY)")
+    for sp in ("val", "test") for o in OUTCOMES
+}
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Everything that a figure shows and the report row it comes from (used by the regression test)
 # ---------------------------------------------------------------------------------------------------------
 def all_estimates() -> list[dict]:
     est: list[dict] = []
     for table in (TEST_PRIMARY, VAL_Q1Q2, VAL_Q2Q5, K1_NAIVE, K1_INTERACTION, NAIVE_Q4Q5, VAL_COHORTS, CONTROL_Q5,
-                  E15_CELLS, E17_TEST, X4_RL, X4_CL, TRANSFER):
+                  E15_CELLS, E17_TEST, X4_RL, X4_CL, TRANSFER, X6_RL):
         est.extend(table.values())
     for steps in VAL_STEPS.values():
         est.extend(steps)
@@ -459,10 +476,29 @@ def fig6(plt):
     plt.close(fig)
 
 
+def fig7(plt):
+    fig, axes = plt.subplots(1, 3, figsize=(11, 2.9))
+    for j, o in enumerate(OUTCOMES):
+        ax = axes[j]
+        rows = [("test (locked)", X6_RL[("test", o)], VERM, "s"), ("validation", X6_RL[("val", o)], BLUE, "o")]
+        _forest(ax, rows, xlabel="r_L = AP_Q5L / AP_Q2L - 1 (%), 95% CI", mme=True, ylabels=(j == 0))
+        ax.axvline(5, color=GREEN, lw=1.2, ls="--")
+        lo = min(e["lo"] for _, e, _, _ in rows)
+        hi = max(e["hi"] for _, e, _, _ in rows)
+        ax.set_xlim(min(lo, -5) - 2, max(hi, 5) + 2)  # always show 0 and the MME band
+        ax.set_title(OUTCOME_NAMES[o])
+    fig.suptitle("Long lookback (X6): the cross-service gain when both arms see up to 365 days of history. Shaded band = +-5%; "
+                 "dashed green line = +5%, the minimal meaningful effect.\nA1 on the test is inconclusive (interval contains 0).",
+                 fontsize=9, y=1.0)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.savefig(OUT / "fig7_longlookback.png")
+    plt.close(fig)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     plt = _mpl()
-    for f in (fig1, fig2, fig3, fig4, fig5, fig6):
+    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7):
         f(plt)
         print("wrote", f.__name__)
 

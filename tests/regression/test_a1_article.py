@@ -1,4 +1,4 @@
-"""Article 1 draft v1: every number in the article and in the figures is on a committed report.
+"""Article 1 draft v1.2: every number in the article and in the figures is on a committed report.
 
 Checks 1, 2 and 4 run on BOTH texts: the portfolio article (`article.md`) and the full technical report
 (`technical_report.md`).
@@ -30,6 +30,7 @@ SOURCES = [
     "e15_conclusion.md", "e1_8_replication_val.md", "m2b_conclusion.md", "m2c_conclusion.md", "trackm_tuned_conclusion.md",
     "trackm_report.md", "x1_val_report.md", "x1_test_report.md",
     "x5_leak_diagnostic.md", "x5_val_report.md", "x5_test_report.md",
+    "x6_e0a_audit.md", "x6_leak_diagnostic.md", "x6_val_report.md", "x6_test_report.md",
 ]
 CORPUS = "\n".join((ROOT / "docs" / "results" / n).read_text() for n in SOURCES)
 CORPUS += "\n" + "\n".join(p.read_text() for p in (ROOT / "docs" / "prereg").glob("*.md"))
