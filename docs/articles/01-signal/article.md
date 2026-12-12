@@ -12,7 +12,7 @@ Does what a user does in other services tell us who will try a new one?
 
 Partly. On T-ECD Small, adding other-service features to activity and target-service history raises average precision (AP) for the first retail order by +10.5% [+6.4%, +15.2%] on a pre-registered, locked test. The gain is concentrated in users with no retail history and comes mainly from the offers service. For marketplace and offers clickouts the gains are positive but small.
 
-One qualifier comes from a later, separately registered extension (X6, section 10). When both arms also see a long lookback of up to 365 days, the A1 gain on the locked test is +3.8% [-1.0%, +8.8%] (Holm p 0.136), which the registered rule reads as inconclusive. The validation value, +9.1% [+4.7%, +13.6%], did not replicate on the test. A large part of the A1 signal overlaps with a user's own longer retail history. The signal stays large for users with no retail history ever (+50.5% [+39.9%, +66.6%]) and is near zero in point value for lapsed users (+3.4% [-2.1%, +9.4%], the interval contains 0). A check on label censoring supports the core claim: on users with no retail order before day 1082 the core gain is +11.9% [+7.0%, +17.5%].
+One qualifier comes from a later, separately registered extension (X6, section 10). When both arms also see a long lookback of up to 365 days, the A1 gain on the locked test is +3.8% [-1.0%, +8.8%] (Holm p 0.136), which the registered rule reads as inconclusive. The validation value, +9.1% [+4.7%, +13.6%], did not replicate on the test. The A1 gain is smaller once the user's own longer retail history is in the baseline: 4.6 points below the gain without the long lookback, though that difference is not determined (interval [-8.9, +0.3]). The signal stays large for users with no retail history ever (+50.5% [+39.9%, +66.6%]) and is near zero in point value for lapsed users (+3.4% [-2.1%, +9.4%], the interval contains 0). A check on label censoring supports the core claim: on users with no retail order before day 1082 the core gain is +11.9% [+7.0%, +17.5%].
 :::
 
 ::: boundary Evidence boundary
@@ -41,7 +41,7 @@ No gain | Pseudo-sectors of brands; reviews add little | pseudo-sectors A1 +0.2%
 - It holds under two other learner classes on validation. No sequence or deep tabular model beats LightGBM, and shuffling event order costs little.
 - Payments add a smaller and less stable gain on the test (+6.5% [+2.1%, +11.9%]; validation inconclusive). The replication on Zvuk and MegaMarket is inconclusive.
 - A long lookback qualifies the first-order result. With up to 365 days of history on both sides, the A1 gain on the test is +3.8% [-1.0%, +8.8%] (Holm p 0.136), inconclusive by the registered reading; the validation value (+9.1% [+4.7%, +13.6%]) did not replicate. For B2 the registered "persists" rule is met (+5.5% [+4.3%, +6.8%]); B1 stays below the minimal meaningful effect (+3.7% [+1.9%, +5.3%]).
-- A large part of the A1 signal overlaps with a user's own longer retail history. It stays large for users with no retail history ever (+50.5% [+39.9%, +66.6%]) and is near zero in point value for lapsed users (+3.4% [-2.1%, +9.4%]). Left-censored labels do not explain the core gain: on users with no retail order before day 1082 it is +11.9% [+7.0%, +17.5%].
+- The A1 gain is smaller once the user's own longer retail history is in the baseline: 4.6 points below the gain without the long lookback, though that difference is not determined (interval [-8.9, +0.3]). It stays large for users with no retail history ever (+50.5% [+39.9%, +66.6%]) and is near zero in point value for lapsed users (+3.4% [-2.1%, +9.4%]). Left-censored labels do not explain the core gain: on users with no retail order before day 1082 it is +11.9% [+7.0%, +17.5%].
 - Reviews, receipts and brand pseudo-sectors add little or nothing determined, and the split of the gain between sources is descriptive and unstable between validation and test.
 - All results are predictive associations from one ecosystem. LightGBM Q5 is the scorer handed to Article 2.
 :::
@@ -360,7 +360,7 @@ Q2L is Q2 plus the target service's own long windows. Q5L is Q5 plus the long wi
 
 **Against the 60-day design.** With the same learner and tuning, the 60-day gain for A1 is r_short +8.4% [+2.5%, +13.4%] (XGBoost, with Q2 tuned in X6; the core LightGBM value is +10.5%). The difference r_L − r_short is -4.6 points [-8.9, +0.3]. For B1 it is +1.2 points [-0.7, +3.0] and for B2 +2.7 points [+1.6, +3.9].
 
-**Where the long windows help.** For A1 the long windows add more to the arm without sources: AP(Q2L) against AP(Q2) is +16.0% [+11.0%, +20.8%], and AP(Q5L) against AP(Q5) is +11.0% [+6.7%, +15.3%]. The baseline becomes stronger, so the cross-service increment shrinks. For B2 the pattern is the other way round (-0.4% [-1.3%, +0.6%] and +2.3% [+1.4%, +3.1%]). The registration noted that the long windows are denser at later origins: among the S3 origins, retail rows in the 60 to 180-day window go from 50,954,826 at origin 1235 to 91,213,332 at origin 1292. The raw counts were not normalised, and we do not test whether this explains the gap between validation and test.
+**Where the long windows help.** For A1 the long windows add more to the arm without sources: AP(Q2L) against AP(Q2) is +16.0% [+11.0%, +20.8%], and AP(Q5L) against AP(Q5) is +11.0% [+6.7%, +15.3%]. The baseline is stronger with the long windows and the cross-service increment is smaller; the two go together here, and no mechanism is tested. For B2 the pattern is the other way round (-0.4% [-1.3%, +0.6%] and +2.3% [+1.4%, +3.1%]). The registration noted that the long windows are denser at later origins: among the S3 origins, retail rows in the 60 to 180-day window go from 50,954,826 at origin 1235 to 91,213,332 at origin 1292. The raw counts were not normalised, and we do not test whether this explains the gap between validation and test.
 
 ### Who carries the A1 gain
 
@@ -374,7 +374,7 @@ Table 12 splits r_L by cohort on the test (descriptive, outside Holm).
 
 *Table 12. r_L by cohort, locked test, seed 17. Never and lapsed split the naive cohort; true-first removes users with an order of the target kind before day 1082.*
 
-A large part of the A1 signal overlaps with a user's own longer retail history. The signal stays large for users with no retail history ever: +50.5% [+39.9%, +66.6%], against +44.5% [+38.0%, +52.5%] for the same cohort in the 60-day core design (Table 13). For lapsed users, who had earlier retail history, the long-lookback value is near zero in point value (+3.4% [-2.1%, +9.4%], the interval contains 0), where the core 60-day design gave +17.7% [+6.7%, +30.3%] (Table 13). That fits the reading that what the other services told us about lapsed users is also visible in their own longer retail history, which both arms now see. On the true-first population r_L is +6.3% [+0.7%, +12.7%].
+The A1 gain is smaller once the user's own longer retail history is in the baseline: 4.6 points below the gain without the long lookback, though that difference is not determined (interval [-8.9, +0.3]). The signal stays large for users with no retail history ever: +50.5% [+39.9%, +66.6%], against +44.5% [+38.0%, +52.5%] for the same cohort in the 60-day core design (Table 13). For lapsed users, who had earlier retail history, the long-lookback value is near zero in point value (+3.4% [-2.1%, +9.4%], the interval contains 0), where the core 60-day design gave +17.7% [+6.7%, +30.3%] (Table 13). One hypothesis, not tested: what the other services told us about lapsed users is also visible in their own longer retail history, which both arms now see. On the true-first population r_L is +6.3% [+0.7%, +12.7%].
 
 ### Do left-censored labels explain the core gain? (E0b)
 
@@ -434,7 +434,7 @@ On the test the A1 shares are receipts 41%, payments 32%, offers 10%, marketplac
 
 *Table 16. A1, AP by seed on the test (XGBoost-GPU). Seed 17 is the headline; seeds 23 and 42 are robustness only and no r_L is computed from them.*
 
-Reported as it stands: the A1 baseline Q2L is 0.02292 at seed 17, the headline seed, against 0.02102 at seed 23 and 0.02035 at seed 42, while Q5L moves less (0.02378, 0.02415, 0.02353). The seed-to-seed spread of the baseline is about the size of the MME. By the registration, seeds 23 and 42 are descriptive only. The headline stays seed 17 and is inconclusive, and we do not compute another r_L from the other seeds.
+Reported as it stands: the A1 baseline Q2L is 0.02292 at seed 17, the headline seed, against 0.02102 at seed 23 and 0.02035 at seed 42, while Q5L moves less (0.02378, 0.02415, 0.02353). Across seeds the baseline AP ranges from 0.02035 to 0.02292, a spread wider than the +5% MME. By the registration, seeds 23 and 42 are descriptive only. The headline stays seed 17 and is inconclusive, and we do not compute another r_L from the other seeds.
 
 ### What X6 does not show
 
@@ -463,12 +463,12 @@ Reported as it stands: the A1 baseline Q2L is 0.02292 at seed 17, the headline s
 4. The learner study is validation-only, with no confirmatory holdout, and the source-importance analysis explains the model, not behaviour.
 5. The sequence comparison used fewer tuning trials than the tabular models and tokens without amounts or prices, so it does not show that sequence models cannot help.
 6. The payments gain is weaker: its lower bound is below the minimal meaningful effect, validation was inconclusive, and the schema has only anonymised price and brand.
-7. With a long lookback on both sides the A1 gain on the test is +3.8% [-1.0%, +8.8%], inconclusive; the validation value (+9.1% [+4.7%, +13.6%]) did not replicate. A large part of the A1 signal overlaps with a user's own longer retail history, and for lapsed users it is near zero in point value (+3.4% [-2.1%, +9.4%]).
-8. Reviews add little and pseudo-sectors nothing. The receipts pattern (primary block inconclusive, sensitivity arm +5.4% [+2.2%, +8.6%]) is unexplained, and the split of the gain between sources is descriptive and unstable (offers 32% on validation, 10% on the test). The A1 baseline varies between seeds by about the size of the minimal meaningful effect.
+7. With a long lookback on both sides the A1 gain on the test is +3.8% [-1.0%, +8.8%], inconclusive; the validation value (+9.1% [+4.7%, +13.6%]) did not replicate. The A1 gain is smaller once the user's own longer retail history is in the baseline (4.6 points below the gain without the long lookback; interval [-8.9, +0.3], not determined), and for lapsed users it is near zero in point value (+3.4% [-2.1%, +9.4%]).
+8. Reviews add little and pseudo-sectors nothing. The receipts pattern (primary block inconclusive, sensitivity arm +5.4% [+2.2%, +8.6%]) is unexplained, and the split of the gain between sources is descriptive and unstable (offers 32% on validation, 10% on the test). Across seeds the A1 baseline AP ranges from 0.02035 to 0.02292, a spread wider than the +5% minimal meaningful effect.
 :::
 
 ::: callout Practical conclusion
-In T-ECD, adding source-service volume and event composition to activity and target history is worth +10.5% AP on the first retail order in the 60-day design, and much more for users with no retail history. With a long lookback on both sides the A1 gain on the test is not determined (+3.8% [-1.0%, +8.8%]), because a large part of it overlaps with the user's own longer retail history; it stays large for users with no retail history ever. The sequence and deep tabular models tried here did not beat the tabular model, so LightGBM Q5 stays the scorer handed to Article 2.
+In T-ECD, adding source-service volume and event composition to activity and target history is worth +10.5% AP on the first retail order in the 60-day design, and much more for users with no retail history. With a long lookback on both sides the A1 gain on the test is inconclusive (+3.8% [-1.0%, +8.8%]); it stays large for users with no retail history ever. The sequence and deep tabular models tried here did not beat the tabular model, so LightGBM Q5 stays the scorer handed to Article 2.
 :::
 
 ::: callout Scope of inference

@@ -98,7 +98,7 @@ def build(base_html: str, article: str) -> str:
     p.sub("/* Editorial v1.1 ", "/* Editorial v1.2 ")
     p.sub('Published v1.1 · <time datetime="2026-12-06">6 December 2026</time>', f'Published v1.2 · <time datetime="{MODIFIED}">{MODIFIED_LONG}</time>')
     x6_abstract = (" With a long lookback on both sides the A1 gain on the test is +3.8% (95% CI -1.0% to +8.8%), inconclusive; "
-                   "a large part of the A1 signal overlaps with a user's own longer retail history.")
+                   "the A1 gain is 4.6 points lower than without the long lookback, though that difference is not determined (interval [-8.9, +0.3]).")
     p.sub("Zvuk → MegaMarket replication is inconclusive.", "Zvuk → MegaMarket replication is inconclusive." + x6_abstract, count=2)  # JSON-LD abstract and the copyable brief
 
     # central answer and evidence boundary
@@ -119,7 +119,7 @@ def build(base_html: str, article: str) -> str:
 
     # in brief and the "What changed" note
     new_bullets = [ln[2:] for ln in b["brief In brief"].split("\n") if ln.startswith("- ") and any(
-        ln[2:].startswith(s) for s in ("A long lookback qualifies", "A large part of the A1", "Reviews, receipts"))]
+        ln[2:].startswith(s) for s in ("A long lookback qualifies", "The A1 gain is smaller", "Reviews, receipts"))]
     assert len(new_bullets) == 3
     lis = "".join(f"<li>{inline(x)}</li>\n" for x in new_bullets)
     p.sub("<li>All results are predictive associations from one ecosystem. LightGBM Q5 is the scorer handed to Article 2.</li>\n</ul></section>",
