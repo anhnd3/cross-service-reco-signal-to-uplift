@@ -14,7 +14,7 @@ Usage (from the repository root; the base file is the published v1.1 page of the
 
     nice -n 19 .venv/bin/python docs/articles/01-signal/make_portfolio_page.py --base /path/to/portfolio/articles/cross-service-signal/index.html --out docs/articles/01-signal/portfolio
 
-Output: <out>/index.html. The figures stay in `figures/` (copy `fig7_longlookback.png` next to the page's `figures/`).
+Output: <out>/index.html. The figures stay in `figures/` (copy `fig7_longlookback.svg` next to the page's `figures/`).
 """
 
 from __future__ import annotations
@@ -81,6 +81,9 @@ def section10_html(article: str) -> str:
     )
     body = md.convert(article[start:end])
     bh.N_ANIM, bh.N_PNG = 0, 1  # this fragment holds one PNG figure (Figure 14)
+    # the portfolio page links the SVG twin of Figure 14 (the repository is published through a text-only route)
+    assert body.count("figures/fig7_longlookback.png") == 1
+    body = body.replace("figures/fig7_longlookback.png", "figures/fig7_longlookback.svg")
     body = bh.figures_to_html(body, linked=True)
     body = bh.tables_to_html(body)
     body = bh.link_citations(body, 39)

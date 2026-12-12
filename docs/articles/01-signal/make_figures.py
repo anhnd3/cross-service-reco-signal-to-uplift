@@ -492,6 +492,9 @@ def fig7(plt):
                  fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.93))
     fig.savefig(OUT / "fig7_longlookback.png")
+    # SVG twin for the text-only portfolio publish route: glyphs as paths (no font needed), fixed salt (deterministic ids)
+    with plt.rc_context({"svg.fonttype": "path", "svg.hashsalt": "signal-a1-fig7"}):
+        fig.savefig(OUT / "fig7_longlookback.svg", format="svg", metadata={"Date": None})
     plt.close(fig)
 
 
