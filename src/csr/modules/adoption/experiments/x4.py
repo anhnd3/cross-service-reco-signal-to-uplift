@@ -14,6 +14,7 @@ import json
 import subprocess
 import threading
 import time
+import weakref
 from dataclasses import asdict
 from pathlib import Path
 
@@ -23,6 +24,7 @@ import torch
 
 from csr.core.eval.gpuboot import gpu_macro_ap, require_cuda
 from csr.core.models import lgbm
+from csr.modules.adoption import perf_xgb as P
 from csr.modules.adoption.config_a1 import A1Config
 from csr.modules.adoption.experiments.track_m import _origins, torch_info
 from csr.modules.adoption.pipeline import load_arm
@@ -198,7 +200,7 @@ def tune_study(key: str, space: dict, probe: dict, objective, seed: int = 17, ma
 
 # ------------------------------------------------------------------------------------------------ XGBoost on the GPU
 def xgb_params(p: dict, seed: int, objective: str = "binary:logistic", extra: dict | None = None) -> dict:
-    return {"objective": objective, "device": "cuda", "tree_method": "hist", "nthread": 6, "seed": seed, "verbosity": 0,
+    return {"objective": objective, "device": "cuda", "tree_method": "hist", "nthread": P.nthread(), "seed": seed, "verbosity": 0,  # nthread: 6 unless CSR_XGB_NTHREAD (set by the scheduler workers)
             **{k: (int(v) if k in ("max_depth", "max_bin") else float(v)) for k, v in p.items()}, **(extra or {})}
 
 
@@ -217,23 +219,38 @@ def group_sizes(org: np.ndarray) -> np.ndarray:
     return np.diff(np.r_[0, cut + 1, len(org)])
 
 
+def _arr(x):
+    """An array, or a zero-argument function returning it (the fast path builds the train / inner-val slices only on a DMatrix cache miss)."""
+    return x() if callable(x) else x
+
+
 def xgb_fit_es(x_tr, y_tr, x_va, y_va, org_va, p: dict, seed: int, extra: dict | None = None, objective: str = "binary:logistic", fobj=None, group: np.ndarray | None = None,
-               check: int = 25, patience: int = 6, max_rounds: int = 2000) -> dict:
-    """Early stopping by the macro AP of the inner-val origins: checkpoint every ``check`` rounds, ``patience`` checkpoints, at most ``max_rounds`` rounds."""
+               check: int = 25, patience: int = 6, max_rounds: int = 2000, *, fast: bool | None = None, dm_cache: P.DMCache | None = None, dm_key=None, margin: str | None = None) -> dict:
+    """Early stopping by the macro AP of the inner-val origins: checkpoint every ``check`` rounds, ``patience`` checkpoints, at most ``max_rounds`` rounds.
+
+    Default path (``fast`` false, ``CSR_XGB_FAST`` unset): the original code, plus a ``timing`` dict in the result. ``fast=True`` (or ``CSR_XGB_FAST=1``): see ``perf_xgb``; ``x_tr`` / ``x_va``
+    may then be zero-argument functions, ``dm_cache`` + ``dm_key`` (which must identify the arrays) reuse the DMatrices of the earlier trials, ``margin`` picks the margin mode.
+    """
+    if P.fast_enabled(fast):
+        return _xgb_fit_es_fast(x_tr, y_tr, x_va, y_va, org_va, p, seed, extra, objective, fobj, group, check, patience, max_rounds, dm_cache, dm_key, margin)
     import xgboost as xgb
 
     require_cuda()
+    tm = P.Timer()
     t0 = time.perf_counter()
     mb = int(p["max_bin"])
-    dtr = _dm(x_tr, y_tr, None, mb, group)
-    dva = xgb.QuantileDMatrix(x_va, y_va, ref=dtr, max_bin=mb)
+    with tm.span("data_s"):
+        dtr = _dm(_arr(x_tr), y_tr, None, mb, group)
+        dva = xgb.QuantileDMatrix(_arr(x_va), y_va, ref=dtr, max_bin=mb)
     bst = xgb.Booster(xgb_params(p, seed, objective, extra), [dtr])
     best, bad, curve, n = (-1.0, 0), 0, [], 0
     while n < max_rounds:
-        for i in range(n, n + check):
-            bst.update(dtr, i, fobj=fobj)
+        with tm.span("train_s"):
+            for i in range(n, n + check):
+                bst.update(dtr, i, fobj=fobj)
         n += check
-        ap = gpu_macro_ap(y_va, bst.predict(dva, output_margin=True, iteration_range=(0, n)), org_va)
+        with tm.span("eval_s"):
+            ap = gpu_macro_ap(y_va, bst.predict(dva, output_margin=True, iteration_range=(0, n)), org_va)
         curve.append((n, ap))
         if ap > best[0]:
             best, bad = (ap, n), 0
@@ -241,8 +258,56 @@ def xgb_fit_es(x_tr, y_tr, x_va, y_va, org_va, p: dict, seed: int, extra: dict |
             bad += 1
             if bad >= patience:
                 break
-    iv = bst.predict(dva, output_margin=True, iteration_range=(0, best[1])).astype(np.float64)
-    return {"best_ap": best[0], "best_round": best[1], "curve": curve, "iv_logit": iv, "train_s": time.perf_counter() - t0, "booster": bst}
+    with tm.span("eval_s"):
+        iv = bst.predict(dva, output_margin=True, iteration_range=(0, best[1])).astype(np.float64)
+    total = time.perf_counter() - t0
+    return {"best_ap": best[0], "best_round": best[1], "curve": curve, "iv_logit": iv, "train_s": total, "booster": bst, "fast": False,
+            "timing": tm.as_dict(total_s=total, n_checks=len(curve), dm_hit=False)}
+
+
+def _xgb_fit_es_fast(x_tr, y_tr, x_va, y_va, org_va, p, seed, extra, objective, fobj, group, check, patience, max_rounds, dm_cache, dm_key, margin) -> dict:
+    """Fast path of ``xgb_fit_es``. Same boosting calls as the default path on the same DMatrices (so the booster is the same); differs only in where the DMatrices come from (cache),
+    how the inner-val margins of the checkpoints are obtained (``perf_xgb.MarginTracker``) and in the explicit ``nthread`` of the DMatrix construction."""
+    import xgboost as xgb
+
+    require_cuda()
+    tm = P.Timer()
+    t0 = time.perf_counter()
+    mb, nth, mode = int(p["max_bin"]), P.nthread(), P.margin_mode(margin)
+
+    def build():
+        dtr = xgb.QuantileDMatrix(_arr(x_tr), y_tr, ref=None, max_bin=mb, nthread=nth)
+        if group is not None:
+            dtr.set_group(group)
+        return dtr, xgb.QuantileDMatrix(_arr(x_va), y_va, ref=dtr, max_bin=mb, nthread=nth)
+
+    with tm.span("data_s"):
+        if dm_cache is not None and dm_key is not None:
+            (dtr, dva), hit = dm_cache.get((dm_key, mb, None if group is None else group.tobytes()), build)
+        else:
+            (dtr, dva), hit = build(), False
+    bst = xgb.Booster(xgb_params(p, seed, objective, extra), [dtr, dva] if mode == "cache" else [dtr])
+    mt = P.MarginTracker(bst, dva, mode, check)
+    best, bad, curve, n = (-1.0, 0), 0, [], 0
+    while n < max_rounds:
+        with tm.span("train_s"):
+            for i in range(n, n + check):
+                bst.update(dtr, i, fobj=fobj)
+        n += check
+        with tm.span("eval_s"):
+            ap = gpu_macro_ap(y_va, mt.margin(n), org_va)
+        curve.append((n, ap))
+        if ap > best[0]:
+            best, bad = (ap, n), 0
+        else:
+            bad += 1
+            if bad >= patience:
+                break
+    with tm.span("eval_s"):  # the returned scores come from the same call as in the default path
+        iv = bst.predict(dva, output_margin=True, iteration_range=(0, best[1])).astype(np.float64)
+    total = time.perf_counter() - t0
+    return {"best_ap": best[0], "best_round": best[1], "curve": curve, "iv_logit": iv, "train_s": total, "booster": bst, "fast": True,
+            "timing": tm.as_dict(total_s=total, n_checks=len(curve), dm_hit=bool(hit), margin_mode=mt.mode)}
 
 
 def xgb_refit(x, y, rounds: int, p: dict, seed: int, extra: dict | None = None, objective: str = "binary:logistic", fobj=None, group: np.ndarray | None = None):
@@ -263,14 +328,27 @@ class XGBLearner:
     name = "xgb"
     space, probe = XGB_SPACE, XGB_PROBE
 
-    def __init__(self, prep: ArmData):
-        pass
+    def __init__(self, prep: ArmData, fast: bool | None = None):
+        self.fast = P.fast_enabled(fast)
+        self.dm_cache = P.DMCache() if self.fast else None  # one cache per learner = per study; ``close`` frees it
+        self._owner = None
+
+    def close(self) -> None:
+        if self.dm_cache is not None:
+            self.dm_cache.close()
+        self._owner = None
 
     def transform(self, x: np.ndarray) -> np.ndarray:
         return x
 
     def fit_inner(self, d: ArmData, p: dict, seed: int) -> dict:
-        r = xgb_fit_es(d.x[d.it], d.y[d.it], d.x[d.iv], d.y[d.iv], d.org[d.iv], p, seed)
+        if self.fast:
+            if self._owner is None or self._owner() is not d:  # a different data object (another seed): the cached DMatrices are not valid
+                self.dm_cache.clear()
+                self._owner = weakref.ref(d)
+            r = xgb_fit_es(lambda: d.x[d.it], d.y[d.it], lambda: d.x[d.iv], d.y[d.iv], d.org[d.iv], p, seed, fast=True, dm_cache=self.dm_cache, dm_key="inner")
+        else:
+            r = xgb_fit_es(d.x[d.it], d.y[d.it], d.x[d.iv], d.y[d.iv], d.org[d.iv], p, seed, fast=False)
         r["best"] = r["best_round"]
         return r
 
@@ -411,6 +489,8 @@ def tune_arm(store: Store, cfg: A1Config, arm: str, studies: list[tuple[str, str
         def objective(p, d=d, L=L):
             f = L.fit_inner(d, p, 17)
             info = {"best": f["best"], "fit_s": round(f["train_s"], 1)}
+            if f.get("timing") and (P.timing_enabled() or f.get("fast")):
+                info["timing"] = f["timing"]
             return f["best_ap"], info
 
         with Mon() as mon:
@@ -419,6 +499,7 @@ def tune_arm(store: Store, cfg: A1Config, arm: str, studies: list[tuple[str, str
         res["studies"][key] = st
         out_json.parent.mkdir(parents=True, exist_ok=True)
         out_json.write_text(json.dumps(res, indent=1, default=float))
+        getattr(L, "close", lambda: None)()  # frees the DMatrix cache of the fast path
         del d, L
         torch.cuda.empty_cache()
     res["gpu_hours_total"] = round(sum(s["gpu_hours"] for s in res["studies"].values()), 4)

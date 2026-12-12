@@ -1,8 +1,8 @@
-# Article 1 — Signal (v1.0)
+# Article 1 — Signal (v1.2)
 
-The public, edited article is [Cross-Service Signal: Predicting First Adoption](https://anhnd3.github.io/research-portfolio/articles/cross-service-signal/). This directory retains the technical companion and reproducibility material; it is not the canonical web publication.
+The public, edited article (v1.2) is [Cross-Service Signal: Predicting First Adoption](https://anhnd3.github.io/research-portfolio/articles/cross-service-signal/). This directory retains the technical companion and reproducibility material; it is not the canonical web publication.
 
-Scope: core locked-test results at `a1-v1.0`, X4 (validation-only learner study), X1 (sequence study), X5 (payments). X2b, X3, gap origin 1256 and the T-ECD Full holdout are deferred, not completed results. X1 seed-42 deviations and X5 amendments remain recorded in the reports and preregistration files.
+Scope: core locked-test results at `a1-v1.0`, X4 (validation-only learner study), X1 (sequence study), X5 (payments), X6 (long lookback, reviews, receipts, pseudo-sectors, source lattice; registered at `a1-x6-prereg`, test read once). X2b, X3, gap origin 1256 and the T-ECD Full holdout are deferred, not completed results. X1 seed-42 deviations and X5 amendments remain recorded in the reports and preregistration files.
 
 - [Adoption implementation](../../../src/csr/modules/adoption/)
 - [Replication implementation](../../../src/csr/modules/replication/)

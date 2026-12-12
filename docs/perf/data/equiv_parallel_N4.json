@@ -1,0 +1,2091 @@
+{
+ "exec_root": "/home/aiden/Workspace/csr-a1-exec",
+ "worktree": "/home/aiden/Workspace/csr-perf",
+ "time": "2026-12-12 01:09:00",
+ "gpu_busy_mib_at_start": 1160.0,
+ "variants": {
+  "default": {
+   "config": {
+    "fast": false,
+    "margin_mode": "full (default path)",
+    "workers": 1,
+    "nthread": 6,
+    "dm_cache_max": 0,
+    "variant": "default"
+   },
+   "tune": {
+    "wall_s": 249.9,
+    "trial_time_sum": {
+     "data_s": 0,
+     "train_s": 0,
+     "eval_s": 0,
+     "total_s": 0,
+     "other_s": 0,
+     "n_fits": 0,
+     "n_dm_hits": 0,
+     "n_checks": 0
+    },
+    "vs_saved_x6": {
+     "A1/q2": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       0,
+       0
+      ],
+      "best_params_identical": true,
+      "ok": true
+     },
+     "B1/q2l": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       32,
+       32
+      ],
+      "best_params_identical": true,
+      "ok": true
+     },
+     "B1/q2": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       47,
+       47
+      ],
+      "best_params_identical": true,
+      "ok": true
+     },
+     "A1/q2l": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       31,
+       31
+      ],
+      "best_params_identical": true,
+      "ok": true
+     }
+    },
+    "trial_wall_s_sum": 250.6
+   },
+   "fits": {
+    "wall_s": 48.6,
+    "vs_saved_x6": [
+     {
+      "cell": "A1/q2",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.02295018258845979,
+       0.02295018258845979
+      ],
+      "inner_val_ap": [
+       0.022815313634400786,
+       0.022815313634400786
+      ],
+      "fit_s": [
+       2.2,
+       1.3
+      ],
+      "refit_s": [
+       0.7,
+       0.7
+      ],
+      "score_s": [
+       4.9,
+       4.2
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.023185190056494352,
+       0.023185190056494352
+      ],
+      "inner_val_ap": [
+       0.020991170462893314,
+       0.020991170462893314
+      ],
+      "fit_s": [
+       1.3,
+       1.3
+      ],
+      "refit_s": [
+       0.7,
+       0.7
+      ],
+      "score_s": [
+       4.9,
+       4.2
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999999,
+      "best_round": [
+       50,
+       50
+      ],
+      "ap_val": [
+       0.02306646683894716,
+       0.02306646683894716
+      ],
+      "inner_val_ap": [
+       0.021333764682755624,
+       0.021333764682755624
+      ],
+      "fit_s": [
+       1.3,
+       1.1
+      ],
+      "refit_s": [
+       0.5,
+       0.5
+      ],
+      "score_s": [
+       4.9,
+       4.2
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2l",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       175,
+       175
+      ],
+      "ap_val": [
+       0.027284515517773156,
+       0.027284515517773156
+      ],
+      "inner_val_ap": [
+       0.02876971865457267,
+       0.02876971865457267
+      ],
+      "fit_s": [
+       1.4,
+       1.3
+      ],
+      "refit_s": [
+       0.8,
+       0.8
+      ],
+      "score_s": [
+       6.5,
+       5.6
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2l",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       25,
+       25
+      ],
+      "ap_val": [
+       0.02638252725551422,
+       0.02638252725551422
+      ],
+      "inner_val_ap": [
+       0.027102831493067633,
+       0.027102831493067633
+      ],
+      "fit_s": [
+       1.1,
+       0.9
+      ],
+      "refit_s": [
+       0.5,
+       0.4
+      ],
+      "score_s": [
+       6.5,
+       5.6
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2l",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999999,
+      "best_round": [
+       25,
+       25
+      ],
+      "ap_val": [
+       0.02640881290141243,
+       0.02640881290141243
+      ],
+      "inner_val_ap": [
+       0.026885112548844226,
+       0.026885112548844226
+      ],
+      "fit_s": [
+       1.0,
+       0.9
+      ],
+      "refit_s": [
+       0.4,
+       0.4
+      ],
+      "score_s": [
+       6.5,
+       5.6
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.019150114254400236,
+       0.019150114254400236
+      ],
+      "inner_val_ap": [
+       0.02222579092246024,
+       0.02222579092246024
+      ],
+      "fit_s": [
+       1.3,
+       1.1
+      ],
+      "refit_s": [
+       0.7,
+       0.6
+      ],
+      "score_s": [
+       5.8,
+       4.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999999,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.019173993456140945,
+       0.019173993456140945
+      ],
+      "inner_val_ap": [
+       0.022069082213025913,
+       0.022069082213025913
+      ],
+      "fit_s": [
+       1.1,
+       1.1
+      ],
+      "refit_s": [
+       0.6,
+       0.6
+      ],
+      "score_s": [
+       5.8,
+       4.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.019034151348354917,
+       0.019034151348354917
+      ],
+      "inner_val_ap": [
+       0.021599866129811785,
+       0.021599866129811785
+      ],
+      "fit_s": [
+       1.2,
+       1.1
+      ],
+      "refit_s": [
+       0.7,
+       0.6
+      ],
+      "score_s": [
+       5.8,
+       4.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2l",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.020558360237023586,
+       0.020558360237023586
+      ],
+      "inner_val_ap": [
+       0.02481355804779348,
+       0.02481355804779348
+      ],
+      "fit_s": [
+       1.1,
+       1.0
+      ],
+      "refit_s": [
+       0.6,
+       0.6
+      ],
+      "score_s": [
+       7.3,
+       6.4
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2l",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       150,
+       150
+      ],
+      "ap_val": [
+       0.020696869628624534,
+       0.020696869628624534
+      ],
+      "inner_val_ap": [
+       0.024542693365270176,
+       0.024542693365270176
+      ],
+      "fit_s": [
+       1.3,
+       1.0
+      ],
+      "refit_s": [
+       0.7,
+       0.7
+      ],
+      "score_s": [
+       7.3,
+       6.4
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2l",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       125,
+       125
+      ],
+      "ap_val": [
+       0.02052276810862846,
+       0.02052276810862846
+      ],
+      "inner_val_ap": [
+       0.024110571664503658,
+       0.024110571664503658
+      ],
+      "fit_s": [
+       1.2,
+       1.0
+      ],
+      "refit_s": [
+       0.7,
+       0.6
+      ],
+      "score_s": [
+       7.3,
+       6.4
+      ],
+      "ok": true
+     }
+    ]
+   },
+   "lattice": {
+    "wall_s": 132.2,
+    "vs_saved_x6": [
+     {
+      "cell": "A1/lat00",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       250,
+       250
+      ],
+      "ap_val": [
+       0.026263562984213493,
+       0.026263562984213493
+      ],
+      "inner_val_ap": [
+       0.02697139026171758,
+       0.02697139026171758
+      ],
+      "fit_s": [
+       2.9,
+       2.2
+      ],
+      "refit_s": [
+       1.6,
+       1.6
+      ],
+      "score_s": [
+       458.2,
+       42.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/lat05",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       300,
+       300
+      ],
+      "ap_val": [
+       0.02738478341303057,
+       0.02738478341303057
+      ],
+      "inner_val_ap": [
+       0.028537942167893928,
+       0.028537942167893928
+      ],
+      "fit_s": [
+       4.6,
+       4.2
+      ],
+      "refit_s": [
+       3.2,
+       3.1
+      ],
+      "score_s": [
+       458.2,
+       42.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/lat31",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       325,
+       325
+      ],
+      "ap_val": [
+       0.029461833650466448,
+       0.029461833650466448
+      ],
+      "inner_val_ap": [
+       0.03184491519428488,
+       0.03184491519428488
+      ],
+      "fit_s": [
+       9.2,
+       8.6
+      ],
+      "refit_s": [
+       6.0,
+       5.9
+      ],
+      "score_s": [
+       458.2,
+       42.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/lat00",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       50,
+       50
+      ],
+      "ap_val": [
+       0.020016936476744834,
+       0.020016936476744834
+      ],
+      "inner_val_ap": [
+       0.022983362309941437,
+       0.022983362309941437
+      ],
+      "fit_s": [
+       1.6,
+       1.4
+      ],
+      "refit_s": [
+       0.9,
+       0.7
+      ],
+      "score_s": [
+       363.1,
+       34.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/lat05",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       50,
+       50
+      ],
+      "ap_val": [
+       0.020148266138146593,
+       0.020148266138146593
+      ],
+      "inner_val_ap": [
+       0.02286939230694508,
+       0.02286939230694508
+      ],
+      "fit_s": [
+       3.4,
+       3.2
+      ],
+      "refit_s": [
+       1.5,
+       1.5
+      ],
+      "score_s": [
+       363.1,
+       34.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/lat31",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.020391644268456965,
+       0.020391644268456965
+      ],
+      "inner_val_ap": [
+       0.024054090927174157,
+       0.024054090927174157
+      ],
+      "fit_s": [
+       8.6,
+       8.2
+      ],
+      "refit_s": [
+       4.6,
+       4.4
+      ],
+      "score_s": [
+       363.1,
+       34.7
+      ],
+      "ok": true
+     }
+    ]
+   }
+  },
+  "fast_cache": {
+   "config": {
+    "fast": true,
+    "margin_mode": "cache",
+    "workers": 1,
+    "nthread": 6,
+    "dm_cache_max": 2,
+    "variant": "fast_cache"
+   },
+   "tune": {
+    "wall_s": 138.0,
+    "trial_time_sum": {
+     "data_s": 4.45,
+     "train_s": 113.662,
+     "eval_s": 15.683,
+     "total_s": 133.867,
+     "other_s": 0.072,
+     "n_fits": 200,
+     "n_dm_hits": 192,
+     "n_checks": 2162
+    },
+    "vs_saved_x6": {
+     "A1/q2": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       0,
+       0
+      ],
+      "best_params_identical": true,
+      "ok": true
+     },
+     "B1/q2l": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       32,
+       32
+      ],
+      "best_params_identical": true,
+      "ok": true
+     },
+     "B1/q2": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       47,
+       47
+      ],
+      "best_params_identical": true,
+      "ok": true
+     },
+     "A1/q2l": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       31,
+       31
+      ],
+      "best_params_identical": true,
+      "ok": true
+     }
+    },
+    "trial_wall_s_sum": 132.1
+   },
+   "fits": {
+    "wall_s": 49.7,
+    "vs_saved_x6": [
+     {
+      "cell": "A1/q2",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.02295018258845979,
+       0.02295018258845979
+      ],
+      "inner_val_ap": [
+       0.022815313634400786,
+       0.022815313634400786
+      ],
+      "fit_s": [
+       2.2,
+       1.3
+      ],
+      "refit_s": [
+       0.7,
+       0.7
+      ],
+      "score_s": [
+       4.9,
+       4.4
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.023185190056494352,
+       0.023185190056494352
+      ],
+      "inner_val_ap": [
+       0.020991170462893314,
+       0.020991170462893314
+      ],
+      "fit_s": [
+       1.3,
+       1.3
+      ],
+      "refit_s": [
+       0.7,
+       0.7
+      ],
+      "score_s": [
+       4.9,
+       4.4
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999999,
+      "best_round": [
+       50,
+       50
+      ],
+      "ap_val": [
+       0.02306646683894716,
+       0.02306646683894716
+      ],
+      "inner_val_ap": [
+       0.021333764682755624,
+       0.021333764682755624
+      ],
+      "fit_s": [
+       1.3,
+       1.1
+      ],
+      "refit_s": [
+       0.5,
+       0.5
+      ],
+      "score_s": [
+       4.9,
+       4.4
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2l",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       175,
+       175
+      ],
+      "ap_val": [
+       0.027284515517773156,
+       0.027284515517773156
+      ],
+      "inner_val_ap": [
+       0.02876971865457267,
+       0.02876971865457267
+      ],
+      "fit_s": [
+       1.4,
+       1.2
+      ],
+      "refit_s": [
+       0.8,
+       0.7
+      ],
+      "score_s": [
+       6.5,
+       5.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2l",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       25,
+       25
+      ],
+      "ap_val": [
+       0.02638252725551422,
+       0.02638252725551422
+      ],
+      "inner_val_ap": [
+       0.027102831493067633,
+       0.027102831493067633
+      ],
+      "fit_s": [
+       1.1,
+       1.0
+      ],
+      "refit_s": [
+       0.5,
+       0.4
+      ],
+      "score_s": [
+       6.5,
+       5.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2l",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999999,
+      "best_round": [
+       25,
+       25
+      ],
+      "ap_val": [
+       0.02640881290141243,
+       0.02640881290141243
+      ],
+      "inner_val_ap": [
+       0.026885112548844226,
+       0.026885112548844226
+      ],
+      "fit_s": [
+       1.0,
+       0.9
+      ],
+      "refit_s": [
+       0.4,
+       0.4
+      ],
+      "score_s": [
+       6.5,
+       5.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.019150114254400236,
+       0.019150114254400236
+      ],
+      "inner_val_ap": [
+       0.02222579092246024,
+       0.02222579092246024
+      ],
+      "fit_s": [
+       1.3,
+       1.1
+      ],
+      "refit_s": [
+       0.7,
+       0.6
+      ],
+      "score_s": [
+       5.8,
+       5.0
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999999,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.019173993456140945,
+       0.019173993456140945
+      ],
+      "inner_val_ap": [
+       0.022069082213025913,
+       0.022069082213025913
+      ],
+      "fit_s": [
+       1.1,
+       1.1
+      ],
+      "refit_s": [
+       0.6,
+       0.6
+      ],
+      "score_s": [
+       5.8,
+       5.0
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.019034151348354917,
+       0.019034151348354917
+      ],
+      "inner_val_ap": [
+       0.021599866129811785,
+       0.021599866129811785
+      ],
+      "fit_s": [
+       1.2,
+       1.2
+      ],
+      "refit_s": [
+       0.7,
+       0.6
+      ],
+      "score_s": [
+       5.8,
+       5.0
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2l",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.020558360237023586,
+       0.020558360237023586
+      ],
+      "inner_val_ap": [
+       0.02481355804779348,
+       0.02481355804779348
+      ],
+      "fit_s": [
+       1.1,
+       1.0
+      ],
+      "refit_s": [
+       0.6,
+       0.6
+      ],
+      "score_s": [
+       7.3,
+       6.8
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2l",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       150,
+       150
+      ],
+      "ap_val": [
+       0.020696869628624534,
+       0.020696869628624534
+      ],
+      "inner_val_ap": [
+       0.024542693365270176,
+       0.024542693365270176
+      ],
+      "fit_s": [
+       1.3,
+       1.1
+      ],
+      "refit_s": [
+       0.7,
+       0.7
+      ],
+      "score_s": [
+       7.3,
+       6.8
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2l",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       125,
+       125
+      ],
+      "ap_val": [
+       0.02052276810862846,
+       0.02052276810862846
+      ],
+      "inner_val_ap": [
+       0.024110571664503658,
+       0.024110571664503658
+      ],
+      "fit_s": [
+       1.2,
+       1.0
+      ],
+      "refit_s": [
+       0.7,
+       0.6
+      ],
+      "score_s": [
+       7.3,
+       6.8
+      ],
+      "ok": true
+     }
+    ]
+   },
+   "lattice": {
+    "wall_s": 123.9,
+    "vs_saved_x6": [
+     {
+      "cell": "A1/lat00",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       250,
+       250
+      ],
+      "ap_val": [
+       0.026263562984213493,
+       0.026263562984213493
+      ],
+      "inner_val_ap": [
+       0.02697139026171758,
+       0.02697139026171758
+      ],
+      "fit_s": [
+       2.9,
+       2.0
+      ],
+      "refit_s": [
+       1.6,
+       1.3
+      ],
+      "score_s": [
+       458.2,
+       42.1
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/lat05",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       300,
+       300
+      ],
+      "ap_val": [
+       0.02738478341303057,
+       0.02738478341303057
+      ],
+      "inner_val_ap": [
+       0.028537942167893928,
+       0.028537942167893928
+      ],
+      "fit_s": [
+       4.6,
+       3.5
+      ],
+      "refit_s": [
+       3.2,
+       2.5
+      ],
+      "score_s": [
+       458.2,
+       42.1
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/lat31",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       325,
+       325
+      ],
+      "ap_val": [
+       0.029461833650466448,
+       0.029461833650466448
+      ],
+      "inner_val_ap": [
+       0.03184491519428488,
+       0.03184491519428488
+      ],
+      "fit_s": [
+       9.2,
+       7.0
+      ],
+      "refit_s": [
+       6.0,
+       4.7
+      ],
+      "score_s": [
+       458.2,
+       42.1
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/lat00",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       50,
+       50
+      ],
+      "ap_val": [
+       0.020016936476744834,
+       0.020016936476744834
+      ],
+      "inner_val_ap": [
+       0.022983362309941437,
+       0.022983362309941437
+      ],
+      "fit_s": [
+       1.6,
+       1.5
+      ],
+      "refit_s": [
+       0.9,
+       0.6
+      ],
+      "score_s": [
+       363.1,
+       34.8
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/lat05",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       50,
+       50
+      ],
+      "ap_val": [
+       0.020148266138146593,
+       0.020148266138146593
+      ],
+      "inner_val_ap": [
+       0.02286939230694508,
+       0.02286939230694508
+      ],
+      "fit_s": [
+       3.4,
+       2.4
+      ],
+      "refit_s": [
+       1.5,
+       1.1
+      ],
+      "score_s": [
+       363.1,
+       34.8
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/lat31",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.020391644268456965,
+       0.020391644268456965
+      ],
+      "inner_val_ap": [
+       0.024054090927174157,
+       0.024054090927174157
+      ],
+      "fit_s": [
+       8.6,
+       6.5
+      ],
+      "refit_s": [
+       4.6,
+       3.5
+      ],
+      "score_s": [
+       363.1,
+       34.8
+      ],
+      "ok": true
+     }
+    ]
+   }
+  },
+  "fast_cache_par": {
+   "config": {
+    "fast": true,
+    "margin_mode": "cache",
+    "workers": 4,
+    "nthread": 6,
+    "dm_cache_max": 2,
+    "variant": "fast_cache_par"
+   },
+   "tune": {
+    "wall_s": 151.4,
+    "trial_time_sum": {
+     "data_s": 10.733,
+     "train_s": 510.552,
+     "eval_s": 35.475,
+     "total_s": 556.846,
+     "other_s": 0.086,
+     "n_fits": 200,
+     "n_dm_hits": 192,
+     "n_checks": 2162
+    },
+    "vs_saved_x6": {
+     "A1/q2": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       0,
+       0
+      ],
+      "best_params_identical": true,
+      "ok": true
+     },
+     "B1/q2l": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       32,
+       32
+      ],
+      "best_params_identical": true,
+      "ok": true
+     },
+     "B1/q2": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       47,
+       47
+      ],
+      "best_params_identical": true,
+      "ok": true
+     },
+     "A1/q2l": {
+      "n_trials": [
+       50,
+       50
+      ],
+      "params_identical": true,
+      "best_rounds_identical": true,
+      "ap_identical": true,
+      "max_ap_abs_diff": 0.0,
+      "best_trial": [
+       31,
+       31
+      ],
+      "best_params_identical": true,
+      "ok": true
+     }
+    },
+    "trial_wall_s_sum": 557.6
+   },
+   "fits": {
+    "wall_s": 35.9,
+    "vs_saved_x6": [
+     {
+      "cell": "A1/q2",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.02295018258845979,
+       0.02295018258845979
+      ],
+      "inner_val_ap": [
+       0.022815313634400786,
+       0.022815313634400786
+      ],
+      "fit_s": [
+       2.2,
+       3.9
+      ],
+      "refit_s": [
+       0.7,
+       1.0
+      ],
+      "score_s": [
+       4.9,
+       10.3
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.023185190056494352,
+       0.023185190056494352
+      ],
+      "inner_val_ap": [
+       0.020991170462893314,
+       0.020991170462893314
+      ],
+      "fit_s": [
+       1.3,
+       2.3
+      ],
+      "refit_s": [
+       0.7,
+       1.6
+      ],
+      "score_s": [
+       4.9,
+       10.3
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999999,
+      "best_round": [
+       50,
+       50
+      ],
+      "ap_val": [
+       0.02306646683894716,
+       0.02306646683894716
+      ],
+      "inner_val_ap": [
+       0.021333764682755624,
+       0.021333764682755624
+      ],
+      "fit_s": [
+       1.3,
+       1.7
+      ],
+      "refit_s": [
+       0.5,
+       1.1
+      ],
+      "score_s": [
+       4.9,
+       10.3
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2l",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       175,
+       175
+      ],
+      "ap_val": [
+       0.027284515517773156,
+       0.027284515517773156
+      ],
+      "inner_val_ap": [
+       0.02876971865457267,
+       0.02876971865457267
+      ],
+      "fit_s": [
+       1.4,
+       3.9
+      ],
+      "refit_s": [
+       0.8,
+       1.3
+      ],
+      "score_s": [
+       6.5,
+       12.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2l",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       25,
+       25
+      ],
+      "ap_val": [
+       0.02638252725551422,
+       0.02638252725551422
+      ],
+      "inner_val_ap": [
+       0.027102831493067633,
+       0.027102831493067633
+      ],
+      "fit_s": [
+       1.1,
+       2.3
+      ],
+      "refit_s": [
+       0.5,
+       0.8
+      ],
+      "score_s": [
+       6.5,
+       12.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/q2l",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999999,
+      "best_round": [
+       25,
+       25
+      ],
+      "ap_val": [
+       0.02640881290141243,
+       0.02640881290141243
+      ],
+      "inner_val_ap": [
+       0.026885112548844226,
+       0.026885112548844226
+      ],
+      "fit_s": [
+       1.0,
+       2.2
+      ],
+      "refit_s": [
+       0.4,
+       0.8
+      ],
+      "score_s": [
+       6.5,
+       12.7
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.019150114254400236,
+       0.019150114254400236
+      ],
+      "inner_val_ap": [
+       0.02222579092246024,
+       0.02222579092246024
+      ],
+      "fit_s": [
+       1.3,
+       3.8
+      ],
+      "refit_s": [
+       0.7,
+       1.1
+      ],
+      "score_s": [
+       5.8,
+       11.9
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999999,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.019173993456140945,
+       0.019173993456140945
+      ],
+      "inner_val_ap": [
+       0.022069082213025913,
+       0.022069082213025913
+      ],
+      "fit_s": [
+       1.1,
+       2.5
+      ],
+      "refit_s": [
+       0.6,
+       1.3
+      ],
+      "score_s": [
+       5.8,
+       11.9
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.019034151348354917,
+       0.019034151348354917
+      ],
+      "inner_val_ap": [
+       0.021599866129811785,
+       0.021599866129811785
+      ],
+      "fit_s": [
+       1.2,
+       2.3
+      ],
+      "refit_s": [
+       0.7,
+       1.0
+      ],
+      "score_s": [
+       5.8,
+       11.9
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2l",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.020558360237023586,
+       0.020558360237023586
+      ],
+      "inner_val_ap": [
+       0.02481355804779348,
+       0.02481355804779348
+      ],
+      "fit_s": [
+       1.1,
+       3.6
+      ],
+      "refit_s": [
+       0.6,
+       1.2
+      ],
+      "score_s": [
+       7.3,
+       14.6
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2l",
+      "seed": 23,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       150,
+       150
+      ],
+      "ap_val": [
+       0.020696869628624534,
+       0.020696869628624534
+      ],
+      "inner_val_ap": [
+       0.024542693365270176,
+       0.024542693365270176
+      ],
+      "fit_s": [
+       1.3,
+       3.0
+      ],
+      "refit_s": [
+       0.7,
+       1.1
+      ],
+      "score_s": [
+       7.3,
+       14.6
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/q2l",
+      "seed": 42,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       125,
+       125
+      ],
+      "ap_val": [
+       0.02052276810862846,
+       0.02052276810862846
+      ],
+      "inner_val_ap": [
+       0.024110571664503658,
+       0.024110571664503658
+      ],
+      "fit_s": [
+       1.2,
+       2.0
+      ],
+      "refit_s": [
+       0.7,
+       1.1
+      ],
+      "score_s": [
+       7.3,
+       14.6
+      ],
+      "ok": true
+     }
+    ]
+   },
+   "lattice": {
+    "wall_s": 132.6,
+    "vs_saved_x6": [
+     {
+      "cell": "A1/lat00",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       250,
+       250
+      ],
+      "ap_val": [
+       0.026263562984213493,
+       0.026263562984213493
+      ],
+      "inner_val_ap": [
+       0.02697139026171758,
+       0.02697139026171758
+      ],
+      "fit_s": [
+       2.9,
+       4.2
+      ],
+      "refit_s": [
+       1.6,
+       1.7
+      ],
+      "score_s": [
+       458.2,
+       83.3
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/lat05",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       300,
+       300
+      ],
+      "ap_val": [
+       0.02738478341303057,
+       0.02738478341303057
+      ],
+      "inner_val_ap": [
+       0.028537942167893928,
+       0.028537942167893928
+      ],
+      "fit_s": [
+       4.6,
+       5.8
+      ],
+      "refit_s": [
+       3.2,
+       3.5
+      ],
+      "score_s": [
+       458.2,
+       83.3
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/lat31",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       325,
+       325
+      ],
+      "ap_val": [
+       0.029461833650466448,
+       0.029461833650466448
+      ],
+      "inner_val_ap": [
+       0.03184491519428488,
+       0.03184491519428488
+      ],
+      "fit_s": [
+       9.2,
+       12.8
+      ],
+      "refit_s": [
+       6.0,
+       7.4
+      ],
+      "score_s": [
+       458.2,
+       83.3
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/lat00",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       50,
+       50
+      ],
+      "ap_val": [
+       0.020016936476744834,
+       0.020016936476744834
+      ],
+      "inner_val_ap": [
+       0.022983362309941437,
+       0.022983362309941437
+      ],
+      "fit_s": [
+       1.6,
+       3.6
+      ],
+      "refit_s": [
+       0.9,
+       1.0
+      ],
+      "score_s": [
+       363.1,
+       74.0
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/lat05",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       50,
+       50
+      ],
+      "ap_val": [
+       0.020148266138146593,
+       0.020148266138146593
+      ],
+      "inner_val_ap": [
+       0.02286939230694508,
+       0.02286939230694508
+      ],
+      "fit_s": [
+       3.4,
+       4.4
+      ],
+      "refit_s": [
+       1.5,
+       2.3
+      ],
+      "score_s": [
+       363.1,
+       74.0
+      ],
+      "ok": true
+     },
+     {
+      "cell": "B1/lat31",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       100,
+       100
+      ],
+      "ap_val": [
+       0.020391644268456965,
+       0.020391644268456965
+      ],
+      "inner_val_ap": [
+       0.024054090927174157,
+       0.024054090927174157
+      ],
+      "fit_s": [
+       8.6,
+       11.1
+      ],
+      "refit_s": [
+       4.6,
+       6.6
+      ],
+      "score_s": [
+       363.1,
+       74.0
+      ],
+      "ok": true
+     }
+    ]
+   }
+  }
+ },
+ "ok": true
+}

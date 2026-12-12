@@ -1,0 +1,12 @@
+{
+ "retail": {
+  "n": 250856,
+  "sha256": "ac08172f5a9f8b299fcf974669523ecfe96b0c2d1d473aafbc47ce7a017fccae",
+  "source": "data/raw/tecd/dataset/small/retail/items.pq"
+ },
+ "marketplace": {
+  "n": 2325409,
+  "sha256": "176ae124abae848e5dec3fcacbad8b722fda03278a561bdecd9b9d3e4c0e044e",
+  "source": "data/raw/tecd/dataset/small/marketplace/items.pq"
+ }
+}

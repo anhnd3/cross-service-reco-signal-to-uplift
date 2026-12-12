@@ -92,7 +92,7 @@ fi
 DATA_SRC="$CSR_SRC/data"
 KEEP_DEST="$CSR_DEST/data-keep"
 KEEP_PATHS=(
-  interim/payments_small
+  interim/payments_small interim/history_small interim/receipts_small
   interim/m1a/integrity.parquet interim/m1a/origin_stats.parquet
   processed/a1/index
   processed/a1/S1/features processed/a1/S2/features processed/a1/S3/features
@@ -127,8 +127,8 @@ if (( KEEP )) && [[ -d "$DATA_SRC" ]]; then
   done
 fi
 
-# 5) Verify: nothing left to transfer.
-VERIFY_EXTRA=(); (( CHECKSUM )) && VERIFY_EXTRA+=(--checksum)
+# 5) Verify: nothing left to transfer. A backup log (backup_*.log*) that is still being written is not a result: ignore it here.
+VERIFY_EXTRA=(--exclude 'backup_*.log*'); (( CHECKSUM )) && VERIFY_EXTRA+=(--checksum)
 pending=$(pending_changes "$CSR_SRC/" "$CSR_DEST/repo/" --delete "${CODE_EXCLUDES[@]}" "${VERIFY_EXTRA[@]}")
 if [[ -d "$CSR_SRC/artifacts" ]]; then
   p2=$(pending_changes "$CSR_SRC/artifacts/" "$CSR_DEST/artifacts/" "${VERIFY_EXTRA[@]}")

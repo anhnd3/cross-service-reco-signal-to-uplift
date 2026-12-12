@@ -1,0 +1,237 @@
+{
+ "exec_root": "/home/aiden/Workspace/csr-a1-exec",
+ "worktree": "/home/aiden/Workspace/csr-perf",
+ "time": "2026-12-12 01:02:45",
+ "gpu_busy_mib_at_start": 1160.0,
+ "variants": {
+  "default": {
+   "config": {
+    "fast": false,
+    "margin_mode": "full (default path)",
+    "workers": 1,
+    "nthread": 6,
+    "dm_cache_max": 0,
+    "variant": "default"
+   },
+   "lattice": {
+    "wall_s": 79.6,
+    "vs_saved_x6": [
+     {
+      "cell": "A1/lat00",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       250,
+       250
+      ],
+      "ap_val": [
+       0.026263562984213493,
+       0.026263562984213493
+      ],
+      "inner_val_ap": [
+       0.02697139026171758,
+       0.02697139026171758
+      ],
+      "fit_s": [
+       2.9,
+       2.9
+      ],
+      "refit_s": [
+       1.6,
+       1.7
+      ],
+      "score_s": [
+       458.2,
+       47.5
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/lat05",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       300,
+       300
+      ],
+      "ap_val": [
+       0.02738478341303057,
+       0.02738478341303057
+      ],
+      "inner_val_ap": [
+       0.028537942167893928,
+       0.028537942167893928
+      ],
+      "fit_s": [
+       4.6,
+       4.2
+      ],
+      "refit_s": [
+       3.2,
+       2.9
+      ],
+      "score_s": [
+       458.2,
+       47.5
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/lat31",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       325,
+       325
+      ],
+      "ap_val": [
+       0.029461833650466448,
+       0.029461833650466448
+      ],
+      "inner_val_ap": [
+       0.03184491519428488,
+       0.03184491519428488
+      ],
+      "fit_s": [
+       9.2,
+       8.9
+      ],
+      "refit_s": [
+       6.0,
+       5.6
+      ],
+      "score_s": [
+       458.2,
+       47.5
+      ],
+      "ok": true
+     }
+    ]
+   }
+  },
+  "fast_cache": {
+   "config": {
+    "fast": true,
+    "margin_mode": "cache",
+    "workers": 1,
+    "nthread": 6,
+    "dm_cache_max": 2,
+    "variant": "fast_cache"
+   },
+   "lattice": {
+    "wall_s": 69.2,
+    "vs_saved_x6": [
+     {
+      "cell": "A1/lat00",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 0.9999999999999998,
+      "best_round": [
+       250,
+       250
+      ],
+      "ap_val": [
+       0.026263562984213493,
+       0.026263562984213493
+      ],
+      "inner_val_ap": [
+       0.02697139026171758,
+       0.02697139026171758
+      ],
+      "fit_s": [
+       2.9,
+       2.0
+      ],
+      "refit_s": [
+       1.6,
+       1.3
+      ],
+      "score_s": [
+       458.2,
+       42.8
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/lat05",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       300,
+       300
+      ],
+      "ap_val": [
+       0.02738478341303057,
+       0.02738478341303057
+      ],
+      "inner_val_ap": [
+       0.028537942167893928,
+       0.028537942167893928
+      ],
+      "fit_s": [
+       4.6,
+       3.6
+      ],
+      "refit_s": [
+       3.2,
+       2.5
+      ],
+      "score_s": [
+       458.2,
+       42.8
+      ],
+      "ok": true
+     },
+     {
+      "cell": "A1/lat31",
+      "seed": 17,
+      "booster_bytes_identical": true,
+      "preds_identical": true,
+      "max_abs_logit_diff": 0.0,
+      "pred_corr": 1.0,
+      "best_round": [
+       325,
+       325
+      ],
+      "ap_val": [
+       0.029461833650466448,
+       0.029461833650466448
+      ],
+      "inner_val_ap": [
+       0.03184491519428488,
+       0.03184491519428488
+      ],
+      "fit_s": [
+       9.2,
+       6.9
+      ],
+      "refit_s": [
+       6.0,
+       4.6
+      ],
+      "score_s": [
+       458.2,
+       42.8
+      ],
+      "ok": true
+     }
+    ]
+   }
+  }
+ },
+ "ok": true
+}

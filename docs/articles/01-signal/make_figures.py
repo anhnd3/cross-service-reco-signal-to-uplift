@@ -1,4 +1,4 @@
-"""Figures of Article 1 (Signal), draft v1.
+"""Figures of Article 1 (Signal), draft v1.2.
 
 No model is trained and nothing is re-computed. Every number plotted is copied by hand from a committed report
 (the `src` file and the row `key` of each entry say where); `tests/regression/test_a1_article.py` re-reads those
@@ -25,6 +25,8 @@ M2B = R + "m2b_report.md"
 E17T = R + "e17_test_report.md"
 X4 = R + "x4_val_report.md"
 E15 = R + "e15_report.md"
+X6V = R + "x6_val_report.md"
+X6T = R + "x6_test_report.md"
 
 OUTCOMES = ["A1", "B1", "B2"]
 OUTCOME_NAMES = {"A1": "A1 retail first order", "B1": "B1 marketplace clickout", "B2": "B2 offers clickout"}
@@ -210,12 +212,27 @@ X4_CL = {
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Fig 7: X6 long lookback, r_L = AP(Q5L) / AP(Q2L) - 1, seed 17 (x6_val_report.md and x6_test_report.md, "## E1 (PRIMARY)").
+# The A1 row is labelled "A1 (headline)" in the reports.
+# ---------------------------------------------------------------------------------------------------------
+_X6_RL = {  # (split, outcome) -> (r, lo, hi)
+    ("val", "A1"): (9.1, 4.7, 13.6), ("val", "B1"): (2.4, 0.3, 4.6), ("val", "B2"): (6.2, 5.0, 7.4),
+    ("test", "A1"): (3.8, -1.0, 8.8), ("test", "B1"): (3.7, 1.9, 5.3), ("test", "B2"): (5.5, 4.3, 6.8),
+}
+X6_RL = {
+    (sp, o): C(*_X6_RL[(sp, o)], X6V if sp == "val" else X6T, "| A1 (headline) |" if o == "A1" else f"| {o} |",
+               section="## E1 (PRIMARY)")
+    for sp in ("val", "test") for o in OUTCOMES
+}
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Everything that a figure shows and the report row it comes from (used by the regression test)
 # ---------------------------------------------------------------------------------------------------------
 def all_estimates() -> list[dict]:
     est: list[dict] = []
     for table in (TEST_PRIMARY, VAL_Q1Q2, VAL_Q2Q5, K1_NAIVE, K1_INTERACTION, NAIVE_Q4Q5, VAL_COHORTS, CONTROL_Q5,
-                  E15_CELLS, E17_TEST, X4_RL, X4_CL, TRANSFER):
+                  E15_CELLS, E17_TEST, X4_RL, X4_CL, TRANSFER, X6_RL):
         est.extend(table.values())
     for steps in VAL_STEPS.values():
         est.extend(steps)
@@ -303,7 +320,7 @@ def fig1(plt):
         ax.text(0.98, 0.03, f"Q1 -> Q2 (val), off scale:\n{q['r']:+.1f}% [{q['lo']:+.1f}%, {q['hi']:+.1f}%]",
                 transform=ax.transAxes, ha="right", va="bottom", fontsize=7, color=BLUE)
     axes[1, 0].set_ylabel("")
-    fig.suptitle("Fig 1. Information ladder. Top: AP per rung on the locked test (Q0 is not reported on the test; point values, "
+    fig.suptitle("Information ladder. Top: AP per rung on the locked test (Q0 is not reported on the test; point values, "
                  "no CI in the report).\nBottom: ladder steps with 95% CI; blue = val (discovery), red = locked test; "
                  "shaded band = +-5% (MME).", fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
@@ -350,7 +367,7 @@ def fig2(plt):
     sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
     cax = fig.add_axes([0.92, 0.18, 0.015, 0.62])
     fig.colorbar(sm, cax=cax, label="relative AP change r (%)")
-    fig.suptitle("Fig 3. Transfer by source domain on the locked test, with 95% CI. Hatched and italic: the 95% CI contains 0 or "
+    fig.suptitle("Transfer by source domain on the locked test, with 95% CI. Hatched and italic: the 95% CI contains 0 or "
                  "Holm p >= 0.05, so no direction is claimed.\nIn the leave-one-out panel a negative value means that removing "
                  "the source lowers AP.", fontsize=9, y=0.98)
     fig.savefig(OUT / "fig3_transfer.png")
@@ -380,7 +397,7 @@ def fig3(plt):
                 xlabel="interaction (percentage points), 95% CI", ylabels=(j == 0))
         e = K1_INTERACTION[o]
         ax.set_xlim(min(e["lo"], 0) - 4, e["hi"] + 4)
-    fig.suptitle("Fig 2. Cohorts. Naive = no event in the target domain in the 60-day window. Red = locked test, blue/green = val "
+    fig.suptitle("Cohorts. Naive = no event in the target domain in the 60-day window. Red = locked test, blue/green = val "
                  "(the naive effect is a val discovery).\nShaded band = +-5% (MME); the interaction is read against 0 only. "
                  "No `aware` estimate is reported on the test.", fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
@@ -406,7 +423,7 @@ def fig4(plt):
         hi = max(e["hi"] for _, e, _, _ in rows)
         ax.set_xlim(min(lo, -5.5) - 1, max(hi, 5.5) + 1)
     axes[0, 0].set_ylabel("")
-    fig.suptitle("Fig 4. Controls on val. Top: the model does use the source columns (scoring Q5 with them missing or permuted lowers "
+    fig.suptitle("Controls on val. Top: the model does use the source columns (scoring Q5 with them missing or permuted lowers "
                  "AP).\nBottom: matched event budget E1.5 (half of the last N target events replaced by source events), "
                  "subpopulation only; blue = CI above 0, grey = CI contains 0.", fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
@@ -433,7 +450,7 @@ def fig5(plt):
         lo = min(e["lo"] for _, e, _, _ in rows)
         hi = max(e["hi"] for _, e, _, _ in rows)
         ax.set_xlim(min(lo, -5) - 2, max(hi, 5) + 2)  # always show 0 and the MME band
-    fig.suptitle("Fig 5. Robustness of the cross-domain gain r. Top: calendars and refit on the locked test (red = tier S3, orange = "
+    fig.suptitle("Robustness of the cross-domain gain r. Top: calendars and refit on the locked test (red = tier S3, orange = "
                  "tier S2 with 20% of users, wider CIs).\nBottom: other learner classes, val only (X4), r_L per learner against its "
                  "own Q2. Shaded band = +-5% (MME).", fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
@@ -451,18 +468,37 @@ def fig6(plt):
         lo = min(e["lo"] for _, e, _, _ in rows)
         ax.set_xlim(lo - 2, 8)
         ax.set_title(OUTCOME_NAMES[o])
-    fig.suptitle("Fig 6. Ceiling (reading 2 of X4, val only): no learner reaches LightGBM Q5 (dashed green line = +6.4%, the threshold for "
-                 "'better scorer').\nThis is a different reading from Fig 5 and does not say whether the cross-domain signal exists.",
+    fig.suptitle("Ceiling (reading 2 of X4, val only): no learner reaches LightGBM Q5 (dashed green line = +6.4%, the threshold for "
+                 "'better scorer').\nThis is a different reading from the robustness figure and does not say whether the cross-domain signal exists.",
                  fontsize=9, y=1.0)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
     fig.savefig(OUT / "fig6_ceiling.png")
     plt.close(fig)
 
 
+def fig7(plt):
+    fig, axes = plt.subplots(1, 3, figsize=(11, 2.9))
+    for j, o in enumerate(OUTCOMES):
+        ax = axes[j]
+        rows = [("test (locked)", X6_RL[("test", o)], VERM, "s"), ("validation", X6_RL[("val", o)], BLUE, "o")]
+        _forest(ax, rows, xlabel="r_L = AP_Q5L / AP_Q2L - 1 (%), 95% CI", mme=True, ylabels=(j == 0))
+        ax.axvline(5, color=GREEN, lw=1.2, ls="--")
+        lo = min(e["lo"] for _, e, _, _ in rows)
+        hi = max(e["hi"] for _, e, _, _ in rows)
+        ax.set_xlim(min(lo, -5) - 2, max(hi, 5) + 2)  # always show 0 and the MME band
+        ax.set_title(OUTCOME_NAMES[o])
+    fig.suptitle("Long lookback (X6): the cross-service gain when both arms see up to 365 days of history. Shaded band = +-5%; "
+                 "dashed green line = +5%, the minimal meaningful effect.\nA1 on the test is inconclusive (interval contains 0).",
+                 fontsize=9, y=1.0)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.savefig(OUT / "fig7_longlookback.png")
+    plt.close(fig)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     plt = _mpl()
-    for f in (fig1, fig2, fig3, fig4, fig5, fig6):
+    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7):
         f(plt)
         print("wrote", f.__name__)
 

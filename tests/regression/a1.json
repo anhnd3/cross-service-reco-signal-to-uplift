@@ -1,6 +1,6 @@
 {
  "article": "A1 Signal",
- "version": "v1.0 (core)",
+ "version": "v1.2 (core v1.0 plus X6)",
  "note": "Headline numbers copied from the committed reports; r in percent, 95% CI; the test checks them against the report text.",
  "synthesis": "docs/results/a1_v1.0.md",
  "entries": [
@@ -85,6 +85,42 @@
    "r_pct": -9.0,
    "lo_pct": -12.5,
    "hi_pct": -5.3
+  },
+  {
+   "id": "x6_E1_A1_test",
+   "description": "X6 long lookback r_L A1 (headline, test, Holm p 0.136, inconclusive)",
+   "source": "docs/results/x6_test_report.md",
+   "row_key": "| A1 (headline) | 0.02292 | 0.02378 |",
+   "r_pct": 3.8,
+   "lo_pct": -1.0,
+   "hi_pct": 8.8
+  },
+  {
+   "id": "x6_E1_B2_test",
+   "description": "X6 long lookback r_L B2 (test, persists)",
+   "source": "docs/results/x6_test_report.md",
+   "row_key": "| B2 | 0.03833 | 0.04045 |",
+   "r_pct": 5.5,
+   "lo_pct": 4.3,
+   "hi_pct": 6.8
+  },
+  {
+   "id": "x6_E0b_true_first_A1_test",
+   "description": "X6 E0b core Q2->Q5 on the true-first population, A1 (test, descriptive)",
+   "source": "docs/results/x6_test_report.md",
+   "row_key": "| A1 | 7,275,364 / 13,501 | 140,310 / 1,988 |",
+   "r_pct": 11.9,
+   "lo_pct": 7.0,
+   "hi_pct": 17.5
+  },
+  {
+   "id": "x6_E1_never_A1_test",
+   "description": "X6 r_L A1 in the never cohort (test, descriptive)",
+   "source": "docs/results/x6_test_report.md",
+   "row_key": "| A1 | +8.4% [+2.5%, +13.4%] |",
+   "r_pct": 50.5,
+   "lo_pct": 39.9,
+   "hi_pct": 66.6
   }
  ]
 }
